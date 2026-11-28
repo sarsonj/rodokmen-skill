@@ -32,7 +32,7 @@ def slova_obce(fakty):
 
 
 # Křestní jména, u kterých koncovka -a/-e neurčí pohlaví (mužská na -a, ženská bez -a/-e).
-JMENA_MUZ = {"Ilja", "Nikola", "Saša", "Luca", "Kuba", "Honza", "Jura", "Mirka", "Míla", "Jirka", "Sáva", "Toma"}
+JMENA_MUZ = {"Ilja", "Nikola", "Saša", "Luca", "Kuba", "Honza", "Jura", "Míla", "Jirka", "Sáva", "Toma"}
 JMENA_ZENA = {"Elisabeth", "Agnes", "Ruth", "Gertrud", "Edith", "Judith", "Miriam", "Ingrid", "Dagmar", "Carmen", "Margareth"}
 
 

@@ -10,7 +10,7 @@ k = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(k)
 
 PRIPADY = [
-    ("Anna Nováková", True), ("Marie", True), ("Kateřina Dvořáková (?)", True), ("Elisabeth Weber", True),
+    ("Anna Nováková", True), ("Marie", True), ("Kateřina Dvořáková (?)", True), ("Elisabeth Weber", True), ("Mirka Nováková", True),
     ("Jan Novák", False), ("Jiří", False), ("Matěj Píček", False), ("Nikola Tesla", False), ("Kuba Novák", False),
     ("otec neuveden", None), ("matka neuvedena", None), ("N. N.", None), ("", None), ("? Novák", None),
 ]
