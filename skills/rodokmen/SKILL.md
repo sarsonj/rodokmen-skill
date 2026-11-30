@@ -142,9 +142,13 @@ pro každý web pro všechny procesy na počítači.
   a dělej jinou práci. Stav: `slusne.py stav`. `slusne.py odblokuj` jen když víš, že šlo o tvou chybu (špatná adresa).
 - **Výpadky** (večer a v noci, údržba, prošlý certifikát): nástroj hlásí „neodpovídá“ a brzda po 3 neúspěšných
   spojeních za sebou web zastaví. Přepni na jiný archiv nebo práci. Kontrolu certifikátu nikdy nevypínej, na prošlý jen počkej.
-- **V prohlížeči brzda neplatí, hlídáš se sám:** při cíleném hledání (konkrétní snímek, rejstřík) aspoň 5 s mezi
-  stránkami, při listování stránku po stránce 10 s; má-li archiv v `portaly.md` vlastní tempo, platí to. Na jednom
-  archivu jen jeden prohlížeč, žádní pomocníci, žádné souběžné dotazy (`Promise.all`) ani smyčky přes celé svazky.
+- **V prohlížeči brzda neplatí, hlídáš se sám:** mezi načtením dvou stránek nebo snímků archivu (i přiblížení, které
+  stáhne nové dlaždice) aspoň **10 s**; má-li archiv v `portaly.md` delší tempo, platí to. Čekej **výslovným krokem**,
+  ne odhadem: v Claude in Chrome dej do každé dávky `browser_batch` jako první krok `computer` `wait` 10 s (před
+  `navigate` nebo kliknutím, které otevře další stránku), v Playwrightu před takovým krokem `browser_wait_for`
+  s `time: 10`. Stránka s náhledy (miniatury celé knihy) je tolik požadavků, kolik má miniatur – otevírej ji jen
+  výjimečně. Na jednom archivu jen jeden prohlížeč, žádní pomocníci v prohlížeči, žádné souběžné dotazy
+  (`Promise.all`) ani smyčky přes celé svazky.
   Postupná smyčka `fetch` jen pro snímky, které opravdu čteš, a jen tam, kde ji `portaly.md` u archivu uvádí.
 - **Archiv může zablokovat i prohlížeč** (403 po stovkách snímků za den). Když se snímek nenačte nebo stránka hlásí
   chybu, podívej se do síťových požadavků prohlížeče. Při 403, 429 nebo 503 hned skonči, zapiš to brzdě
