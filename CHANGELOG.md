@@ -6,6 +6,31 @@ dá v repozitáři **Watch → Custom → Releases**.
 
 Projekt založený starší verzí Claude sám nabídne aktualizovat (pozná to podle souboru `VERZE`).
 
+## 0.12.0 – 30. 11. 2026
+
+Hlavní změny: **web s přihlášením i na běžném hostingu s Apache** (FTP, NAS) a **šetrnější práce s archivy
+v prohlížeči** – delší pauzy, opatrný limit MZA a žádné obcházení blokace.
+
+**Nové**
+- Web na vlastním hostingu s Apache (webhosting přes FTP/SFTP, NAS Synology Web Station): `npm run pripravit-apache`
+  sestaví web i s přihlašovací bránou `.htaccess` (rodinná otázka jako na Cloudflare). Když hosting `.htaccess`
+  nepodporuje, vrátí chybu, ne otevřený web; `npm run overit -- --url …` po nahrání ověří, že brána funguje.
+  Dřív byl web nahraný přes FTP otevřený komukoli.
+- Hlídač sítě (volitelný) nově zamítne i čtení webu archivu přes WebFetch – šlo mimo brzdu. Jiné weby (Wikipedie,
+  mapy) pustí.
+
+**Opravy**
+- Windows: brzda pozná odpověď 429 i u příkazu `curl` s vlastním `-w` (dřív archiv nezastavila) a `npm run overit`
+  nepadá s chybou Node (#254, díky Tomáši Krausovi).
+
+**Návody**
+- Prohlížeč: mezi stránkami archivu aspoň 10 s, výslovným krokem čekání (v Claude in Chrome i v Playwrightu), stránky
+  s náhledy jen výjimečně, žádní pomocníci v prohlížeči.
+- MZA: počítat jen s 10–15 snímky denně (limit je na IP adresu), 15 s mezi snímky; po blokaci aspoň den pauza
+  a nikdy jiná síť, VPN ani mobilní data – to platí obecně pro všechny archivy.
+- SOA Třeboň: nové podmínky použití a postup, jak s nimi pracovat; FamilySearch jako jiná cesta ke knihám Třeboně;
+  fara malé obce v „Historické údaje“; oprava souřadnic přiblížení v Claude in Chrome (#258).
+
 ## 0.11.1 – 25. 11. 2026
 
 Opravná verze: drobné opravy nástrojů a nový pomocník pro skok na folio v knize.
