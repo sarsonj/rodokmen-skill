@@ -206,8 +206,10 @@ Podrobně `reference/web.md`. Ve zkratce:
 ## Fáze 5 – Zveřejnění (volitelné, jen se souhlasem)
 Výchozí je **Cloudflare** (zdarma, bez limitu nasazení): `npx -y wrangler@4 login`, název adresy do `web.json`
 (`cloudflare.nazev`) a `npm run nasadit-cloudflare` – postup v `reference/web.md`. Kdo už má web na Netlify, pokračuje
-`npm run nasadit`. Nic nezveřejňuj bez výslovného souhlasu uživatele. Po zveřejnění **nenasazuj po každém kole**
-(Netlify zdarma vystačí asi na 20 nasazení měsíčně) – obnovuj jen náhled a nasazuj na pokyn nebo jednou na konci sezení.
+`npm run nasadit`. Nic nezveřejňuj bez výslovného souhlasu uživatele. Na vlastní hosting s Apache (FTP, NAS) jen
+přes `npm run pripravit-apache` (brána `.htaccess`) a po nahrání vždy `npm run overit -- --url …` – jinak může být web
+otevřený všem (`reference/web.md`, Vlastní server).
+Po zveřejnění **nenasazuj po každém kole** (Netlify zdarma vystačí asi na 20 nasazení měsíčně) – obnovuj jen náhled a nasazuj na pokyn nebo jednou na konci sezení.
 
 ## Poznámky pro správce skillu
 Skill se zlepšuje podle zkušeností lidí, kteří ho používají. **Průběžně zapisuj do `poznamky_pro_skill.md`**
