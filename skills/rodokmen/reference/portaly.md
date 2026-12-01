@@ -53,6 +53,19 @@ Adresy u nevyzkoušených portálů ověř při prvním použití (portály se m
   stránkami, výslovným krokem čekání (SKILL.md, Šetrně k archivům), jen stránky, které čteš, žádní pomocníci; záložku
   NÁHLEDY (asi 15 miniatur naráz) otevírej jen výjimečně. Bez prohlížeče ať pošle snímky
   obrazovky uživatel.
+- **Čti vždy v přiblížení.** Úvodní pohled (zoom ~25 %) je na rukopis málo: jména, čísla domů i data se čtou chybně
+  a „v knize nic není“ z něj neplatí. Odkaz s parametry otevře snímek rovnou přiblížený (bez JS úryvku níže):
+  `https://digi.ceskearchivy.cz/<kniha>/<snímek>/<x>/<y>/<zoom>/0` (x, y = střed pohledu v px snímku, celý snímek
+  je asi 4550 × 3350 px; zoom v %). Po načtení počkej asi 4 s, než se dlaždice doostří, teprve pak čti.
+  Pohledy: **strana** ~45–55 % (levá strana `…/1300/1000/45/0`, další řady `y` ≈ 2200; kurent, jména i čísla domů
+  jsou čitelné), **jeden zápis** 80–100 % (ověření příjmení matky, čísel domů, okrajových poznámek).
+  Čti přiblíženou oblast obrazovky v plném rozlišení (ne snímek celého okna) a ten ulož jako zdroj výřezu. Úsek
+  prošlý jen v malém zvětšení zapiš do deníku jako nespolehlivý, ne jako „prošlé s dokladem“, a do `odkaz` dej adresu
+  s přiblížením na zápis.
+- **Varování archivu „Příliš mnoho požadavků – Listujete příliš rychle, varování 1 z 5“** se objevilo po sérii
+  osmi přiblížených pohledů s odstupem asi 4 s (příliš rychlý postup, ne chyba). Je to výstraha před blokací: hned
+  přestaň, zapiš ji brzdě (`slusne.py zastav digi.ceskearchivy.cz "varování v prohlížeči"`), řekni to uživateli
+  a na tomto archivu ten den nepokračuj. Neobcházej to. Dopředu drž tempo: nejvýš jeden snímek (2 pohledy) za ~20 s.
 - **Podmínky archivu (listopad 2026):** při otevření knihy vyskočí „Podmínky použití“ (totéž v Nápovědě, kap. 2,
   `https://digi.ceskearchivy.cz/help/2`), které upřesňují podmínky využití AI. Správce skillu je vykládá tak, že
   omezují **stahování snímků** (skripty, dlaždice, `fetch`, export za uživatele), ne čtení v prohlížeči a snímek
