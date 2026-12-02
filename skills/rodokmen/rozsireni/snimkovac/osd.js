@@ -230,6 +230,7 @@
     $('[data-ozubene]').onclick = () => { const n = $('[data-nastaveni]'); n.hidden = !n.hidden; };
     $('[data-kalznovu]').onclick = () => {   // jen zvolená úroveň
       delete kalibrace[uroven]; ulozNast('kal', kalibrace);
+      zamekMrizky = null; try { sessionStorage.removeItem('snimkovac_mrizka'); } catch (x) { /* nic */ }   // nová kalibrace = nová mřížka
       if (mrizka !== 'auto') { mrizka = 'auto'; vyber.value = 'auto'; ulozNast('mrizka', 'auto'); }
       kresli();
     };
@@ -365,8 +366,23 @@
   // překryvu (překryv vznikne sám); když by pole o kousek nestačila (do 3 %), pole se mírně zvětší a přiblížení
   // klesne o 1–3 % – pořád nad prahem, protože cíl je práh + 1 % a výchozí prahy mají rezervu. Výsledek: méně záběrů.
   const TOLERANCE = 0.03, MIN_PREKRYV = 0.01;
+  // Mřížka jedné stránky se nemění, dokud je stránka otevřená (i po přenačtení rámu prohlížeče, SOA Třeboň): jinak by
+  // změna okna nebo doladěná kalibrace uprostřed práce přepočítala pole (15 → 6) a počítadlo začalo znovu (0/6).
+  // Nová mřížka až na jiném snímku nebo po změně úrovně / cíle.
+  let zamekMrizky = null;
   function autoMrizka() {
     if (!info || !oknoPohledu) return null;
+    const klic = `${obrazKlic}|${uroven}|${cilRucne[uroven] || ''}|${info.sirka}x${info.vyska}`;
+    if (!zamekMrizky) try { zamekMrizky = JSON.parse(sessionStorage.getItem('snimkovac_mrizka') || 'null'); } catch (x) { /* nic */ }
+    if (zamekMrizky && zamekMrizky.klic === klic) return zamekMrizky.a;
+    const a = spocitejMrizku();
+    if (a && obrazKlic && !kalibrujeSe()) {
+      zamekMrizky = { klic, a };
+      try { sessionStorage.setItem('snimkovac_mrizka', JSON.stringify(zamekMrizky)); } catch (x) { /* nic */ }
+    }
+    return a;
+  }
+  function spocitejMrizku() {
     const t = potrebnyDetail() / 100 / hustota;   // přiblížení prohlížeče, při kterém má obraz cílový detail
     const cw = oknoPohledu.W / t, ch = oknoPohledu.H / t;   // pole v bodech snímku při cílovém přiblížení
     const ns = Math.max(1, Math.ceil(info.sirka / cw - TOLERANCE));
