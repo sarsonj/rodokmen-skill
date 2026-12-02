@@ -242,7 +242,7 @@ def test_ukazka():
     ok("sňatek citován pod MARR v rodině", marr is not None and any("Sňatek" in p for p in page(recs, marr)))
     ok("sňatek dcery NENÍ u MARR rodičů (Pokorný 18 + 19)",
        not any("Jana Nováka a Josefy" in p for p in page(recs, first(fam_of(recs, "@I18@", "@I19@"), "MARR"))))
-    ok("příčina úmrtí před 100 lety v CAUS", gi.first(first(recs["@I64@"], "DEAT"), "CAUS") == "na choleru")
+    ok("příčina úmrtí před 100 lety v CAUS („příčina: cholera“)", gi.first(first(recs["@I64@"], "DEAT"), "CAUS") == "cholera")
     ok("zástupný otec 58 se nevyváží", "@I58@" not in recs)
     f29 = next(r for r in recs.values() if r["_type"] == "FAM" and "@I29@" in [n["val"] for n in sub(r, "CHIL")])
     ok("rodina se zástupným otcem má jen matku", not sub(f29, "HUSB") and gi.first(f29, "WIFE") == "@I59@")
@@ -340,6 +340,8 @@ def test_umely():
     ok("citace s plným rozlišením (2 OBJE)", len(sub(sub(first(jan, "BIRT"), "SOUR")[0], "OBJE")) == 2)
     ok("úmrtí 1950: příčina vynechána", gi.first(first(jan, "DEAT"), "CAUS") == "")
     ok("úmrtí 1950: poznámka vynechána", not any("nedávné" in n["val"] for n in sub(jan, "NOTE")))
+    ok("úmrtí 1950: doplněk „na tuberkulózu“ ani jako poznámka u úmrtí",
+       not any("tuberkul" in n["val"] for n in sub(first(jan, "DEAT"), "NOTE")))
     ok("boční příbuzný z poslední doby vynechán", not any("Petr Malý" in n["val"] for n in sub(jan, "NOTE")))
     ok("boční příbuzný starší exportován", any("Karel Nový" in n["val"] for n in sub(recs["@I6@"], "NOTE")))
     ok("svatební fotka u obou manželů", "OBJE" in tags(jan) and "OBJE" in tags(recs["@I3@"]))
@@ -403,11 +405,119 @@ def test_umely():
     shutil.rmtree(os.path.dirname(d), ignore_errors=True)
 
 
+OCHRANA_OSOBY = '''
+P = {
+ 1: dict(n="Petr Mladý", y="", st="doc", f=[]),
+ 2: dict(n="Karel Mladý", y="", st="doc", f=[]),
+ 4: dict(n="Josef Mladý", y="* 1950", st="doc", f=["* 1950 Holice"]),
+ 8: dict(n="Jan Mladý", y="", st="doc", f=["kovář"]),
+ 9: dict(n="Marie Černá", y="", st="doc", f=["† ? Holice"]),
+ 16: dict(n="Matěj Mladý", y="", st="doc", f=["× 17. 10. 1734 Týniště Dorota"]),
+ 17: dict(n="Dorota Nováková", y="", st="doc", f=[]),
+}
+'''
+
+
+def test_ochrana_bez_roku():
+    """Osoby bez jakéhokoli roku: odhad z potomků (20 let na generaci), výchozí osoba a nejbližší předci chránění."""
+    d = projekt(False)
+    open(os.path.join(d, "data", "osoby.py"), "w", encoding="utf-8").write(OCHRANA_OSOBY)
+    export(d)
+    ged, recs, files = nacti_zip(os.path.join(d, "pracovni", "rodokmen.zip"))
+    jmeno = {k: gi.first(recs[f"@I{k}@"], "NAME") for k in (1, 2, 8, 9, 16)}
+    ok("bez roků: výchozí osoba a otec chránění", jmeno[1] == jmeno[2] == "Žijící osoba", jmeno)
+    ok("bez roků: děd syna nar. 1950 (odhad 1930) chráněn", jmeno[8] == "Žijící osoba", jmeno)
+    ok("„† ?“ s odhadem narození 1930 chráněna", jmeno[9] == "Chráněná osoba", jmeno)
+    ok("bez roků, odhad 1910: exportován", jmeno[16].startswith("Matěj"), jmeno)
+    f = fam_of(recs, "@I16@", "@I17@")
+    marr = first(f, "MARR") if f else None
+    ok("sňatek jen s křestním jménem partnerky patří rodině",
+       marr is not None and gi.first(marr, "PLAC") == "Týniště" and gi.first(marr, "DATE") == "17 OCT 1734",
+       marr)
+    shutil.rmtree(os.path.dirname(d), ignore_errors=True)
+
+
 def test_data():
     for vstup, cil in (("14. 2. 1890", "14 FEB 1890"), ("1797", "1797"), ("3/1867", "MAR 1867"), ("asi 1720", "ABT 1720"),
-                       ("po 1921", "AFT 1921"), ("mezi 1720 a 1725", "BET 1720 AND 1725"), ("", "")):
+                       ("po 1921", "AFT 1921"), ("mezi 1720 a 1725", "BET 1720 AND 1725"), ("", ""),
+                       ("14. února 1890", "14 FEB 1890"), ("únor 1890", "FEB 1890"), ("1720?", "ABT 1720"),
+                       ("14. 2. 1890?", "ABT 14 FEB 1890"), ("1890–1895", "BET 1890 AND 1895"),
+                       ("31. 9. 1890", "(31. 9. 1890)"), ("29. 2. 1704", "29 FEB 1704")):
         ok(f"datum „{vstup}“", ge.ged_date(vstup)[0] == cil, ge.ged_date(vstup))
     ok("nesmysl jako fráze", ge.ged_date("podzim 1951") == ("(podzim 1951)", False))
+
+
+def test_misto_snatku():
+    """Jméno partnera nepatří do PLAC ani u obce, která není v mista.json (hlášení: „Týniště Dorota, Česko“)."""
+    bez, s = ge.Places({}), ge.Places({"Týniště": {"osm": "Týniště, okres Rychnov nad Kněžnou, Česko"}})
+    for fakt, partner, cil in [
+        ("× 17. 10. 1734 Týniště Dorota", "Dorota Nováková", "Týniště"),
+        ("× 17. 10. 1734 Týniště Dorothea Novakova", "Dorota Nováková (?)", "Týniště"),
+        ("× 17. 10. 1734 Týniště Dorota Marie Nováková", "Dorota Nováková", "Týniště"),
+        ("× 1919 Nové Město Josefa", "Josefa Pokorná", "Nové Město"),
+        ("× 1919 Nové Město", "Josefa Pokorná", ""),        # bez partnera a obec neznámá: nehádat, místo prázdné
+    ]:
+        plac = ge.parse_fact(fakt, bez, [partner])["plac"]
+        ok(f"místo sňatku „{fakt}“ (obec mimo mista.json) → {cil}", plac == cil, plac)
+    for fakt, partner, cil in [
+        ("× 1919 Ústí nad Orlicí Josefa Pokorná", "Josefa Pokorná", "Ústí nad Orlicí"),   # celé jméno už pryč
+        ("× 1919 Kostelec s Josefou Pokornou", "Josefa Pokorná", "Kostelec"),
+        ("× 1919 Hradec Králové Marie Černá", None, ""),        # partner mimo strom, bez čárky: nehádat
+        ("× 1934 Jindřiška Livarová (1907–1980)", "Marie Nová", ""),
+        ("× 1919 Hradec Králové, Marie Černá", None, "Hradec Králové"),
+    ]:
+        plac = ge.parse_fact(fakt, bez, [partner] if partner else [])["plac"]
+        ok(f"místo sňatku „{fakt}“ → {cil}", plac == cil, plac)
+    holice = ge.Places({"Holice": {"re": "Holic", "osm": "Holice, okres Pardubice, Česko"}})
+    for fakt, partner, cil, extra in [
+        ("× 1919 Ústí nad Orlicí, Marie Černá", None, "Ústí nad Orlicí", ""),          # čárka: partner mimo strom
+        ("× 1919 Ústí nad Orlicí, Marie Černá, vdova", None, "Ústí nad Orlicí", "vdova"),
+        ("× 1919 Holice, Josefa Pokorná, vdova", "Josefa Pokorná", "Holice, okres Pardubice, Česko", "vdova"),
+        ("× 1919 Holice Josefa Pokorná, vdova", "Josefa Pokorná", "Holice, okres Pardubice, Česko", "vdova"),  # starý zápis
+        ("× 1919 Lhota, Pardubice, Česko Marie Černá", None, "Lhota, Pardubice, Česko", ""),   # starý import stromu
+        ("† 1944 Holice, okres Pardubice, Pardubický kraj, Česko", None, "Holice, okres Pardubice, Česko", ""),
+        ("† 1944 Lhota, okres Pardubice, tuberkulóza", None, "Lhota, okres Pardubice", "tuberkulóza"),
+        ("× 2. 3. 1862 Praha, kostel sv. Trojice, Josefa Raatzová", "Josefa Raatzová", "Praha", "kostel sv. Trojice"),
+        ("× 18. 8. 1823 Barbora", "Barbora Tomešová", "", ""),
+        ("* 1837 Nový Hradec čp. 69 – nemanželská, legitimována", None, "Nový Hradec", "nemanželská, legitimována"),
+        ("† před 1785; jméno čteno nejistě", None, "", "jméno čteno nejistě"),
+    ]:
+        e = ge.parse_fact(fakt, holice, [partner] if partner else [])
+        ok(f"„{fakt}“ → místo {cil}, doplněk „{extra}“", (e["plac"], e["extra"]) == (cil, extra), (e["plac"], e["extra"]))
+    for fakt, cil, pricina, pozn in [
+        ("† 3. 10. 1823 Kluky čp. 7 na souchotiny, 53 let", "Kluky", "", ["na souchotiny"]),   # příčina se nehádá
+        ("† 1850 Kluky, 58 let, příčina: utonul v Labi", "Kluky", "utonul v Labi", []),
+        ("† 1850 Kluky (příčina: cholera)", "Kluky", "cholera", []),
+        ("† 1944 Lhota tuberkulóza", "Lhota", "", ["tuberkulóza"]),
+        ("† 1944 Lhota na Moravě", "Lhota na Moravě", "", []),
+        ("† 22. 8. (?) 1712 Sopotnice, 58 let", "Sopotnice", "", ["datum čteno nejistě"]),
+        ("* 25. 5. 1836 Praha-Podskalí čp. 324", "Podskalí, Praha, Česko", "", []),
+    ]:
+        e = ge.parse_fact(fakt, ge.Places({"Praha": {"re": "Prah", "osm": "Praha, Česko"}}))
+        ok(f"„{fakt}“ → {cil} / příčina „{pricina}“", (e["plac"], e["cause"], e["notes"]) == (cil, pricina, pozn),
+           (e["plac"], e["cause"], e["notes"]))
+    mista = ge.Places({"Horní Branná": {"re": "Branná"}, "Nový Hradec Králové": {"re": "Nový Hradec"}})
+    for fakt in ("* 1894 Horní Branná čp. 231", "* 1837 Nový Hradec Králové čp. 69"):
+        e = ge.parse_fact(fakt, mista)
+        ok(f"„{fakt}“: výraz chytí část názvu – bez poznámky se zbytkem", e["notes"] == [], e["notes"])
+    e = ge.parse_fact("× 1734 Týniště Dorota", ge.Places({}))
+    ok("nejasný sňatek: místo prázdné, text v poznámce, označen k výpisu",
+       (e["plac"], e["notes"], e["unclear"]) == ("", ["Týniště Dorota"], True), e)
+    e = ge.parse_fact("* 1796 Arbenitz čp. 5/57", ge.Places({}))
+    ok("„čp. 5/57“ celé v adrese", (e["plac"], e["addr"]) == ("Arbenitz", "čp. 5/57"), e)
+    e = ge.parse_fact("* 1900 Praha-západ", ge.Places({"Praha": {"re": "Prah", "osm": "Praha, Česko"}}))
+    ok("„Praha-západ“ nedá místo „západ, Praha“", e["plac"] == "Praha, Česko", e)
+    e = ge.parse_fact("* 15. 8. 1899 Neděliště č. 1", ge.Places({}))
+    ok("„č. 1“ = číslo domu (ADDR)", (e["plac"], e["addr"]) == ("Neděliště", "čp. 1"), e)
+    e = ge.parse_fact("× 1913(?) Praha, Marie Krofová", ge.Places({}))
+    ok("„1913(?)“ → 1913 s poznámkou", (e["date"], e["plac"], e["notes"]) == ("1913", "Praha", ["datum čteno nejistě"]), e)
+    e = ge.parse_fact("† 11. 10. 1972, 84 let, Holice", ge.Places({}))
+    ok("„† 1972, 84 let“: věk se nepřilepí k datu", (e["date"], e["notes"]) == ("11 OCT 1972", ["84 let"]), e)
+    ok("„21. (?) 11. 1837“ → 21 NOV 1837", ge.parse_fact("* 21. (?) 11. 1837 Holice", holice)["date"] == "21 NOV 1837")
+    e = ge.parse_fact("* 14. února 1890 v Holicích", ge.Places({"Holice": {"re": "Holic"}}))
+    ok("datum se jménem měsíce a „v Holicích“ bez poznámky „v“", e["date"] == "14 FEB 1890" and e["notes"] == [], e)
+    plac = ge.parse_fact("× 17. 10. 1734 Týniště Dorota", s, ["Dorota Nováková"])["plac"]
+    ok("místo sňatku s obcí z mista.json bez jména", plac.startswith("Týniště, okres") and "Dorota" not in plac, plac)
 
 
 def test_import_bez_argumentu():
@@ -419,6 +529,8 @@ def test_import_bez_argumentu():
 
 if __name__ == "__main__":
     test_data()
+    test_misto_snatku()
+    test_ochrana_bez_roku()
     test_import_bez_argumentu()
     test_ukazka()
     test_umely()

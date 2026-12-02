@@ -19,7 +19,7 @@ Otec předka 22 je 44, matka 45; dítě předka 45 je 22 (45 // 2). Muži mají 
 ```python
 P = {
  8: dict(n="Jan Novák", y="1890–1944", st="doc",
-         f=["* 14. 2. 1890 Holice čp. 112", "kovář", "× 20. 6. 1919 Holice Josefa Pokorná", "† 1944 Holice"],
+         f=["* 14. 2. 1890 Holice čp. 112", "kovář", "× 20. 6. 1919 Holice, Josefa Pokorná", "† 1944 Holice"],
          r=["holice_krest_jan_novak_1890", "holice_snatek_jan_novak_josefa_pokorna_1919"],
          note="Proč nejistota / rozpor / odkud údaj"),
  9: dict(n="Josefa Pokorná", y="* 1895", st="doc", f=[...], r=[...]),
@@ -30,7 +30,11 @@ P = {
   `"† 1940"` když známe jen úmrtí; nic nevíme → `""`).
 - `f` fakta: začínají `*` (narození), `×` (sňatek), `†` (úmrtí) nebo jsou volný text (řemeslo, bydliště).
   Názvy obcí ve faktech používá mapa (`mista.json` → `re`).
-  Sňatek jmenuje partnera (`× 1919 Holice Josefa Pokorná`); `kontrola.py` hlásí, když žádný sňatek nejmenuje osobu
+  Tvar: **`značka datum místo [čp. N], doplněk (poznámka)`** – doplněk vždy **za čárkou**: u sňatku partner
+  (`× 1919 Ústí nad Orlicí, Josefa Pokorná`, bez místa `× 1919 Josefa Pokorná`, další údaj za další čárkou
+  `…, Josefa Pokorná, vdova`), u úmrtí příčina **vždy s „příčina:“** (`† 1850 Holice, příčina: cholera` – jen tak ji export GEDCOM dá do příčiny úmrtí, jiný doplněk jako věk je poznámka), u narození třeba `* 1890 Holice, nemanželský`.
+  Poznámka ke zdroji do závorky. Bez čárky export GEDCOM u obce mimo `mista.json` nepozná, kde obec končí.
+  Starší zápisy bez čárky `kontrola.py` vypíše s opravou. Sňatek jmenuje partnera; `kontrola.py` hlásí, když žádný sňatek nejmenuje osobu
   na sousedním čísle (manžel 2k, manželka 2k+1, i přes `SAME`). U `doc` hlásí `čp.`, které není v žádném citovaném
   zápisu (`shrnuti`, přepis) jako číslo domu (`čp. 23`, `No 23`, `N. 23`, `[Dům] 23`, `z Ostřetína 23`; datum, věk ani
   číslo zápisu, strany či snímku neplatí); číslo převzaté odjinud označ ve faktu zdrojem: `* 1862 Ostřetín čp. 23 (podle stromu)`.
@@ -130,6 +134,12 @@ v `web/src/data/site.json` (`people`). Při přejmenování osoby se slug změn�
   ověř v zápisu** (skutečná chyba: „sňatek“ ze Smart Match byl jiný pár ze stejného domu).
 
 ## Export do GEDCOM
+**Před exportem** spusť `kontrola.py` a vyřeš upozornění na tvar faktů – sňatky a fakta bez čárky, sňatky s místem
+mimo `mista.json`: obec přidej (`mista.py pridej`), fakt přepiš v `data/osoby.py` na `× datum obec, partner`
+(co nepoznáš – je „Barbora“ obec, nebo jméno? – se zeptej uživatele). Export místo nehádá: sňatek, u kterého nejde
+poznat, kde obec končí, vyváží bez místa (text v poznámce) a vypíše ho pod „Sňatky bez místa“ – oprav a export zopakuj.
+Vypíše i úmrtí s doplňkem nebo poznámkou bez „příčina:“ – projdi je a příčinu úmrtí („nalezen utonulý“, „(zápal plic)“)
+označ `příčina: …`; věk, pohřeb a poznámky ke zdroji nech, jak jsou.
 `python3 -I tools/ged_export.py` → `pracovni/rodokmen.zip`: `rodokmen.ged` (GEDCOM 5.5.1, UTF-8) a složka `media/`
 s výřezy zápisů, rodinnými fotkami a portréty (dokument s „portrét“ v názvu a jednou osobou je její hlavní fotka). ZIP se **rozbalí** (`rodokmen.ged` a `media/` vedle sebe) a importuje
 se `.ged` – obrázky si program načte podle relativních cest (Gramps ano, **Family Tree Builder ne**). **Pro import
