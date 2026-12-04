@@ -1,0 +1,818 @@
+---
+// Časová osa jako „organické metro“: každý rod (praděd/prababička 8–15) je barevná trať – barvy jako na mapě
+// a ve vějíři. Zastávky jsou narození, sňatky, úmrtí, rodinné události a události z míst, kde rod žil (obec →
+// rod podle mapy). Ke dnešku se tratě slévají svatbami předků (8×9 → 4, 4×5 → 2, 2×3 → 1) do svazku.
+// Velká období dějin jsou sloupce přes celou výšku (vnořená do sebe), menší dějinné události leží na šedé trati
+// nahoře. Výška se vejde na displej (bez svislého posouvání), přiblížení je jen vodorovné; rozložení
+// (rozesazení zastávek, šikmé spojnice) počítá skript v prohlížeči. Data: data/historie.json + site.json.
+// Návod a formát data/historie.json: reference/web.md (Časová osa). Bez historie.json ukazuje jen rody a osoby.
+import Base from '../../layouts/Base.astro';
+// data/historie.json je volitelný – bez něj se stránka postaví jen z osob
+const histFile = Object.values(import.meta.glob('../../../../data/historie.json', { eager: true, import: 'default' }))[0] ?? {};
+const hist = { pasy: histFile.pasy ?? [], udalosti: histFile.udalosti ?? [] };
+import site from '../../data/site.json';
+import { people, records, href, lineByK, maCasovouOsu } from '../../lib/data.js';
+
+// Stránka je volitelná: bez předka s datem (* nebo †) se nevygeneruje (ani položka v menu – Base.astro).
+export function getStaticPaths() {
+  return maCasovouOsu ? [{ params: { x: undefined } }] : [];
+}
+
+const NOW = new Date().getFullYear();
+/** Text do atributu (okno s popisem ho vkládá jako prostý text): značky [[N]] pryč, odkaz na osobu nese okno samo. */
+const plain = (t) => String(t ?? '').replace(/\s*\[\[\d+\]\]/g, '');
+
+/** "1918-10-28" | "1866" | "12. 4. 1936" | "asi 1778" → desetinný rok */
+function toYear(s) {
+  s = String(s ?? '').trim();
+  let m = s.match(/^(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?$/);
+  if (m) return +m[1] + ((+m[2] || 1) - 1) / 12 + ((+m[3] || 1) - 1) / 365;
+  m = s.match(/(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/);
+  if (m) return +m[3] + (+m[2] - 1) / 12 + (+m[1] - 1) / 365;
+  m = s.match(/(\d{4})/);
+  return m ? +m[1] + 0.5 : null;
+}
+const MONTHS = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
+function fmt(s) {
+  const m = String(s).match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return `${+m[3]}. ${MONTHS[+m[2] - 1]} ${m[1]}`;
+  const n = String(s).match(/^(\d{4})-(\d{1,2})$/);
+  return n ? `${MONTHS[+n[2] - 1]} ${n[1]}` : String(s);
+}
+
+const K = new Map(Object.values(people).filter((p) => p.k).map((p) => [p.k, p]));
+const nearestChild = (k) => { let c = k >> 1; while (c >= 1 && !K.has(c)) c >>= 1; return c >= 1 ? c : null; };
+
+/** Rok z faktu typu "* 8. 2. 1818 …" / "† před 1885" / "* asi 1778". */
+/** Fakt v jednotném tvaru „* …“ / „× …“ / „† …“: číslovaný sňatek „1. × …“, „⚭“, „(pokřtěn)“ a „(2.)“ na začátku (jako PR #241). */
+const normFact = (f) => {
+  const s = String(f).trim().replace(/^\d\.\s*(?=[×⚭])/, '').replace(/^⚭/, '×');
+  const m = s.match(/^([*×†])\s*(?:\(pokřtěn\)\s*)?(?:\(\d\.\)\s*)?([\s\S]*)$/);
+  return m ? `${m[1]} ${m[2]}` : s;
+};
+const notExact = (rest) => /před/.test(rest) || /^\s*po\s/.test(rest); // „† před 1885“, „† po 1850“ – jen hranice, ne datum
+function factYear(p, sym) {
+  const f = (p.facts ?? []).map(normFact).find((x) => x.startsWith(sym));
+  if (!f) return null;
+  const rest = f.slice(1);
+  const y = toYear(rest);
+  if (y == null) return null;
+  return { y, before: notExact(rest), approx: /asi|snad|kolem|≈|\(\?\)|\?/.test(rest.split(/\s[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]/)[0]) };
+}
+/** Žije, nebo by mohla žít (bez úmrtí, narozena před méně než 110 lety) – na ose ji neukazujeme (jako PR #241). */
+const isLiving = (p) => /^Žijící/i.test(p.note ?? '') || (!(p.facts ?? []).some((f) => normFact(f).startsWith('†')) && !/[–†]/.test(p.y ?? '')
+  && (factYear(p, '*')?.y ?? toYear(p.y ?? '') ?? 0) > NOW - 110);
+function yFromYears(p) {
+  const s = p.y || p.years || '';
+  const b = s.match(/^\*?\s*(?:asi\s*)?(\d{4})/) || s.match(/^(\d{4})–/);
+  const d = s.match(/(?:†\s*(?:před\s*)?|–)(\d{4})/);
+  return { b: b ? +b[1] + 0.5 : null, bApprox: /asi|\?/.test(s), d: d ? +d[1] + 0.5 : null, dBefore: /před/.test(s) };
+}
+const life = new Map();
+for (const k of [...K.keys()].sort((a, b) => a - b)) {
+  const p = K.get(k);
+  const fy = yFromYears(p);
+  const fb = factYear(p, '*');
+  const fd = factYear(p, '†');
+  let b = fb?.y ?? fy.b, bUnc = fb ? fb.approx : fy.bApprox, est = false;
+  const c = nearestChild(k);
+  const cb = c ? life.get(c)?.b : null;
+  if (b == null && cb != null) {
+    let g = 0; for (let x = k; x > c; x >>= 1) g++;
+    b = cb - 28 * g; bUnc = true; est = true;
+  }
+  if (b == null) continue;
+  const living = /Žijící/i.test(p.note ?? '');
+  let d = null, dUnc = false;
+  if (living) d = NOW + 0.5;
+  else if (fd && !fd.before) { d = fd.y; dUnc = fd.approx; }
+  else {
+    const cap = fd?.before ? fd.y : fy.dBefore ? fy.d : null;
+    d = Math.min(cap ?? Infinity, b + 65, NOW);
+    dUnc = true;
+  }
+  if (!living && fy.d && !fy.dBefore && !fd) { d = fy.d; dUnc = false; }
+  if (cb != null && d < cb) d = cb + 0.3; // rodič musí „dožít“ k narození dítěte
+  life.set(k, { b, d, bUnc, dUnc, est, living });
+}
+
+// ---------- Události z historie.json ----------
+const recPeople = {};
+for (const p of K.values()) for (const r of p.records ?? []) (recPeople[r] ??= []).push(p.k);
+const SYM_OF = (nazev) => (/^(Narozen|Narodil|Křest)/i.test(nazev) ? '*' : /^(Svatba|Sňatek|Oddavky)/i.test(nazev) ? '×' : /^(Úmrtí|Pohřeb|Zemřel|Smrt)/i.test(nazev) ? '†' : null);
+const srcOf = (it) => (it.zaznam && records[it.zaznam] ? href.record(it.zaznam) : it.zdroj || '');
+
+const attached = new Map(); // k → [{y, sym, …}]
+const freeFamily = [];
+for (const e of hist.udalosti.filter((x) => x.druh === 'rodina')) {
+  const y = toYear(e.datum);
+  const ks = (recPeople[e.zaznam] ?? []).filter((k) => life.has(k));
+  const sym = SYM_OF(e.nazev);
+  const withFact = ks.filter((k) => { const f = factYear(K.get(k), sym ?? '*'); return sym && f && !f.before && Math.abs(f.y - y) < 1; });
+  const k = (sym === '×' ? withFact.filter((x) => x % 2 === 0)[0] : null) ?? withFact.sort((a, b) => a - b)[0] ?? ks.sort((a, b) => a - b)[0];
+  const ev = { y, sym, nazev: e.nazev, popis: e.popis, datumText: fmt(e.datum), src: srcOf(e), srcText: e.zaznam ? 'Zápis z matriky' : 'Zdroj', hyp: !!e.hypoteza, misto: e.misto ?? '' };
+  if (k) (attached.get(k) ?? attached.set(k, []).get(k)).push(ev);
+  else freeFamily.push({ ...e, ...ev, druh: 'rodina' });
+}
+const SYMNAME = { '*': 'Narození', '×': 'Sňatek', '†': 'Úmrtí' };
+
+// ---------- Rozsah ----------
+const firstYear = life.size ? Math.min(...[...life.values()].map((l) => l.b)) : NOW - 100;
+const START = Math.floor((firstYear - 20) / 50) * 50;
+const END = NOW + 4;
+const SPAN = END - START;
+const pct = (y) => (((Math.max(START, Math.min(END, y)) - START) / SPAN) * 100).toFixed(3);
+
+// ---------- Rody = tratě (barvy jako mapa a vějíř) ----------
+const ROOT_COLOR = '#8a6d52'; // „rodiče a prarodiče“ na mapě (FamilyMap.astro)
+const HIST_COLOR = '#8d8174';
+const gen = (k) => 31 - Math.clz32(k);
+const RODS = Object.values(lineByK).filter((l) => l.k >= 8 && l.k <= 15).sort((a, b) => a.k - b.k);
+const rodKs = new Set(RODS.map((l) => l.k));
+const rodOf = (k) => (k >= 8 ? k >> (gen(k) - 3) : null);
+/** Rody (tratě) pod uzlem n: pro předka z rodu jeho rod, pro rodiče a prarodiče (1–7) všechny rody nad nimi. */
+const leaves = (n) => (n >= 8 ? (rodKs.has(n) ? [n] : []) : [...leaves(2 * n), ...leaves(2 * n + 1)]);
+const ownerOf = (k) => leaves(k >= 8 ? rodOf(k) : k);
+const sideOfOwner = (o) => (o === 'h' ? 'all' : o.every((r) => r < 12) ? 'r' : o.every((r) => r >= 12) ? 'p' : 'all');
+const colorOfOwner = (o) => (o === 'h' ? HIST_COLOR : o.length === 1 ? lineByK[o[0]].color : ROOT_COLOR);
+
+/** Sloučení tratí: svatba rodičů uzlu n (2n × 2n+1), jinak rok před narozením n. */
+const marriageYear = (k) => { const f = K.has(k) && factYear(K.get(k), '×'); return f && !f.before ? f.y : null; };
+const merge = {};
+for (let n = 1; n <= 7; n++) {
+  let m = marriageYear(2 * n) ?? marriageYear(2 * n + 1) ?? (life.has(n) ? life.get(n).b - 1 : null);
+  if (m == null) m = n === 1 ? NOW - 30 : merge[n >> 1] - 28;
+  if (n > 1) m = Math.min(m, merge[n >> 1] - 2);
+  merge[n] = +m.toFixed(2);
+}
+
+// ---------- Obec → rod (podle mapy předků; obec mimo mapu → osoba, která cituje zápis) ----------
+const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const core = (s) => norm(s).replace(/^(dolni|horni|velke|male|nove|stare)\s+/, '').split(' ')[0];
+const placeIx = site.places.map((p) => ({ ...p, n: norm(p.name), c: core(p.name) }));
+const findPlace = (name) => placeIx.find((p) => p.n === norm(name)) ?? placeIx.find((p) => p.c === core(name));
+const dist = (k, t) => { const L = life.get(k); return t < L.b ? L.b - t : t > L.d ? t - L.d : 0; };
+function placeOwner(misto, t, zaznam) {
+  const pl = misto && findPlace(misto);
+  if (pl) {
+    const best = [...pl.lines].sort((a, b) => b.people.length - a.people.length)[0];
+    if (best && best.k >= 8) return leaves(best.k);
+    const ks = (best?.people ?? []).map((s) => people[s]?.k).filter((k) => life.has(k)).sort((a, b) => dist(a, t) - dist(b, t));
+    return ks.length ? ownerOf(ks[0]) : leaves(1);
+  }
+  const ks = (recPeople[zaznam] ?? []).filter((k) => K.has(k)).sort((a, b) => a - b);
+  return ks.length ? ownerOf(ks[0]) : null;
+}
+
+// ---------- Zastávky ----------
+const ST = [], ALL = []; // ST = zastávky v grafu, ALL = vše pro seznam pod osou (i mimo rozsah nebo bez rodu)
+const add = (s) => {
+  if (s.t == null) return;
+  const ok = s.t >= START && s.t <= END && s.o && (s.o === 'h' || s.o.length);
+  const it = { ...s, side: ok ? sideOfOwner(s.o) : 'all', color: ok ? colorOfOwner(s.o) : '', ix: ok && s.o !== 'h' && s.o.length > 1 };
+  ALL.push(it);
+  if (ok) ST.push(it);
+};
+const ZOF = { '*': 'b', '×': 'm', '†': 'd' };
+for (const [k, p] of K) {
+  if (isLiving(p)) { // žijící: jen u výchozí osoby a rodičů zastávka narození – bez jména, jen rok (ať svazek na konci dává smysl)
+    const b = k <= 3 && factYear(p, '*');
+    if (b) {
+      const who = ['ty', 'otec', 'matka'][k - 1], yr = Math.floor(b.y);
+      add({ t: yr + 0.5, o: ownerOf(k), z: 'b', label: `* ${who}`, title: `Narození – ${who}`, date: String(yr),
+        desc: 'Žijící osoba – na webu jen rok narození.', src: href.person(p.slug), srcText: 'Osoba v rodokmenu', hyp: false, place: '', lane: who, top: true });
+    }
+    continue;
+  }
+  const evs = [...(attached.get(k) ?? [])];
+  for (const f of p.facts ?? []) {
+    const m = normFact(f).match(/^([*×†])\s*(.+)$/);
+    if (!m || notExact(m[2])) continue;
+    const y = toYear(m[2]);
+    if (y == null) continue;
+    const i = evs.findIndex((e) => e.sym === m[1] && Math.abs(e.y - y) < 1);
+    const ev = i >= 0 ? evs.splice(i, 1)[0] : null;
+    let o = ownerOf(k), label = `${m[1]} ${p.name}`;
+    if (m[1] === '×') {
+      const hus = k % 2 ? marriageYear(k - 1) : null;
+      if (hus != null && Math.abs(hus - y) < 1) continue; // sňatek jen jednou – u muže
+      const sp = K.get(k ^ 1);
+      if (k > 1) o = ownerOf(k >> 1);
+      label = sp ? `× ${p.name} a ${sp.name}` : label;
+    }
+    add({
+      k: m[1] === '×' && K.has(k ^ 1) ? [k, k ^ 1] : [k],
+      t: y, o, z: ZOF[m[1]], label: ev ? ev.nazev : label, title: ev ? ev.nazev : `${SYMNAME[m[1]]}: ${p.name}`,
+      date: ev ? ev.datumText : (m[2].match(/\d{1,2}\.\s*\d{1,2}\.\s*\d{4}|\d{4}/) || [''])[0],
+      desc: ev ? ev.popis : f, src: ev ? ev.src : href.person(p.slug), srcText: ev ? ev.srcText : 'Osoba v rodokmenu',
+      hyp: ev ? ev.hyp : false, place: ev?.misto ?? '', lane: p.name,
+    });
+  }
+  for (const e of evs) add({ k: [k], t: e.y, o: ownerOf(k), z: 'e', label: e.nazev, title: e.nazev, date: e.datumText, desc: e.popis, src: e.src, srcText: e.srcText, hyp: e.hyp, place: e.misto, lane: p.name });
+}
+const rodName = (o, misto) => (!o ? misto || 'Rodina' : o === 'h' ? 'Dějiny' : o.length === 1 ? lineByK[o[0]].name : 'Rodiče a prarodiče');
+for (const e of [...hist.udalosti.filter((x) => x.druh !== 'rodina'), ...freeFamily]) {
+  const t = toYear(e.datum);
+  const o = e.druh === 'obecne' ? 'h' : placeOwner(e.misto, t, e.zaznam);
+  add({
+    t, o, z: e.druh === 'obecne' ? 'gen' : e.druh === 'rodina' ? 'e' : 'loc', label: e.nazev, title: e.nazev, date: fmt(e.datum),
+    desc: e.popis, src: srcOf(e), srcText: e.zaznam ? 'Zápis z matriky' : 'Zdroj', hyp: !!e.hypoteza, place: e.misto ?? '', lane: rodName(o, e.misto),
+  });
+}
+ST.sort((a, b) => a.t - b.t);
+
+// ---------- Období: dějiny = sloupce (vnořené do sebe), místní = rukáv kolem trati rodu ----------
+const bandsAll = hist.pasy.map((b) => ({ ...b, y0: toYear(b.od), y1: toYear(b.do), datumText: `${fmt(b.od)} – ${fmt(b.do)}`, src: b.zdroj, srcText: 'Zdroj' }));
+const bands = bandsAll.filter((b) => b.y1 > START);
+const blocks = [];
+for (const b of bands.filter((x) => x.druh === 'obecne').sort((a, c) => a.y0 - c.y0 || c.y1 - c.y0 - (a.y1 - a.y0))) {
+  let row = blocks.filter((p) => p.y0 <= b.y0 && p.y1 >= b.y1).reduce((m, p) => Math.max(m, p.row + 1), 0);
+  while (blocks.some((p) => p.row === row && p.y0 < b.y1 && b.y0 < p.y1)) row++;
+  blocks.push({ ...b, row });
+}
+const sleeves = bands.filter((x) => x.druh !== 'obecne').map((b) => ({ ...b, o: placeOwner(b.misto, (b.y0 + b.y1) / 2) })).filter((b) => b.o?.length);
+
+// váha koridoru rodu = počet jeho zastávek před sloučením (víc zastávek → víc místa na rozesazení)
+const cfg = {
+  start: START, end: END, now: NOW, merge, hist: HIST_COLOR, root: ROOT_COLOR,
+  // osoba → [narození, úmrtí, nejisté, adresa, jméno, roky] pro zvýraznění života po kliknutí
+  persons: Object.fromEntries([...life].filter(([k]) => !isLiving(K.get(k))).map(([k, L]) => [k, [+L.b.toFixed(2), +L.d.toFixed(2), L.bUnc || L.dUnc || L.est ? 1 : 0, K.get(k).slug, K.get(k).name, K.get(k).years || K.get(k).y || '', K.get(k).rel || '']])),
+  rods: RODS.map((l) => ({ k: l.k, color: l.color, name: l.name, slug: l.slug, desc: plain(l.desc), w: 1.5 + Math.sqrt(ST.filter((s) => s.o.length === 1 && s.o[0] === l.k && s.t < merge[l.k >> 1]).length) })),
+};
+
+// výběr osoby do hledání: „Jméno (roky)“ → k
+const pick = [...life.keys()].filter((k) => !isLiving(K.get(k))).map((k) => ({ k, v: `${K.get(k).name}${K.get(k).years ? ` (${K.get(k).years})` : ''}` })).sort((a, b) => a.v.localeCompare(b.v, 'cs'));
+const decades = [];
+for (let y = Math.floor(START / 10) * 10 + 10; y <= END; y += 10) decades.push(y);
+
+// Seznam všech událostí pod osou
+const listAll = [
+  ...bandsAll.map((b) => ({ ...b, y: b.y0, lane: b.druh === 'obecne' ? 'Dějiny' : b.misto, side: 'all', o: b.druh === 'obecne' ? 'h' : placeOwner(b.misto, (b.y0 + b.y1) / 2) })),
+  ...ALL.map((s) => ({ ...s, y: s.t, nazev: s.title, datumText: s.date, popis: s.desc })),
+].sort((a, b) => a.y - b.y);
+---
+<Base title="Časová osa" wider>
+  <h1 class="osa-h">Časová osa</h1>
+  <p class="lead">Každý <strong>rod je barevná trať</strong> (barvy jako na mapě a ve vějíři), zastávky jsou narození, sňatky, úmrtí a události z obcí rodu. Ke dnešku se tratě svatbami předků slévají do jedné; šedé sloupce v pozadí jsou období dějin.</p>
+
+  <div id="tlw" data-f="a">
+    <div class="tl-tools">
+      <div role="group" aria-label="Strana rodiny" class="seg">
+        <button type="button" data-f="a" aria-pressed="true">Vše</button>
+        <button type="button" data-f="r" aria-pressed="false">Otcova strana</button>
+        <button type="button" data-f="p" aria-pressed="false">Matčina strana</button>
+      </div>
+      <label class="find"><span class="sr">Najít předka</span>
+        <input type="search" id="find" list="find-list" placeholder="Najít předka…" autocomplete="off" />
+      </label>
+      <datalist id="find-list">{pick.map((o) => <option value={o.v} data-k={o.k} />)}</datalist>
+      <div role="group" aria-label="Přiblížení" class="seg">
+        <button type="button" data-zoom="out" aria-label="Oddálit">−</button>
+        <button type="button" data-zoom="fit">Celé</button>
+        <button type="button" data-zoom="in" aria-label="Přiblížit">+</button>
+      </div>
+      <span class="legend">
+        <span class="lg lg-b"></span>narození <span class="lg lg-m"></span>sňatek <span class="lg lg-d"></span>úmrtí
+        <span class="lg lg-loc"></span>událost v obci <span class="lg lg-gen"></span>dějiny <span class="lg lg-hyp"></span>hypotéza
+      </span>
+    </div>
+
+    <div class="tl-scroll" id="tl-scroll">
+      <div class="tl" id="tl" style={`--years:${SPAN}; --ppy:4px`}>
+        <div class="tl-axis">
+          <span class="axis-label">rok</span>
+          {decades.map((d) => <span class:list={['tick', { major: d % 50 === 0 }]} style={`left:${pct(d)}%`}>{d}</span>)}
+        </div>
+        <div class="stage-wrap">
+          <div class="gutter" aria-hidden="true">
+            <span class="gl gl-h" style={`--c:${HIST_COLOR}`}>Dějiny</span>
+            {RODS.map((l) => <button type="button" class="gl" data-rod={l.k} data-s={l.k < 12 ? 'r' : 'p'} style={`--c:${l.color}`} title={`Zvýraznit rod ${l.name}`}>{l.name}</button>)}
+          </div>
+          <div class="stage" id="stage" data-cfg={JSON.stringify(cfg)}>
+            <svg id="net" aria-hidden="true"></svg>
+            {RODS.map((l) => <span class="rl" data-rod={l.k} data-s={l.k < 12 ? 'r' : 'p'} style={`--c:${l.color}`}>{l.name}</span>)}
+            <div class="cur" id="cur" hidden><span id="cur-y"></span></div>
+            <span class="plab" id="plab" hidden></span>
+            {blocks.map((b) => (
+              <button type="button" class="blk" data-t0={b.y0} data-t1={b.y1} data-row={b.row}
+                title={`${b.nazev} (${b.datumText})`} data-title={b.nazev} data-date={b.datumText} data-desc={plain(b.popis)} data-src={b.src} data-srctext={b.srcText} data-lane="Dějiny">{b.nazev}</button>
+            ))}
+            {sleeves.map((b) => (
+              <button type="button" class="slv" data-t0={b.y0} data-t1={b.y1} data-o={b.o.join(',')} data-s={sideOfOwner(b.o)} style={`--c:${colorOfOwner(b.o)}`}
+                title={`${b.nazev} (${b.datumText})`} data-title={b.nazev} data-date={b.datumText} data-desc={plain(b.popis)} data-src={b.src} data-srctext={b.srcText} data-lane={b.misto} data-place={b.misto ?? ''}>{b.nazev}</button>
+            ))}
+            {ST.map((s) => (
+              <button type="button" class:list={['st', `st-${s.z}`, { ix: s.ix, hyp: s.hyp }]} data-t={s.t.toFixed(3)} data-o={s.o === 'h' ? 'h' : s.o.join(',')} data-k={s.k?.join(',')} data-top={s.top ? '1' : undefined} data-z={s.z} data-n={s.label.length}
+                data-s={s.side} style={`--c:${s.color}`} title={`${s.title} (${s.date})`} data-title={s.title} data-date={s.date} data-desc={plain(s.desc)}
+                data-src={s.src} data-srctext={s.srcText} data-lane={s.lane} data-hyp={s.hyp ? '1' : ''} data-place={s.place ?? ''}><span>{s.label}</span></button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="tl-detail" id="tl-detail" aria-live="polite" hidden>
+      <p class="d-meta"><span id="d-lane"></span><span id="d-date"></span><span id="d-place"></span> <span class="d-hyp" id="d-hyp" hidden>hypotéza – spojení s rodinou zatím nedoloženo</span></p>
+      <h2 id="d-title"></h2>
+      <p id="d-desc"></p>
+      <p class="d-links"><a id="d-src" href="#"></a><a id="d-src2" href="#" hidden></a></p>
+    </aside>
+    <p class="hint">Táhněte myší pro posun, Ctrl + kolečko (nebo gesto) pro přiblížení, klikněte na zastávku nebo období pro podrobnosti.</p>
+
+    <h2 class="list-h" id="list-h">Všechny události</h2>
+    <ol class="tl-list">
+      {listAll.map((e) => (
+        <li class:list={{ hyp: e.hyp || e.hypoteza }} data-s={e.side} data-o={e.o === 'h' ? 'h' : e.o?.join(',') ?? ''} data-k={e.k?.join(',') ?? ''}>
+          <span class="li-date">{e.datumText}</span>
+          <span class="li-body"><strong>{e.nazev}</strong>{(e.hyp || e.hypoteza) && <em class="li-hyp"> (hypotéza)</em>}
+            {e.popis && <> – {plain(e.popis)}</>}
+            {e.src && <> <a href={e.src}>{(e.srcText || 'zdroj').toLowerCase()}</a></>}
+          </span>
+          <span class="li-lane" style={e.color ? `color:${e.color === HIST_COLOR ? 'var(--muted)' : 'var(--ink)'}` : ''}>{e.lane}</span>
+        </li>
+      ))}
+    </ol>
+  </div>
+</Base>
+
+<style>
+  .osa-h { margin-bottom: .3rem; }
+  .lead { max-width: 62rem; margin: 0 0 .4rem; font-size: 1rem; }
+  .hint { margin: .4rem 0 0; color: var(--muted); font-size: .85rem; }
+  .tl-tools { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin: .5rem 0; font-size: .9rem; }
+  .seg { display: inline-flex; }
+  .seg button { font: inherit; padding: .25rem .7rem; border: 1px solid var(--line); background: var(--paper); cursor: pointer; margin-left: -1px; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; }
+  .seg button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); position: relative; z-index: 1; }
+  .find input { font: inherit; width: 13rem; max-width: 60vw; padding: .25rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .legend { display: inline-flex; flex-wrap: wrap; gap: .3rem .6rem; align-items: center; color: var(--muted); font-size: .85rem; }
+  .lg { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: .2rem; vertical-align: -1px; border: 1.6px solid #3b2e22; background: #fff; box-sizing: border-box; }
+  .lg-m { width: 11px; height: 11px; background: #c9a36a; box-shadow: inset 0 0 0 1.5px #fff; }
+  .lg-d { width: 7px; height: 7px; background: #3b2e22; border: 1px solid #fff; box-shadow: 0 0 0 1px #3b2e22; }
+  .lg-loc { width: 12px; height: 12px; background: #c9a36a; }
+  .lg-gen { width: 13px; height: 13px; background: #8d8174; border: 2px solid #fff; box-shadow: 0 0 0 1px #6f645a; }
+  .lg-hyp { border-style: dashed; border-color: var(--prob); }
+
+  .tl-scroll { overflow-x: auto; overflow-y: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); cursor: grab; overscroll-behavior-x: contain; }
+  .tl-scroll.dragging { cursor: grabbing; user-select: none; }
+  .tl { --lw: 128px; position: relative; width: calc(var(--years) * var(--ppy) + var(--lw)); padding-left: var(--lw); box-sizing: border-box; }
+  .tl-axis { position: relative; height: 24px; border-bottom: 1px solid var(--line); background: var(--paper); }
+  .axis-label { position: sticky; left: 0; display: inline-block; width: var(--lw); margin-left: calc(-1 * var(--lw)); padding: 4px 8px; font-size: .75rem; color: var(--muted); background: var(--paper); box-sizing: border-box; z-index: 6; }
+  .tick { position: absolute; top: 4px; transform: translateX(-50%); font-size: .75rem; color: var(--muted); }
+  .tick.major { font-weight: 700; color: var(--ink); }
+  .tl.small .tick:not(.major) { display: none; }
+
+  /* Výška: dopočítá skript (fitHeight) tak, aby se osa vešla na displej i s rezervou pod ní; tohle je jen výchozí */
+  .stage-wrap { display: flex; margin-left: calc(-1 * var(--lw)); height: clamp(260px, calc(70svh - 8.5rem), 760px); }
+  .gutter { position: sticky; left: 0; flex: none; width: var(--lw); height: 100%; z-index: 6; background: var(--bg); border-right: 1px solid var(--line); }
+  .gl { position: absolute; left: 6px; right: 4px; top: -99px; transform: translateY(-50%); display: flex; align-items: center; gap: .3rem; font: 600 .74rem/1.2 var(--sans); color: var(--ink); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gl::before { content: ''; flex: none; width: .7rem; height: .7rem; border-radius: 50%; background: var(--c); border: 1px solid #3b2e22; }
+  .gl-h { color: var(--muted); }
+  .gl[hidden] { display: none; }
+  button.gl { border: 0; padding: 0; background: none; text-align: left; cursor: pointer; }
+  button.gl:hover, button.gl.inr { text-decoration: underline; }
+  .rl { position: absolute; left: -999px; transform: translate(calc(-100% - 8px), -50%); padding: 0 6px; border-radius: 9px; background: var(--c); color: #2b2620; font: 700 .68rem/16px var(--sans); white-space: nowrap; box-shadow: 0 0 0 1px #3b2e22; pointer-events: none; z-index: 2; }
+  .rl.in { transform: translate(4px, calc(-100% - 6px)); }
+  .cur { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); pointer-events: none; z-index: 5; }
+  .cur.flip span { left: auto; right: 4px; }
+  .st:hover { box-shadow: 0 0 0 2px var(--ink); z-index: 7; }
+  .st[data-top] { z-index: 8; } /* ty / otec / matka nad okolními zastávkami */
+  .cur span { position: absolute; bottom: 4px; left: 4px; white-space: nowrap; padding: 0 5px; border-radius: 3px; background: var(--ink); color: var(--paper); font: 600 .7rem/16px var(--sans); }
+  /* Zvýraznění rodu (klik na trať nebo název v levém sloupci) */
+  #tlw.hr .st:not(.inr):not(.st-gen), #tlw.hr .slv:not(.inr), #tlw.hr .rl:not(.inr), #tlw.hr .gl[data-rod]:not(.inr) { opacity: .15; }
+  :global(#tlw.hr #net [data-r]:not(.inr)) { opacity: .12; }
+  :global(#net .tr) { pointer-events: stroke; cursor: pointer; }
+  .st.pk { box-shadow: 0 0 0 2px var(--ink); z-index: 7; }
+  .st.pk span { font-weight: 600; background: var(--paper); }
+  #tlw.pkon .st:not(.pk):not(.st-gen) { opacity: .35; }
+  .plab { position: absolute; transform: translate(-4px, calc(-100% - 10px)); padding: 1px 7px; border-radius: 4px; background: var(--ink); color: var(--paper); font: 600 .74rem/16px var(--sans); white-space: nowrap; pointer-events: none; z-index: 7; }
+  .stage { position: relative; flex: none; width: calc(var(--years) * var(--ppy)); height: 100%; overflow: hidden; }
+  #net { position: absolute; left: 0; top: 0; overflow: visible; }
+
+  .blk { position: absolute; height: 17px; padding: 0 5px; border: 0; border-radius: 3px; background: color-mix(in srgb, #8d8174 80%, transparent); color: #fff; font: 600 .74rem/17px var(--sans); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; z-index: 1; box-sizing: border-box; }
+  .blk.nolab { color: transparent; }
+  .slv { position: absolute; padding: 0 4px; border: 0; border-radius: 3px; background: color-mix(in srgb, var(--c) 35%, var(--paper)); color: var(--ink); font: 600 .68rem/13px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; z-index: 1; transform: translateY(-50%); box-sizing: border-box; }
+  .st { --r: 4px; position: absolute; left: -99px; width: calc(var(--r) * 2); height: calc(var(--r) * 2); margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1); padding: 0; border: 1.6px solid #3b2e22; border-radius: 50%; background: #fff; cursor: pointer; z-index: 5; box-sizing: border-box; }
+  .st::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; } /* větší plocha pro kliknutí */
+  .st span { display: none; position: absolute; left: calc(100% + 3px); top: 50%; transform: translateY(-50%); padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--paper) 82%, transparent); font: .7rem/14px var(--sans); color: var(--ink); white-space: nowrap; pointer-events: none; }
+  .st.lab span { display: block; }
+  /* menší zastávky leží nad většími, aby je velké nezakryly */
+  .st-gen { --r: 6.5px; background: #8d8174; border: 2px solid #fff; box-shadow: 0 0 0 1px #6f645a; z-index: 3; }
+  .st-gen span { font-weight: 600; }
+  .st-loc { --r: 6px; background: var(--c); border-width: 1.6px; z-index: 3; }
+  .st-m { --r: 5px; background: var(--c); border: 1.6px solid #3b2e22; box-shadow: inset 0 0 0 1.5px #fff; z-index: 4; }
+  .st-d { --r: 3.5px; background: #3b2e22; border: 1px solid #fff; box-shadow: 0 0 0 1px #3b2e22; z-index: 6; }
+  .st-e { background: var(--c); }
+  .st.hyp { background: var(--paper); border: 1.6px dashed var(--prob); box-shadow: none; }
+  .st.hyp span { font-style: italic; color: var(--muted); }
+
+  /* Filtr stran: druhá strana jen zeslábne, rozložení zůstává */
+  :global(#tlw[data-f="r"] [data-s="p"]), :global(#tlw[data-f="p"] [data-s="r"]) { opacity: .12; } /* i tratě v SVG ze skriptu */
+  #tlw[data-f="r"] .tl-list [data-s="p"], #tlw[data-f="p"] .tl-list [data-s="r"] { display: none; }
+
+  .blk:focus-visible, .slv:focus-visible, .st:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sel { outline: 2px solid var(--accent); outline-offset: 2px; z-index: 8; }
+  .tl-detail { margin: .5rem 0; padding: .8rem 1.1rem; background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--radius); max-width: 62rem; }
+  .tl-detail h2 { margin: .2rem 0 .4rem; }
+  .d-meta { margin: 0; color: var(--muted); font-size: .9rem; }
+  .d-hyp { margin-left: .5rem; color: var(--prob); font-weight: 600; }
+  .d-links { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }
+  .list-h { margin-top: 2rem; }
+  .tl-list { list-style: none; padding: 0; max-width: 62rem; }
+  .tl-list li { display: grid; grid-template-columns: 9.5rem 1fr auto; gap: .8rem; padding: .45rem 0; border-bottom: 1px solid var(--line); font-size: .95rem; }
+  .tl-list li[hidden] { display: none; }
+  .li-date { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .li-lane { font-size: .75rem; color: var(--muted); white-space: nowrap; }
+  .tl-list li.hyp { background: repeating-linear-gradient(45deg, transparent 0 8px, #fbf3e4 8px 16px); }
+  .li-hyp { color: var(--prob); font-style: normal; font-size: .85rem; }
+  @media (max-width: 640px) { .tl-list li { grid-template-columns: 1fr; gap: .1rem; } .tl { --lw: 84px; } .gl { font-size: .68rem; } }
+</style>
+
+<script>
+  type St = { el: HTMLElement; t: number; o: number[] | 'h'; z: string; n: number; x: number; y: number; r: number };
+  const $ = (id: string) => document.getElementById(id)!;
+  const wrap = $('tlw'), tl = $('tl'), scroll = $('tl-scroll'), stage = $('stage');
+  const svg = $('net') as unknown as SVGSVGElement;
+  const cfg = JSON.parse(stage.dataset.cfg!);
+  const { start, end, now, merge } = cfg as { start: number; end: number; now: number; merge: Record<number, number> };
+  const years = end - start;
+  const rods: { k: number; color: string; w: number; c: number; h: number }[] = cfg.rods;
+  const rodBy = new Map(rods.map((r) => [r.k, r]));
+  const leaves = (n: number): number[] => (n >= 8 ? (rodBy.has(n) ? [n] : []) : [...leaves(2 * n), ...leaves(2 * n + 1)]);
+  const RAD: Record<string, number> = { gen: 6.5, loc: 6, m: 5, b: 4, d: 3.5, e: 4 };
+  const PRIO: Record<string, number> = { gen: 0, loc: 1, m: 2, e: 3, b: 4, d: 5 };
+  const GAP = 3.6, CH = 6.1; // rozestup tratí ve svazku, odhad šířky znaku popisku (px)
+
+  const sts: St[] = [...stage.querySelectorAll<HTMLElement>('.st')].map((el) => ({
+    el, t: +el.dataset.t!, o: el.dataset.o === 'h' ? 'h' : el.dataset.o!.split(',').map(Number), z: el.dataset.z!, n: +el.dataset.n!, x: 0, y: 0, r: RAD[el.dataset.z!] ?? 3.5,
+  }));
+  const blks = [...stage.querySelectorAll<HTMLElement>('.blk')];
+  const slvs = [...stage.querySelectorAll<HTMLElement>('.slv')];
+
+  const gen = (k: number) => 31 - Math.clz32(k);
+  const ownerOf = (k: number) => leaves(k >= 8 ? k >> (gen(k) - 3) : k);
+  const persons: Record<string, [number, number, number, string, string, string, string]> = cfg.persons;
+  const rls = [...stage.querySelectorAll<HTMLElement>('.rl')];
+  const plab = $('plab');
+  let selK = 0, selR = 0, selB: HTMLElement | null = null; // + vybrané období (tmavší sloupec) // vybraná osoba (zvýrazněný život) a vybraný rod
+  let ppy = 4;
+  const MIN = 1, MAX = 160, LABEL_PPY = 7;
+  const MAJOR = new Set(['gen', 'loc', 'm', 'e']); // tyto zastávky určují průběh trati; narození a úmrtí leží na ní
+  const labelOk = (s: St) => (s.z === 'gen' || s.z === 'loc' ? ppy >= 2 : ppy >= LABEL_PPY);
+  const lw = () => parseFloat(getComputedStyle(tl).getPropertyValue('--lw')) || 128;
+  const fitPpy = () => Math.max(MIN, (scroll.clientWidth - lw() - 8) / years);
+
+  // ---- Trať = řada uzlů, mezi nimi plynulý „schod“ (kubická křivka s vodorovnými tečnami) ----
+  type Knot = [number, number];
+  const sPath = (k: Knot[]) => k.map(([x, y], i) => {
+    if (!i) return `M${x.toFixed(1)} ${y.toFixed(1)}`;
+    const [px, py] = k[i - 1], h = (x - px) / 2;
+    return py === y ? `L${x.toFixed(1)} ${y.toFixed(1)}` : `C${(px + h).toFixed(1)} ${py.toFixed(1)} ${(x - h).toFixed(1)} ${y.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join('');
+  /** y trati v místě x: na schodu x(u) = 1.5u(1−u) + u³ (rostoucí), y(u) = smoothstep. */
+  function evalY(k: Knot[], x: number) {
+    if (x <= k[0][0]) return k[0][1];
+    for (let i = 1; i < k.length; i++) {
+      const [x0, y0] = k[i - 1], [x1, y1] = k[i];
+      if (x > x1) continue;
+      if (y0 === y1 || x1 === x0) return y1;
+      const f = (x - x0) / (x1 - x0);
+      let lo = 0, hi = 1;
+      for (let j = 0; j < 18; j++) { const u = (lo + hi) / 2; (1.5 * u * (1 - u) + u * u * u < f ? (lo = u) : (hi = u)); }
+      const u = (lo + hi) / 2;
+      return y0 + (y1 - y0) * (3 * u * u - 2 * u * u * u);
+    }
+    return k[k.length - 1][1];
+  }
+
+  /** Rozesazení zastávek do řádků kolem osy cy: zůstává v řádku předchozí zastávky; když je obsazený, uhne
+   *  o jeden řádek (přednostně ke středu) – jen je-li od předchozí zastávky dost místa na šikmý schod. */
+  function stagger(items: St[], cy: number, half: number, rowH: number, labelOf: (s: St) => boolean) {
+    const maxOff = Math.max(0, Math.floor((half - rowH / 2) / rowH));
+    const ends = new Map<number, number>();
+    const free = (o: number, x0: number) => Math.abs(o) <= maxOff && (ends.get(o) ?? -Infinity) < x0;
+    let prev = 0, lastX = -Infinity;
+    for (const it of items) {
+      const x0 = it.x - it.r - 2, w = it.r * 2 + 4 + (labelOf(it) ? it.n * CH + 8 : 0);
+      let o = prev;
+      if (!free(prev, x0) && it.x - lastX >= rowH * 0.9) {
+        const toward = prev > 0 ? prev - 1 : prev + 1, away = prev > 0 ? prev + 1 : prev - 1;
+        o = [prev === 0 ? -1 : toward, prev === 0 ? 1 : away].find((c) => free(c, x0)) ?? prev;
+      }
+      ends.set(o, Math.max(ends.get(o) ?? -Infinity, x0 + w));
+      it.y = cy + o * rowH;
+      prev = o; lastX = it.x;
+    }
+  }
+
+  function layout() {
+    const W = years * ppy, H = stage.clientHeight, labels = ppy >= LABEL_PPY;
+    const X = (t: number) => (t - start) * ppy;
+    const rowH = labels ? 15 : 9;
+    svg.setAttribute('width', String(W));
+    svg.setAttribute('height', String(H));
+    sts.forEach((s) => (s.x = X(s.t)));
+
+    // Zóna dějin nahoře: řádky popisků období + šedá trať dějinných událostí
+    const BR = 18, nRows = blks.reduce((m, b) => Math.max(m, +b.dataset.row! + 1), 0);
+    const hasHist = blks.length > 0 || sts.some((s) => s.o === 'h'); // bez dějin (historie.json) žádný pás nahoře
+    const hz = hasHist ? Math.round(Math.min(170, Math.max(nRows * BR + 3 * 15 + 14, H * 0.26))) : 0; // popisky období + 3 řádky dějinných událostí
+    // Koridory rodů pod ní (výška podle počtu zastávek)
+    const top0 = hz + 8, bot = H - 6, tw = rods.reduce((s, r) => s + r.w, 0) || 1;
+    let yy = top0;
+    for (const r of rods) { r.h = ((bot - top0) * r.w) / tw; r.c = yy + r.h / 2; yy += r.h; }
+    const baseY = (n: number): number => {
+      if (n >= 8) return rodBy.get(n)?.c ?? NaN;
+      const ys = [baseY(2 * n), baseY(2 * n + 1)].filter((v) => !isNaN(v));
+      return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : NaN;
+    };
+    // uzel leží napůl cesty mezi středem svých dětí a svým rodičem: tratě se při slévání nevlní nahoru a dolů
+    const NY: Record<number, number> = { 1: baseY(1) };
+    for (let n = 2; n <= 7; n++) NY[n] = (baseY(n) + NY[n >> 1]) / 2;
+    const nodeY = (n: number) => (n >= 8 ? rodBy.get(n)?.c ?? NaN : NY[n]);
+    const bundleY = (n: number, r: number) => { const ls = leaves(n); return nodeY(n) + (ls.indexOf(r) - (ls.length - 1) / 2) * GAP; };
+
+    // Tratě rodů: rozesazené zastávky před sloučením, pak schody do svazků 4–7 → 2–3 → 1
+    const knots = new Map<number, Knot[]>();
+    const onPath: St[] = [];
+    for (const r of rods) {
+      const chain: number[] = [];
+      for (let n = r.k >> 1; n >= 1; n >>= 1) chain.push(n);
+      const xm = X(merge[chain[0]]);
+      const L1 = Math.min(140, Math.max(14, Math.abs(bundleY(chain[0], r.k) - r.c) * 1.1));
+      const own = sts.filter((s) => s.o !== 'h' && s.o.length === 1 && s.o[0] === r.k);
+      const pre = own.filter((s) => s.x < xm - L1 && MAJOR.has(s.z));
+      own.filter((s) => !pre.includes(s)).forEach((s) => onPath.push(s));
+      stagger(pre, r.c, r.h / 2, rowH, labelOk);
+      const x00 = Math.min(own[0]?.x ?? Infinity, xm - L1 - 30);
+      const k: Knot[] = [[x00, r.c], ...pre.filter((s) => s.x > x00).map((s): Knot => [s.x, s.y])];
+      for (const n of chain) {
+        const [lx, ly] = k[k.length - 1], ty = bundleY(n, r.k), x = X(merge[n]);
+        const L = Math.min(140, Math.max(14, Math.abs(ty - ly) * 1.1)), xs = Math.max(lx, x - L);
+        if (xs > lx) k.push([xs, ly]);
+        k.push([Math.max(x, lx + 1), ty]);
+      }
+      k.push([X(now), k[k.length - 1][1]]);
+      knots.set(r.k, k);
+    }
+    // Zastávky na svazcích (sňatky rodů, rodiče a prarodiče, pozdní události): průměr tratí vlastníka
+    for (const s of [...onPath, ...sts.filter((s) => s.o !== 'h' && s.o.length > 1)]) {
+      const os = (s.o as number[]).filter((r) => knots.has(r));
+      s.y = os.reduce((a, r) => a + evalY(knots.get(r)!, s.x), 0) / os.length;
+    }
+    // Dějiny: rozesazené pod popisky období
+    const hs = sts.filter((s) => s.o === 'h');
+    const hTop = nRows * BR + 6;
+    stagger(hs, (hTop + hz) / 2, (hz - hTop) / 2, ppy >= 2 ? 15 : 10, labelOk);
+
+    // ---- SVG: sloupce dějin, rukávy, obrysy a tratě ----
+    const out: string[] = [];
+    const step = ppy * 10 >= 22 ? 10 : 50;
+    for (let y = Math.ceil(start / step) * step; y <= end; y += step) {
+      out.push(`<line x1="${X(y).toFixed(1)}" x2="${X(y).toFixed(1)}" y1="0" y2="${H}" stroke="#d9cfbf" stroke-opacity="${y % 50 ? 0.45 : 0.8}"${y % 50 ? ' stroke-dasharray="2 4"' : ''}/>`);
+    }
+    for (const b of blks) {
+      const x0 = Math.max(0, X(+b.dataset.t0!)), x1 = Math.min(W, X(+b.dataset.t1!)), row = +b.dataset.row!;
+      out.push(`<rect x="${x0.toFixed(1)}" y="${row * BR}" width="${Math.max(2, x1 - x0).toFixed(1)}" height="${H - row * BR}" fill="${cfg.hist}" opacity="${b === selB ? 0.24 : row ? 0.06 : 0.1}"/>`);
+      Object.assign(b.style, { left: `${x0}px`, top: `${row * BR}px`, width: `${Math.max(4, x1 - x0 - 1)}px` });
+      b.classList.toggle('nolab', x1 - x0 < 44); // název se nevejde ani zkrácený (pár písmen + …) → jen pruh, celý název v bublině
+      b.dataset.x0 = String(x0); b.dataset.w = String(x1 - x0);
+    }
+    if (hasHist) out.push(`<line x1="0" x2="${W}" y1="${hz + 2}" y2="${hz + 2}" stroke="${cfg.hist}" stroke-opacity="0.25" stroke-dasharray="3 4"/>`);
+    for (const el of slvs) {
+      const os = el.dataset.o!.split(',').map(Number).filter((r) => knots.has(r));
+      const x0 = Math.max(0, X(+el.dataset.t0!), ...os.map((r) => knots.get(r)![0][0])), x1 = X(+el.dataset.t1!);
+      el.classList.toggle('inr', os.includes(selR));
+      if (!os.length || x1 - x0 < 2) { el.style.display = 'none'; continue; }
+      for (const r of os) {
+        const k = knots.get(r)!, pts: string[] = [];
+        for (let i = 0; i <= 24; i++) { const x = x0 + ((x1 - x0) * i) / 24; pts.push(`${x.toFixed(1)},${evalY(k, x).toFixed(1)}`); }
+        out.push(`<polyline points="${pts.join(' ')}" fill="none" stroke="${rodBy.get(r)!.color}" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" opacity="0.35" data-s="${r < 12 ? 'r' : 'p'}" data-r="${r}"${r === selR ? ' class="inr"' : ''}/>`);
+      }
+      const y = os.length ? os.reduce((a, r) => a + evalY(knots.get(r)!, x0), 0) / os.length : 0;
+      Object.assign(el.style, { left: `${x0}px`, top: `${y - 14}px`, maxWidth: `${Math.max(40, x1 - x0)}px`, display: labels || x1 - x0 > 60 ? '' : 'none' });
+    }
+    if (hs.length > 1) out.push(`<path d="${sPath(hs.map((s) => [s.x, s.y]))}" fill="none" stroke="${cfg.hist}" stroke-width="3" stroke-linecap="round" opacity="0.8"/>`);
+    const inr = (r: number) => (r === selR ? ' class="inr"' : '');
+    for (const [r, k] of knots) out.push(`<path d="${sPath(k)}" fill="none" stroke="#3b2e22" stroke-width="4.2" stroke-linecap="round" opacity="0.4" data-s="${r < 12 ? 'r' : 'p'}" data-r="${r}"${inr(r)}/>`);
+    for (const [r, k] of knots) out.push(`<path d="${sPath(k)}" fill="none" stroke="${rodBy.get(r)!.color}" stroke-width="2.6" stroke-linecap="round" data-s="${r < 12 ? 'r' : 'p'}" data-r="${r}"${inr(r)}/>`);
+    // neviditelná širší čára pro klik a název rodu při najetí myší
+    for (const [r, k] of knots) out.push(`<path class="tr${r === selR ? ' inr' : ''}" d="${sPath(k)}" fill="none" stroke="transparent" stroke-width="12" data-r="${r}" data-rk="${r}"><title>${rodBy.get(r)!.name}</title></path>`);
+    // zvýrazněný život vybrané osoby: pruh podél její trati od narození do úmrtí
+    if (selK && persons[selK]) {
+      const [b, d, unc] = persons[selK], os = ownerOf(selK).filter((r) => knots.has(r));
+      const x0 = X(b), x1 = X(d), n = Math.min(200, Math.max(8, Math.round((x1 - x0) / 6))), pts: string[] = [];
+      if (os.length) for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; pts.push(`${x.toFixed(1)},${(os.reduce((a, r) => a + evalY(knots.get(r)!, x), 0) / os.length).toFixed(1)}`); }
+      const col = os.length === 1 ? rodBy.get(os[0])!.color : cfg.root;
+      if (pts.length) out.push(`<polyline points="${pts.join(' ')}" fill="none" stroke="#3b2e22" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity="${unc ? 0.3 : 0.6}"/>`,
+        `<polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"${unc ? ' stroke-dasharray="10 5"' : ''}/>`);
+      const [px, py] = (pts[0] ?? '0,0').split(',').map(Number);
+      plab.textContent = `${persons[selK][4]} ${persons[selK][5]}`;
+      Object.assign(plab.style, { left: `${Math.max(2, px)}px`, top: `${py}px` });
+    }
+    plab.hidden = !selK || !persons[selK];
+    wrap.classList.toggle('pkon', !!selK);
+    filterList();
+    svg.innerHTML = out.join('');
+
+    // ---- Zastávky a popisky (popisek jen tam, kde se nepřekryje s jiným) ----
+    const dots = sts.map((s) => [s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r]);
+    const boxes: number[][] = [];
+    const hit = (b: number[], o: number[]) => b[0] < o[2] && o[0] < b[2] && b[1] < o[3] && o[1] < b[3];
+    // název rodu u začátku jeho trati (vlevo od ní, nebo nad ni, když se vlevo nevejde)
+    for (const el of rls) {
+      const r = +el.dataset.rod!, k = knots.get(r);
+      if (!k) continue;
+      const [x, y] = k[0], w = el.textContent!.length * 6.6 + 14;
+      const opts = [[x - 8 - w, y - 8, x - 8, y + 8], [x + 4, y - 28, x + 4 + w, y - 10]].filter((b) => b[0] >= 0);
+      const i = opts.findIndex((b) => !boxes.some((o) => hit(b, o)) && !dots.some((o) => hit(b, o)));
+      Object.assign(el.style, { left: `${x}px`, top: `${y}px`, display: i < 0 ? 'none' : '' });
+      el.classList.toggle('in', i >= 0 && opts[i][1] < y - 20);
+      el.classList.toggle('inr', r === selR);
+      if (i >= 0) boxes.push(opts[i]);
+    }
+    const pk = (s: St) => !!selK && (s.el.dataset.k ?? '').split(',').includes(String(selK));
+    const pri = (s: St) => pk(s) || s.el.dataset.top === '1'; // popisek přednostně: vybraná osoba, ty / otec / matka
+    for (const s of [...sts].sort((a, b) => +pri(b) - +pri(a) || PRIO[a.z] - PRIO[b.z] || a.t - b.t)) {
+      s.el.style.left = `${s.x}px`;
+      s.el.style.top = `${s.y}px`;
+      s.el.classList.toggle('pk', pk(s));
+      s.el.classList.toggle('inr', !!selR && s.o !== 'h' && s.o.includes(selR));
+      let show = (labelOk(s) || pri(s)) && s.x + s.r + 8 + s.n * CH < W + 40;
+      if (show) {
+        const b = [s.x + s.r + 2, s.y - 7, s.x + s.r + 8 + s.n * CH, s.y + 7];
+        show = !boxes.some((o) => hit(b, o)) && (pri(s) || !dots.some((o) => hit(b, o)));
+        if (show) boxes.push(b);
+      }
+      s.el.classList.toggle('lab', show);
+    }
+    // Názvy rodů v levém sloupci u svých koridorů
+    sw.querySelectorAll<HTMLElement>('.gl').forEach((g) => {
+      g.style.top = `${g.dataset.rod ? rodBy.get(+g.dataset.rod)!.c : (hTop + hz) / 2}px`;
+      if (!g.dataset.rod) g.hidden = !hasHist;
+      g.classList.toggle('inr', !!selR && g.dataset.rod === String(selR));
+    });
+    wrap.classList.toggle('hr', !!selR);
+  }
+
+  /** Název období drží u levého okraje okna, když začátek období odjede doleva. */
+  const stickBlocks = () => {
+    const vis = scroll.scrollLeft;
+    for (const b of blks) b.style.paddingLeft = `${Math.max(5, Math.min(vis - +b.dataset.x0!, +b.dataset.w! - 60) + 5)}px`;
+  };
+  scroll.addEventListener('scroll', stickBlocks, { passive: true });
+  /** Výška osy: zbytek displeje pod začátkem osy (při stránce nahoře) minus rezerva pro obsah pod ní. */
+  const sw = stage.parentElement!;
+  const fitHeight = () => {
+    const top = sw.getBoundingClientRect().top + scrollY, reserve = Math.max(90, innerHeight * 0.12);
+    sw.style.height = `${Math.round(Math.min(760, Math.max(260, innerHeight - top - reserve)))}px`;
+  };
+  /** Seznam pod osou podle výběru: jen události vybraného rodu, nebo vybrané osoby. */
+  const lis = [...document.querySelectorAll<HTMLElement>('.tl-list li')], listH = $('list-h');
+  let listKey = '';
+  function filterList() {
+    const key = `${selK}/${selR}`;
+    if (key === listKey) return;
+    listKey = key;
+    const has = (v: string | undefined, x: number) => (v ?? '').split(',').includes(String(x));
+    for (const li of lis) li.hidden = selK ? !has(li.dataset.k, selK) : selR ? !has(li.dataset.o, selR) : false;
+    const rod = selR && (rodBy.get(selR) as unknown as { name: string }).name;
+    listH.textContent = selK ? `Události: ${persons[selK]?.[4] ?? ''}` : selR ? `Události rodu ${rod}` : 'Všechny události';
+  }
+  let raf = 0;
+  const relayout = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { fitHeight(); layout(); }); };
+
+  /** Nastaví měřítko a podrží rok pod bodem cx (px od levého okraje okna osy) na místě. */
+  function setPpy(next: number, cx = (scroll.clientWidth + lw()) / 2) {
+    next = Math.min(MAX, Math.max(MIN, next));
+    const yr = (scroll.scrollLeft + cx - lw()) / ppy;
+    ppy = next;
+    tl.style.setProperty('--ppy', `${ppy}px`);
+    tl.classList.toggle('small', ppy < 12);
+    layout();
+    scroll.scrollLeft = yr * ppy + lw() - cx;
+    stickBlocks();
+  }
+
+  // Filtr stran
+  wrap.querySelectorAll<HTMLButtonElement>('.seg [data-f]').forEach((b) => {
+    b.addEventListener('click', () => {
+      wrap.dataset.f = b.dataset.f!;
+      wrap.querySelectorAll('.seg [data-f]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    });
+  });
+  // Tlačítka zoomu
+  wrap.querySelectorAll<HTMLButtonElement>('[data-zoom]').forEach((b) => b.addEventListener('click', () => {
+    const z = b.dataset.zoom;
+    if (z === 'fit') { setPpy(fitPpy()); scroll.scrollLeft = 0; } else setPpy(ppy * (z === 'in' ? 1.6 : 1 / 1.6));
+  }));
+  // Ctrl/⌘ + kolečko a gesto „pinch“ na touchpadu (posílá wheel s ctrlKey) = zoom k místu kurzoru
+  scroll.addEventListener('wheel', (ev) => {
+    if (!ev.ctrlKey && !ev.metaKey) return;
+    ev.preventDefault();
+    const r = scroll.getBoundingClientRect();
+    setPpy(ppy * Math.exp(-ev.deltaY * 0.0025), ev.clientX - r.left);
+  }, { passive: false });
+  addEventListener('resize', relayout);
+
+  // Posun tažením myší (dotyk nechává nativní posouvání); po tažení se klik neotevře
+  let drag: { x: number; sl: number; moved: boolean } | null = null;
+  let suppressClick = false;
+  scroll.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType !== 'mouse' || ev.button !== 0) return;
+    drag = { x: ev.clientX, sl: scroll.scrollLeft, moved: false };
+  });
+  addEventListener('pointermove', (ev) => {
+    if (!drag) return;
+    const dx = ev.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) < 4) return;
+    if (!drag.moved) { drag.moved = true; scroll.classList.add('dragging'); }
+    scroll.scrollLeft = drag.sl - dx;
+  });
+  addEventListener('pointerup', () => {
+    if (drag?.moved) { suppressClick = true; setTimeout(() => (suppressClick = false), 0); }
+    drag = null; scroll.classList.remove('dragging');
+  });
+  scroll.addEventListener('click', (ev) => { if (suppressClick) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+
+  // Detail po kliknutí
+  const det = $('tl-detail');
+  const link = (id: string, h?: string, text?: string) => { const a = $(id) as HTMLAnchorElement; a.hidden = !h; a.href = h ?? '#'; a.textContent = text ?? ''; };
+  function showDetail(d: { title?: string; date?: string; lane?: string; place?: string; desc?: string; hyp?: string; src?: string; srctext?: string }, src2?: [string, string]) {
+    $('d-title').textContent = d.title ?? '';
+    $('d-date').textContent = d.date ? ` · ${d.date}` : '';
+    $('d-lane').textContent = d.lane ?? '';
+    $('d-place').textContent = d.place ? ` · ${d.place}` : '';
+    $('d-desc').textContent = d.desc ?? '';
+    $('d-hyp').hidden = !d.hyp;
+    link('d-src', d.src, d.srctext ?? 'Zdroj');
+    link('d-src2', src2?.[0], src2?.[1]);
+    det.hidden = false;
+  }
+  /** Výběr do adresy (#osoba=K, #rod=K), aby šel poslat odkaz; bez nového záznamu v historii prohlížeče. */
+  const setHash = () => history.replaceState(null, '', selK ? `#osoba=${selK}` : selR ? `#rod=${selR}` : location.pathname + location.search);
+  function selectRod(r: number) {
+    selR = selR === r ? 0 : r; selK = 0; selB = null;
+    document.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel'));
+    layout(); setHash();
+    const rod = rodBy.get(r) as unknown as { name: string; slug: string; desc: string };
+    if (selR) showDetail({ title: rod.name, lane: 'Rod', desc: rod.desc, src: `/rod/${rod.slug}/`, srctext: 'Stránka rodu' });
+  }
+  /** Výběr osoby bez kliknutí na zastávku (hledání, odkaz): zvýraznit život a posunout osu k němu. */
+  function selectPerson(k: number) {
+    const p = persons[k];
+    if (!p) return;
+    selK = k; selR = 0; selB = null;
+    document.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel'));
+    layout(); setHash();
+    scroll.scrollLeft = Math.max(0, (p[0] - start) * ppy - (scroll.clientWidth - lw()) / 3);
+    const os = ownerOf(k), rod = os.length === 1 ? (rodBy.get(os[0]) as unknown as { name: string }).name : 'Rodiče a prarodiče';
+    showDetail({ title: p[4], date: p[5], lane: rod, desc: p[6], src: `/osoba/${p[3]}/`, srctext: 'Stránka osoby' });
+  }
+  const find = $('find') as HTMLInputElement;
+  find.addEventListener('change', () => {
+    const o = [...document.querySelectorAll<HTMLOptionElement>('#find-list option')].find((x) => x.value === find.value);
+    if (o) { selectPerson(+o.dataset.k!); find.blur(); }
+  });
+  stage.addEventListener('click', (ev) => {
+    const tgt = ev.target as Element;
+    const tr = tgt.closest<SVGElement>('[data-rk]');
+    if (tr) { selectRod(+tr.dataset.rk!); return; }
+    const el = tgt.closest<HTMLElement>('.blk, .slv, .st');
+    document.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel'));
+    if (!el) { if (selK || selR || selB) { selK = 0; selR = 0; selB = null; layout(); setHash(); } return; }
+    el.classList.add('sel');
+    selB = el.classList.contains('blk') ? el : null;
+    // osoba u zastávky: zvýraznit její život (u sňatku muže), v podrobnostech odkaz na její stránku
+    const k = +(el.dataset.k?.split(',')[0] ?? 0), p = persons[k];
+    selK = p ? k : 0; selR = 0;
+    layout(); setHash();
+    showDetail(el.dataset, p && !el.dataset.src?.startsWith(`/osoba/${p[3]}/`) ? [`/osoba/${p[3]}/`, `${p[4]} ${p[5]} – stránka osoby`] : undefined);
+  });
+  sw.querySelectorAll<HTMLElement>('.gl[data-rod]').forEach((g) => g.addEventListener('click', () => selectRod(+g.dataset.rod!)));
+  addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && (selK || selR || selB)) { selK = 0; selR = 0; selB = null; layout(); setHash(); } });
+
+  // Svislá čára s rokem pod myší a počtem předků, kteří tehdy žili (nápad z PR #241; žijící osoby se nepočítají)
+  const cur = $('cur'), curY = $('cur-y');
+  const spans = Object.values(persons).map((p) => [p[0], p[1]]);
+  const alive = (n: number) => (n === 1 ? 'žil asi 1 předek' : n >= 2 && n <= 4 ? `žili asi ${n} předci` : `žilo asi ${n} předků`);
+  stage.addEventListener('pointermove', (ev) => {
+    if (ev.pointerType !== 'mouse') return;
+    const x = ev.clientX - stage.getBoundingClientRect().left, y = Math.floor(start + x / ppy);
+    cur.hidden = false; cur.style.left = `${x}px`;
+    curY.textContent = `${y}: ${alive(spans.filter(([b, d]) => b <= y + 0.5 && y + 0.5 <= d).length)}`;
+    cur.classList.toggle('flip', x - scroll.scrollLeft > scroll.clientWidth - lw() - 190); // u pravého okraje popisek vlevo od čáry
+  });
+  stage.addEventListener('pointerleave', () => (cur.hidden = true));
+
+  // Start: celá osa na šířku okna; na úzkém displeji (nevejde se) začít u současnosti
+  fitHeight();
+  const fit = (scroll.clientWidth - lw() - 8) / years;
+  setPpy(Math.max(fitPpy(), fit < 2 ? 4 : 0));
+  scroll.scrollLeft = fit < 2 ? scroll.scrollWidth : 0;
+  // Odkaz s výběrem: #osoba=K nebo #rod=K
+  const hm = location.hash.match(/^#(osoba|rod)=(\d+)$/);
+  if (hm) hm[1] === 'osoba' ? selectPerson(+hm[2]) : rodBy.has(+hm[2]) && selectRod(+hm[2]);
+</script>

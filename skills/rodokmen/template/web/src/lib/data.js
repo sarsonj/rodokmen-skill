@@ -11,6 +11,8 @@ export const byK = Object.fromEntries([
   ...Object.values(people).map((p) => [p.k, p]),
   ...Object.entries(site.aliases ?? {}).map(([k, slug]) => [Number(k), people[slug]]),
 ]);
+/** Má časová osa co ukázat (aspoň jeden předek s rokem narození nebo úmrtí)? Jen pak je stránka i v menu. */
+export const maCasovouOsu = Object.values(people).some((p) => (p.facts ?? []).some((f) => /^(\d\.\s*)?[*†×⚭][^\d]{0,20}\d{4}/.test(f)));
 export const lineByK = Object.fromEntries(Object.values(lines).map((l) => [l.k, l]));
 
 export const href = {

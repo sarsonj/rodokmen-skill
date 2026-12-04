@@ -92,6 +92,22 @@ jen ji výraz `re` nechytí ve skloňovaném tvaru („v Přesece“ × `Přesek
 vidět jako popisek, vyplň ho (stejně jako `t` u bočních příbuzných).
 Obrázek ulož přes `vyrez.py dokumenty/<sken>.jpg foto_svatba_1919` (vznikne `vyrezy/` i `zdroje/`).
 
+## `historie.json` – události pro časovou osu
+```json
+{"pasy": [{"od": "1914-07-28", "do": "1918-11-11", "nazev": "1. světová válka", "popis": "…", "druh": "obecne",
+           "zdroj": "https://cs.wikipedia.org/wiki/…"}],
+ "udalosti": [{"datum": "1866", "nazev": "Cholera v Holicích", "popis": "…", "druh": "mistni", "misto": "Holice",
+               "zdroj": "https://…"}]}
+```
+- `pasy` = období od–do, `udalosti` = body; datum `RRRR`, `RRRR-MM` nebo `RRRR-MM-DD`.
+- `druh`: `obecne` (dějiny – období jako sloupce přes celou osu, body na šedé trati nahoře), `mistni` (událost v obci –
+  zastávka na trati rodu, který v obci podle mapy žil; období jako světlý rukáv kolem trati), `rodina` (událost rodiny
+  nad rámec faktů v `osoby.py` – přes `zaznam` se naváže na osobu, která zápis cituje; shoduje-li se rok i druh
+  (* × †) s jejím faktem, splyne s ním).
+- Každá položka má zdroj: `zdroj` (URL) nebo `zaznam` (klíč ze `zaznamy.json`). Bez zdroje sem nic nepatří.
+  `"hypoteza": true` = spojení s rodinou zatím nedoložené (čárkovaně).
+- Šablona přináší obecné české dějiny 1526–2004 s odkazy na Wikipedii; místní a rodinné události doplňuj se zdrojem.
+
 ## `web.json` – nastavení webu
 Viz `web.md`.
 
