@@ -217,10 +217,13 @@ if __name__ == "__main__":
     if sys.argv[2] == "link":
         n = int(sys.argv[3])
         dao = (vol.get("digitalObjects") or [{}])[0]
-        pub = [f for f in dao.get("files", []) if f["type"] == "PUBLISHED" and f["order"] == n]
-        if not pub:
+        # Prohlížeč ARON otevírá snímek podle ID souboru TILE, jinak PUBLISHED, jinak THUMBNAIL (stažení JPG
+        # bere PUBLISHED); s ID souboru PUBLISHED by odkaz u svazků s dlaždicemi otevřel jiný snímek.
+        soubor = next((f for typ in ("TILE", "PUBLISHED", "THUMBNAIL")
+                       for f in dao.get("files", []) if f.get("type") == typ and f.get("order") == n), None)
+        if soubor is None:
             bez_snimku(vol, tiles, n)
-        print(f"https://aron.vychodoceskearchivy.cz/apu/{apu}/dao/{dao['id']}/file/{pub[0]['id']}")
+        print(f"https://aron.vychodoceskearchivy.cz/apu/{apu}/dao/{dao['id']}/file/{soubor['id']}")
         sys.exit(0)
     n = int(sys.argv[2])
     lo = int(sys.argv[3]) if len(sys.argv) > 3 else 1
