@@ -98,6 +98,23 @@ vsi a sňatek byl v oddílu městyse; ves měla oddíl až na snímcích 380–4
    i podle obce bydliště, ne jen podle fary, a u každé zkontroluj Lokality. **„Nenalezeno“ platí jen pro knihu, která ves
    pokrývá** (skutečná chyba: sňatek „nenalezen“ ve dvou farách, přitom byl ve vesnické knize správné fary).
 
+## Když se zápis nedaří přečíst
+Zůstává-li v přepisu hodně „[…]“ (zhruba každé páté slovo) nebo nečteš jména a obce, **nekonči polovičatým
+přepisem** – nejdřív zjisti příčinu a zkus ji odstranit:
+1. **Rozlišení.** Zjisti rozměr obrázku (`magick identify x.jpg`). Celou stranu knihy nikdy nečti z jednoho obrázku –
+   před čtením se ti zmenšuje a písmo splyne. Čti po výřezech (`overit.py`, pruhy po 3–5 řádcích, nejisté místo
+   `magick … -filter Lanczos -resize 300%`). Snímek okna prohlížeče (SOA Třeboň, eBadatelna, MZA) dělej až po přiblížení
+   na zápis, po částech. Má-li obrázek sám málo pixelů (řádek písma pod ~25 px: náhled z portálu, fotka monitoru či
+   knihy mobilem), lepší čtení z něj nevyrobíš – stáhni nebo vyfoť znovu v plném rozlišení.
+2. **Kontrast** – vybledlé písmo, šedý mikrofilm: `--kontrast` (níže).
+3. **Písmo a jazyk** – kurent nebo latinka, česky, německy, latinsky; nejisté písmeno porovnej se stejným písmenem
+   téže ruky na stránce.
+4. **Kontext** – jména a obce se čtou mnohem líp, když víš, co čekat: vsi panství, rejstřík knihy, sousední zápisy,
+   u gruntovní knihy předchozí a další zápis téhož gruntu.
+Když to ani pak nejde, napiš uživateli krátce: co jsi přečetl, **proč zbytek ne** (třeba „snímek okna má řádek
+písma 20 px – na kurent málo“) a **co pomůže** (plné rozlišení, obec, hledané jméno). Samotné „napište mi jméno
+a obec“ bez vysvětlení nestačí.
+
 ## Čtení písma
 - **Rejstřík čti po sloupcích, ne celou dvoustranu naráz.** Při rychlém čtení sloupce příjmení se jméno snadno přehlédne
   (skutečná chyba: „v rejstříku oddaných 1686–1739 není“, a bylo tam třikrát – rod se pak dohledal o tři generace dál).
