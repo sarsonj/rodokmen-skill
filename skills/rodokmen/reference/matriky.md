@@ -119,6 +119,34 @@ Když to ani pak nejde, napiš uživateli krátce: co jsi přečetl, **proč zby
 písma 20 px – na kurent málo“) a **co pomůže** (plné rozlišení, obec, hledané jméno). Samotné „napište mi jméno
 a obec“ bez vysvětlení nestačí.
 
+## Sporná čtení – projdi je sám, než se zeptáš uživatele
+Po větším kole (zvlášť s pomocníky na levnějším modelu) zůstanou desítky otazníků: dvě možná čtení příjmení, číslo
+domu, jméno otce. Uživatel bez zkušeností s písmem je nerozhodne líp než ty – většinu jde rozhodnout novým, pečlivým
+čtením snímků, které už jsou na disku (bez dalšího stahování z archivu). Ověřeno: ze 13 sporných zápisů 17.–19. století
+jich takto 11 rozhodl silnější model sám, na uživatele nezbyl žádný; pět z nich byla skutečná chyba dřívějšího čtení.
+1. **Nejdřív silnější model, až potom uživatel.** Sporná čtení neověřuj levnějším modelem (ani pomocníkem na něm).
+   Běží-li hlavní konverzace na levnějším modelu, sesbírej je do `pracovni/sporna_cteni.json` a navrhni uživateli, ať
+   je nechá projít silnějším modelem; teprve zbytek mu předlož k rozhodnutí.
+2. **Čti z plného rozlišení při 200–400 %**, sporné slovo zvlášť (`magick … -crop … -resize 300%`), vybledlé místo
+   s kontrastem (`-colorspace Gray -level 55%,92%` nebo `--kontrast`). Snímek okna prohlížeče pod 100 % na jména nestačí.
+3. **Čti celý zápis znovu, ne jen sporné slovo.** Chyba bývá i jinde než tam, kam míří otázka (otázka „dům 10, nebo
+   20?“ – a ve skutečnosti byl špatně přečtený stav i číslo domu otce o řádek níž).
+4. **Sporné písmeno nebo číslici porovnej s jiným výskytem u téhož písaře**, nejlépe v témže zápisu: číslice se
+   smyčkou (2 čtená jako 3 – porovnej s dvojkou ve věku nebo datu na stejném řádku), ozdobné velké M čtené jako „Mn“
+   (porovnej s M ve slově „Manželé“), počáteční písmeno příjmení s týmž písmenem ve křestním jménu o řádek dál.
+   V latině rozliš 2. pády *Mathaei* (Matouš) × *Mathiae* (Matěj) podle pořadí „ae“ a „i“.
+5. **Čtení, které „sedí“ s tím, co čekáš, ověř stejně přísně jako to, které nesedí.** Nejčastější chyba je slovo
+   doplněné podle jiných zápisů téže rodiny: kantor „zdejší“ místo „z jiné vsi“, „podruh z č. 10“ místo „sedlák
+   z č. 40“ (protože tam později bydlel syn). Týká se hlavně údajů, na kterých stojí ztotožnění osoby – číslo domu,
+   stav (sedlák / chalupník / podruh), jméno otce, ves.
+6. **Když si dva zápisy protiřečí, nejdřív znovu přečti oba ve zvětšení**, teprve potom stav hypotézy (dvě osoby
+   stejného jména, stěhování, omyl písaře). Rozpor bývá jen v našem čtení.
+7. **Otazník sundej jen s druhým dokladem** – rejstřík, poznámka na okraji, jiný zápis téže osoby, porovnání tvaru
+   písmen podle bodu 4. Bez něj nech „(?)“ a `prob`, i když ti čtení připadá jisté; nové čtení silnějšího modelu je
+   pořád jedno čtení. Do shrnutí zápisu napiš, čím je čtení ověřené a co se dříve četlo jinak.
+Co nejde rozhodnout ze snímků na disku (malé rozlišení, chybí výřez), zapiš jako úkol s číslem knihy a snímku
+a zvětšením, při kterém se má číst – ne jako otázku pro uživatele.
+
 ## Čtení písma
 - **Rejstřík čti po sloupcích, ne celou dvoustranu naráz.** Při rychlém čtení sloupce příjmení se jméno snadno přehlédne
   (skutečná chyba: „v rejstříku oddaných 1686–1739 není“, a bylo tam třikrát – rod se pak dohledal o tři generace dál).
