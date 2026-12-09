@@ -106,7 +106,11 @@ přepisem** – nejdřív zjisti příčinu a zkus ji odstranit:
    `magick … -filter Lanczos -resize 300%`). Snímek okna prohlížeče (SOA Třeboň, eBadatelna, MZA) dělej až po přiblížení
    na zápis, po částech. Má-li obrázek sám málo pixelů (řádek písma pod ~25 px: náhled z portálu, fotka monitoru či
    knihy mobilem), lepší čtení z něj nevyrobíš – stáhni nebo vyfoť znovu v plném rozlišení.
-2. **Kontrast** – vybledlé písmo, šedý mikrofilm: `--kontrast` (níže).
+2. **Kontrast** – vybledlé písmo, šedý mikrofilm, ale i hnědý inkoust na šedém papíře (gruntovní knihy 18. století):
+   `--kontrast` (níže). Hustou ruku čti z pruhů po 3–4 řádcích v šedé s kontrastem a mírně zvětšených:
+   `magick x.jpg -crop <š>x<v>+<x>+<y> +repage -colorspace Gray -contrast-stretch 2%x30% -resize 125% pruh.jpg`
+   (ověřeno: gruntovní kniha Kolinec 1779 – z poloviny čitelného textu na dvě třetiny, slova se přestala slévat).
+   Sporné slovo pak ještě jednou zvlášť na 200–300 %.
 3. **Písmo a jazyk** – kurent nebo latinka, česky, německy, latinsky; nejisté písmeno porovnej se stejným písmenem
    téže ruky na stránce.
 4. **Kontext** – jména a obce se čtou mnohem líp, když víš, co čekat: vsi panství, rejstřík knihy, sousední zápisy,
