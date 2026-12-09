@@ -5,6 +5,7 @@ Zapíná se příkazem `novy_projekt.py <projekt> --hlidac`, vypíná `--bez-hli
 Než Claude spustí příkaz v Bash nebo PowerShellu, hlídač zkontroluje, jestli nejde na web archivu mimo brzdu
 (tools/slusne.py): curl/wget s adresou, Python skript se síťovým importem, shellový skript s curl, v PowerShellu
 Invoke-WebRequest a podobně. Takový příkaz zamítne a Claudovi napíše, jak ho spustit přes brzdu.
+Zamítne i WebFetch na web archivu (jiné weby, např. Wikipedii, pustí) – brzda ho nehlídá.
 Sám nic nestahuje a nikam nic neposílá. Je to textová heuristika, ne neprůstřelná ochrana.
 Při jakékoli vlastní chybě příkaz pustí – rozbitý hlídač nesmí zablokovat práci.
 """
@@ -12,7 +13,7 @@ import json, os, re, sys
 
 CMD = r"(?:^|[;&|(\n`]|\$\(|\b(?:then|do|else|exec|env|time|nohup|xargs|sudo)\s|\b(?:bash|sh|zsh)\s+-c\s+[\"']|\beval\s+[\"']?)\s*"
 CURL = re.compile(CMD + r"(curl|wget)(?:\.exe)?(?=\s|$)", re.I)
-PYTHON = re.compile(CMD + r"(?:\S*/)?(?:python3?|py)(?:\.exe)?(?:\s+-3)?(?=\s|$)", re.I)
+PYTHON = re.compile(CMD + r"(?:\S*/)?(?:python(?:3(?:\.\d+)?)?|py)(?:\.exe)?(?:\s+-3)?(?=\s|$)", re.I)   # i python3.11
 SHELL = re.compile(CMD + r"(?:(?:bash|sh|zsh)\s+|\./)(\S+\.sh)\b")
 SIT_MOD = r"(?:requests|httpx|aiohttp|urllib3|pycurl|socket|urllib\.request|http\.client)\b"
 ZAC = r"(?:^|[;\"'])\s*"   # začátek řádku, příkazu za středníkem nebo kódu v python -c "…"
@@ -37,6 +38,27 @@ RADA = ("Síť na weby archivů jen přes brzdu proti zablokování (tools/slusn
         "  python3 -I tools/slusne.py pracovni/x.py …   místo python3 pracovni/x.py (skript se síťí)\n"
         "  python3 -I tools/slusne.py bash pracovni/x.sh …\n"
         "Nástroje v tools/ brzdu mají samy, spouštěj je normálně. Brzdu neobcházej (jiný příkaz, prohlížeč).")
+
+
+# Weby archivů pro WebFetch (ten nejde přes brzdu ani prohlížeč – jiné weby, např. Wikipedii, pustí). Doplní se weby,
+# které brzda tools/slusne.py zná (LIMITY, ZAKAZ), aby nový archiv stačilo přidat tam.
+ARCHIVY = ["mza.cz", "actapublica.eu", "archives.cz", "ceskearchivy.cz", "soapraha.cz", "portafontium.eu",
+           "soalitomerice.cz", "vychodoceskearchivy.cz", "ahmp.cz", "nacr.cz", "matricula-online.eu", "familysearch.org"]
+RADA_WEBFETCH = ("Weby archivů nečti přes WebFetch – jde mimo brzdu proti zablokování a některé archivy automatické "
+                 "stahování zakazují. Použij nástroj v tools/ (přes brzdu), nebo prohlížeč podle reference/portaly.md "
+                 "(tempo aspoň 10 s, SKILL.md – Šetrně k archivům). Brzdu neobcházej.")
+
+
+def archiv(host):
+    vse = list(ARCHIVY)
+    try:   # až tady – načtení brzdy trvá ~0,1 s a hlídač běží před každým příkazem
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import slusne
+        vse += [h for h in (*slusne.LIMITY, *slusne.ZAKAZ) if "openstreetmap" not in h]
+    except Exception:   # bez brzdy stačí seznam výše
+        pass
+    host = host.lower().rstrip(".")
+    return any(host == a or host.endswith("." + a) for a in vse)
 
 
 def volny(host):
@@ -81,8 +103,11 @@ def python_kod(cmd, od):
     return ([m.group(2).strip("\"'")] if m else []), [t for _, t in HEREDOC_TELO.findall(cmd)]
 
 
-def posoudit(tool, cmd, cwd):
+def posoudit(tool, cmd, cwd, url=""):
     """Vrátí důvod zamítnutí, nebo None (pustit)."""
+    if tool == "WebFetch":
+        m = URL.match(url.strip())
+        return f"WebFetch na web archivu ({m.group(1)})" if m and archiv(m.group(1)) else None
     if tool == "Monitor":   # spouští příkaz v bashi stejně jako Bash
         tool = "Bash"
     if tool == "PowerShell":
@@ -128,14 +153,16 @@ def main():
             sys.stdin.reconfigure(encoding="utf-8-sig")
         vstup = json.load(sys.stdin)
         tool = vstup.get("tool_name", "")
-        cmd = (vstup.get("tool_input") or {}).get("command", "") or ""
-        duvod = posoudit(tool, cmd, vstup.get("cwd") or os.getcwd())
+        ti = vstup.get("tool_input") or {}
+        cmd = ti.get("command", "") or ""
+        duvod = posoudit(tool, cmd, vstup.get("cwd") or os.getcwd(), ti.get("url", "") or "")
     except Exception:          # rozbitý hlídač příkaz pustí
         return 0
     if duvod:
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "deny",
-            "permissionDecisionReason": f"Hlídač sítě: {duvod}.\n{RADA}"}}))   # \uXXXX: čeština projde i v cp1250
+            "permissionDecisionReason": f"Hlídač sítě: {duvod}.\n{RADA_WEBFETCH if tool == 'WebFetch' else RADA}"}}))
+        # json.dumps píše \uXXXX: čeština projde i v cp1250
     return 0
 
 

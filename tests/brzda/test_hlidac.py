@@ -76,6 +76,9 @@ PRIPADY = [
     ("Bash", 'python3 -c "import json, urllib.request; print(1)"', Z),
     ("Bash", "python3 -c 'import os; import requests'", Z),
     ("Bash", 'python3 -c "import json; print(42)"', P),
+    # 0.10.3: python3.X (python3.11, python3.12) – hlídač ho dřív neviděl
+    ("Bash", 'python3.11 -c "import urllib.request; print(1)"', Z),
+    ("Bash", 'python3.12 -c "import json; print(42)"', P),
     ("Bash", 'echo "import requests" >> pracovni/poznamka.txt', P),
     ("Bash", "python3 - <<'EOF'\nimport os, sys, requests\nEOF", Z),
     ("Bash", "python3 - <<'EOF'\nimport json as j, http.client\nEOF", Z),
@@ -134,13 +137,24 @@ PRIPADY = [
     ("PowerShell", "Invoke-WebRequest https://rodokmen-adelka.netlify.app/ -UseBasicParsing", P),
     ("PowerShell", "python -m http.server 8000", P),
     ("PowerShell", "git commit -m 'Use curl https://x.cz'", P),
+    # WebFetch (od 0.12.0, B-656) – na weby archivů zamítnout, jinam pustit
+    ("WebFetch", "https://www.mza.cz/actapublica/matrika/detail/3448", Z),
+    ("WebFetch", "https://digi.archives.cz/da/permalink?xid=1", Z),
+    ("WebFetch", "https://images.soalitomerice.cz/ximage/matriky/zoomify/x.jpg", Z),
+    ("WebFetch", "https://aron.vychodoceskearchivy.cz/apu/123", Z),
+    ("WebFetch", "https://digi.nacr.cz/prihlasky2/", Z),
+    ("WebFetch", "https://www.familysearch.org/search/catalog/123", Z),
+    ("WebFetch", "https://cs.wikipedia.org/wiki/Tišnov", P),
+    ("WebFetch", "https://nominatim.openstreetmap.org/search?q=Tišnov", P),
+    ("WebFetch", "https://www.mza.cz.example.com/x", P),
 ]
 
 vse_ok = True
 for shell, argv in SHELLY.items():
     spravne, chyby = 0, []
     for nastroj, prikaz, cekam in PRIPADY:
-        vstup = json.dumps({"tool_name": nastroj, "tool_input": {"command": prikaz}, "cwd": SKILL,
+        ti = {"url": prikaz, "prompt": "Co je na stránce?"} if nastroj == "WebFetch" else {"command": prikaz}
+        vstup = json.dumps({"tool_name": nastroj, "tool_input": ti, "cwd": SKILL,
                             "hook_event_name": "PreToolUse"}, ensure_ascii=False).encode("utf-8")
         r = subprocess.run(argv, input=vstup, capture_output=True, env={**os.environ, "CLAUDE_PROJECT_DIR": SKILL})
         try:

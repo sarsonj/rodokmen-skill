@@ -4,7 +4,7 @@
 Čte data/osoby.py, data/zaznamy.json, data/svazky.json, data/prepisy.json, data/zvyrazneni.json,
 data/mista.json, data/web.json, data/dokumenty.json a markdownové poznámky. Zapisuje
 web/src/data/site.json, web/src/generated/*, web/public/{img,zdroje}, web/public/prihlaseni.html,
-web/nginx.conf a web/netlify/edge-functions/brana.js.
+web/nginx.conf, web/apache.htaccess a web/netlify/edge-functions/brana.js.
 
 Spouští se z web/ příkazem `npm run data` (nebo přímo `python3 -I tools/export_web.py`, na Windows `python -I -X utf8 …`).
 """
@@ -185,6 +185,13 @@ def login_files(cfg):
         nginx = re.sub(r"(map \$cookie_rodokmen \$rodokmen_ok \{.*?)\n *default 0;", r"\1", nginx, count=1, flags=re.S)
     nginx = nginx.replace("{{ODPOVED}}", nginx_map)
     write(os.path.join(WEB, "nginx.conf"), nginx)
+    apache_tpl = os.path.join(WEB, "apache.sablona.htaccess")
+    if os.path.exists(apache_tpl):   # projekt ze starší šablony ho nemá – vznikne po aktualizaci projektu
+        brana = ("# bez cookie s otiskem odpovědi → 401 a přihlašovací stránka\n"
+                 f"RewriteCond %{{HTTP_COOKIE}} !(?:^|;\\s*)rodokmen={digest}(?:;|$)\n"
+                 "RewriteRule ^ - [R=401,L]") if answer else "# otevřený web (prihlaseni.otevreny) – bez brány"
+        write(os.path.join(WEB, "apache.htaccess"),
+              open(apache_tpl, encoding="utf-8").read().replace("{{BRANA}}", brana))
     cloudflare_files(cfg, digest if answer else "")
     return bool(answer)
 

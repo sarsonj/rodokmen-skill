@@ -9,8 +9,9 @@
 #                        fam  = údaj od rodiny / z rodinného dokumentu
 #                        mh   = jen z cizího rodokmenu na internetu (MyHeritage, Geni…) – neověřeno
 #                        unk  = neznámé (jen místo v rodokmenu)
-#   f    fakta jako krátké věty: "* 12. 3. 1873 Hořice čp. 477", "kovář", "× 28. 1. 1897 Anna Stejskalová", "† 14. 5. 1902"
-#        (* narození, × sňatek, † úmrtí – podle těchto značek web pozná sňatky a místa pro mapu)
+#   f    fakta jako krátké věty: "* 12. 3. 1873 Hořice čp. 477", "kovář", "× 28. 1. 1897 Hořice, Anna Stejskalová", "† 14. 5. 1902"
+#        (* narození, × sňatek, † úmrtí – podle těchto značek web pozná sňatky a místa pro mapu;
+#        doplněk za místem vždy za čárkou: "× datum místo, partner", "† datum místo, příčina: cholera")
 #   r    klíče zápisů z data/zaznamy.json, které osobu dokládají
 #   note poznámka: proč je údaj nejistý, rozpory, odkud se vzal
 #   sex  jen u osoby 1: "M" nebo "F" (u ostatních plyne z čísla)
