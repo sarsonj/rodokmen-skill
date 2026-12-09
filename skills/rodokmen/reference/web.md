@@ -152,6 +152,17 @@ zkus v `launch.json` `"runtimeExecutable": "node"` a `"runtimeArgs": ["web/node_
   v prohlížeči a ten to přes obyčejné http (mimo localhost) nedovolí – přihlášení by nefungovalo.
 - CapRover: `npm run deploy-caprover` (vyžaduje nainstalovaný a přihlášený `caprover` CLI).
 
+## Časová osa
+Stránka `/casova-osa/` kreslí rody jako barevné tratě (barvy jako na mapě a ve vějíři), které se ke dnešku slévají
+svatbami předků (8×9 → 4, 4×5 → 2, 2×3 → 1). Zastávky jsou fakta `* × †` z `osoby.py` a události z `data/historie.json`
+(formát v `data.md`); velká období dějin jsou sloupce přes celou výšku. Výška se vejde na displej i s rezervou pod osou,
+přiblížení je jen vodorovné (Ctrl + kolečko nebo gesto, tlačítka − Celé +). Klik na zastávku zvýrazní život osoby, klik
+na trať nebo na název rodu celý rod (seznam událostí pod osou se zúží); hledání předka podle jména; odkaz s výběrem
+`/casova-osa/#osoba=K` nebo `#rod=K`; svislá čára pod myší ukazuje rok a kolik předků tehdy žilo. Žijící osoby na ose
+nemají zastávky (výchozí osoba a rodiče jen jako „ty / otec / matka“ s rokem narození, bez jména) a nedají se vyhledat.
+Stránka i položka v menu vzniknou, jen když má aspoň jeden předek rok. Bez `historie.json` stránka ukazuje jen osoby. Událost z obce dostane rod podle
+mapy předků (obec musí být v `mista.json`); obec mimo mapu se naváže jen přes `zaznam`, jinak zůstane jen v seznamu.
+
 ## Úpravy vzhledu
 Styly `web/src/styles/global.css` (barvy v `:root`), rozložení `web/src/layouts/Base.astro`, stránky `web/src/pages/`.
 Barvy rodů jsou v `tools/export_web.py` (`LINE_COLORS`) a `tools/fan_chart.py` (`BASE`). Upravuj jen na přání uživatele
