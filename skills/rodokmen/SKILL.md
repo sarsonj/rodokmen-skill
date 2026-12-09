@@ -123,6 +123,7 @@ Pravidla, která chrání kvalitu:
   (rozlišení, kontrast, písmo, kontext), zkus ji odstranit a uživateli napiš proč a co pomůže
   (`matriky.md` → Když se zápis nedaří přečíst).
 - **Čti celý zápis včetně okrajů** – pozdější poznámky o úmrtí, sňatku, legitimaci bývají nejcennější.
+- **U úmrtí čti i příčinu:** ulož původní výraz, český překlad a jistotu čtení do `pricina_umrti` (`reference/data.md`). Rozliš nečitelný údaj, prázdnou rubriku a matriku bez této rubriky. Příčinu neodvozuj z věku ani okolních úmrtí; historický výraz nepřeváděj na nepodloženou moderní diagnózu. Pro novější citlivé údaje platí `reference/soukromi.md`.
 - **Rodina přes čísla domů**: stejné číslo popisné a řemeslo přes generace je silná stopa; v knize hledej celé domácnosti.
 - **Ztotožnění míst ověř** podle panství/kraje v zápisu (německé „Langenau“ je v Čechách několikrát – rozhodne
   „bey Hohenelbe“ = u Vrchlabí).
