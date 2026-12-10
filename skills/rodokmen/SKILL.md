@@ -19,6 +19,10 @@ Najdeš v ní `tools/` (nástroje), `template/` (šablona projektu a webu) a `re
 (spojování záznamů, ztotožnění, mrtvé body, prameny mimo ČR), `data.md` (formát dat, import stromu), `pribehy.md`,
 `web.md`, `soukromi.md`.
 
+**V Codexu nejdřív přečti [`reference/codex.md`](reference/codex.md).** Platí pro volbu modelů, práci se snímky,
+prohlížeč a obnovení projektu. Jakmile postup vyžaduje čtení snímku nebo ověření přepisu podle obrazu, deleguj ho na
+agenta `rodokmen-ctenar` i u jediného snímku. Hlavní agent řeší souvislosti nálezů a zapisuje do projektu.
+
 ## Jak mluvit s uživatelem
 - **Česky, stručně, lidsky.** Žádný žargon bez vysvětlení (Kekulé, N/O/Z, apu…). Místo „commitnu“ řekni „uložím“.
 - Na každém konci kroku řekni: co jsi zjistil, co to znamená pro rodokmen a co navrhuješ dál (1–3 možnosti).
@@ -32,16 +36,16 @@ Najdeš v ní `tools/` (nástroje), `template/` (šablona projektu a webu) a `re
 - Dnešní datum (do deníku, STAV.md) ber z příkazu `date`, ne z hlavy.
 
 ## Na začátku každé konverzace
-1. Jsi ve složce projektu? (`data/STAV.md` existuje.) → Přečti `data/STAV.md`, konec `data/research_log.md`
+1. Existuje `data/STAV.md` v aktuální složce nebo ve složce projektu, kterou uvedl uživatel? Přečti ho a konec `data/research_log.md`
    a pokračuj podle sekce „Rozpracováno“. Krátce uživateli shrň, kde jste skončili.
    **Verze:** spusť `python3 -I SKILL_DIR/tools/verze.py <složka projektu>` a řiď se posledním řádkem:
    - `NOVA_VERZE_SKILLU` → jednou větou řekni, že vyšla nová verze, a poraď, jak aktualizovat skill (vypíše jak);
-     projekt aktualizuj až z nového skillu (po restartu), nikdy ne z klonu GitHubu. `PROJEKT_NOVEJSI` → jen poraď
+     projekt aktualizuj až z nové verze nainstalovaného skillu, v Codexu z aktualizovaného klonu. `PROJEKT_NOVEJSI` → jen poraď
      aktualizovat skill. `SKILL_NEZJISTEN` → spusť kontrolu znovu ze `SKILL_DIR`.
    - `AKTUALIZUJ_PROJEKT` → nabídni `python3 -I SKILL_DIR/tools/novy_projekt.py <složka projektu>` (data zůstanou,
      vlastní úpravy webu a `tools/` se sloučí s novou šablonou), pak ve `web/` `npm install`. Výpis projdi s uživatelem
-     podle `reference/web.md` → Aktualizace staršího projektu. Odmítne-li, připomeň to až příště. Po aktualizaci ať
-     uživatel restartuje Claude Code (změny v `.claude/settings.json` se jinak nemusí projevit). Hlásí-li výpis
+     podle `reference/web.md` → Aktualizace staršího projektu. Odmítne-li, připomeň to až příště. V Claude Code ať
+     uživatel po aktualizaci aplikaci restartuje kvůli změnám v `.claude/settings.json`. Hlásí-li v Claude Code výpis
      „Hlídač sítě: vypnutý“, zeptej se, jestli ho zapnout (`--hlidac`, vysvětlení v `reference/instalace.md`).
    - Hlídač sítě kontrolu zamítne (starší projekt) → spusť ji přes brzdu: `python3 -I tools/slusne.py SKILL_DIR/tools/verze.py <složka projektu>`.
 2. Projekt ještě není → **Fáze 0**.
@@ -94,7 +98,7 @@ Základní smyčka pro každou osobu:
    jen v prohlížeči, ostatní v `reference/portaly.md`. Sňatek hledej nejdřív ve farnosti nevěsty. Je-li ke svazku
    rejstřík, začni jím.
 4. **Stáhni snímek** do `pracovni/<svazek>/` a nech ho tam – před dalším stažením se podívej, jestli ho už nemáš.
-   Najdi zápis, **přečti ho sám ze snímku** (přiblíž si výřez v plném rozlišení).
+   Najdi zápis a přečti ho z výřezu v plném rozlišení. V Codexu svěř samotné čtení Astře.
 5. **Zapiš nález** (vždy všech 6 kroků, i když to zdržuje):
    1. svazek do `data/svazky.json` (ARON: `python3 -I tools/aron_img.py <apu> svazek`, jinak `tools/zapis.py svazky`),
    2. zápis do `data/zaznamy.json` (klíč = popisný název, např. `holice_krest_jan_novak_1890`; odkaz na snímek) přes `tools/zapis.py`,
@@ -117,7 +121,8 @@ Pravidla, která chrání kvalitu:
   (objekt napiš do `pracovni/x.json`, nástroj změní jen tu položku; `--sloucit` změní jen uvedená pole); odkaz na zápis u osoby v `osoby.py` přes
   `tools/zapis.py odkaz` (ohlídá uvozovky a čárky), ostatní úpravy `osoby.py` a markdown nástrojem pro úpravu souborů.
   Nikdy `sed -i` ani skript, který soubor přepíše celý – rozbije formát a v historii je pak změněný celý soubor.
-- **`doc` jen to, co jsi četl přímo na snímku.** Shoda jména a doby bez přímého dokladu = `prob` + poznámka proč.
+- **`doc` jen pro údaje ověřené přímo na snímku.** V Codexu vycházej z ověřeného přepisu od Astry. Shoda jména a
+  doby bez přímého dokladu = `prob` + poznámka proč.
 - **Nic nedomýšlej.** Nejisté čtení „(?)“, rozpory zapiš do `ISSUES`. Písaři se pletli (jména sourozenců, věk, Anna/Františka).
 - **Když čtení nejde** (hodně „[…]“, nečteš jména a obce) – i u jediného obrázku od uživatele – zjisti příčinu
   (rozlišení, kontrast, písmo, kontext), zkus ji odstranit a uživateli napiš proč a co pomůže
@@ -164,6 +169,9 @@ pro každý web pro všechny procesy na počítači.
   všechny projekty; `cache.py stav` ukáže úsporu). Snímky eBadatelny ukládej z prohlížeče (`portaly.md`).
 
 ### Pomocníci (subagenti) – šetrně
+V Codexu platí pravidla doložení nálezů níže. Volbu modelů, ověření a práci pomocníků se soubory popisuje
+[`reference/codex.md`](reference/codex.md). Postup se Sonnetem je určený pro Claude Code.
+
 Na velké kolo (např. „projdi 5 svazků a najdi všechny Nováky“) můžeš pustit 2–4 pomocníky paralelně, každého na
 jinou větev nebo archiv (jedno kolo ≈ 15–25 nových předků). Stojí hodně kreditů – před velkým kolem řekni uživateli,
 co plánuješ a proč, a nech si to schválit. **Spouštěj je na levnějším modelu** (Agent s `model: "sonnet"`):

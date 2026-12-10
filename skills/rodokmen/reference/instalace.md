@@ -2,6 +2,9 @@
 
 Čti při zakládání projektu nebo když nějaký nástroj chybí či padá na instalaci.
 
+V Codexu se při výběru prohlížeče, nastavení projektu a návratu k rozpracovaným datům řiď také
+[`codex.md`](codex.md). Pokyny k pluginům a síťovému hlídači Claude platí v Claude Code.
+
 ## Nástroje
 Zkontroluj: `python3 --version` (≥ 3.9), `node --version` (≥ 22.12, kvůli Astru 7), `magick -version` (ImageMagick 7; je-li jen verze 6
 s příkazem `convert`, nástroje ji mimo Windows použijí samy), `git --version`.

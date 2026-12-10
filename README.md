@@ -1,11 +1,11 @@
-# Rodokmen – skill pro Claude Code
+# Rodokmen – skill pro Claude Code a Codex
 
 ![Rodokmen z matrik a rodinný web – vějíř předků, mapa a zajímavosti](docs/banner.jpg)
 
-Claude vás provede tvorbou rodokmenu **od rodinných vzpomínek přes digitalizované matriky až k hezkému rodinnému webu**
+Claude Code nebo Codex vás provede tvorbou rodokmenu **od rodinných vzpomínek přes digitalizované matriky až k hezkému rodinnému webu**
 s vějířem předků, mapou, příběhem rodu a výřezy původních zápisů s přepisem a překladem.
-Je určený pro lidi, kteří genealogii nikdy nedělali a neprogramují – technickou práci dělá Claude, vy dodáváte
-znalost rodiny a rozhodujete.
+Skill je určený pro lidi, kteří genealogii nikdy nedělali a neprogramují. Asistent dělá technickou práci, vy
+dodáváte znalost rodiny a rozhodujete.
 
 Vznikl při skutečném hledání předků jedné rodiny.
 
@@ -47,7 +47,8 @@ mapu, kde předci žili, osm rodů a vějíř předků. Další stránky: rodokm
 s přepisem a překladem, „Co hledáme“ a deník hledání. **[Podívejte se na celou úvodní stránku ukázky →](docs/ukazka-web.png)**
 
 ## Co budete potřebovat
-- **Claude Code** (aplikace pro Mac/Windows nebo příkazová řádka) a placené předplatné Claude. Rodokmen je
+- **Codex** s přístupem k GPT‑6.2 Sol a GPT‑6.2 Astra, pokud zvolíte [instalaci pro Codex](#codex).
+- **Claude Code** (aplikace pro Mac/Windows nebo příkazová řádka) a placené předplatné Claude při práci v Claude Code. Rodokmen je
   dlouhá práce – počítejte s několika večery a s tím, že spotřebuje dost kreditů. Nejlevnější tarif **Pro bude
   nejspíš málo** (stačí na vyzkoušení), na celý rodokmen počítejte aspoň s nejnižším tarifem **Max**.
   Po dokončení můžete předplatné zase snížit nebo zrušit, web i data vám zůstanou.
@@ -57,9 +58,8 @@ s přepisem a překladem, „Co hledáme“ a deník hledání. **[Podívejte se
   a pomůže s instalací (na Macu přes [Homebrew](https://brew.sh), na Windows přes winget).
 - Pro střední a jižní Čechy a Moravu (SOA Praha, SOA Třeboň, MZA Brno, ZA Opava) **prohlížeč pro Clauda** –
   doplněk Playwright.
-  Tyto archivy stahovací nástroje nepouštějí, Claude proto čte matriky přímo v jejich prohlížeči. Instalace
-  v Claude Code: `/plugin install playwright@claude-plugins-official`, pak restart. Bez něj můžete Claudovi
-  posílat snímky obrazovky sami.
+  Tyto archivy stahovací nástroje nepouštějí. V Claude Code nainstalujte `/plugin install playwright@claude-plugins-official`
+  a aplikaci restartujte. V Codexu použijte dostupný prohlížeč. Snímky obrazovky můžete také uložit sami.
 - Volitelně účet na [Cloudflare](https://www.cloudflare.com) (zdarma, založíte ho při zveřejnění), pokud chcete web zveřejnit pro rodinu.
 
 ## S jakými modely to vzniklo
@@ -74,6 +74,19 @@ vyzkoušený.
 S jiným nebo slabším modelem počítejte s víc chybami ve čtení starého písma.
 
 ## Instalace
+
+### Codex
+
+Naklonujte repozitář a otevřete jeho složku v místním Codexu. U klonu, kterému důvěřujete, povolte projektové
+nastavení. V nové konverzaci vyberte **GPT‑6.2 Sol** jako hlavní model, pokud už není vybraný. V Codex CLI stačí
+spustit `codex` ze složky klonu, projektové nastavení používá Sol jako výchozí model.
+
+Vyberte skill **Rodokmen** nebo napište „Použij skill rodokmen a ukaž mi ukázkový web“. Sol vede celý postup a
+na čtení fotek, skenů a výřezů volá **GPT‑6.2 Astra**. Oba modely musí být ve vašem Codexu dostupné.
+
+Rodinná data si ukládejte do samostatné složky. Příště znovu otevřete klon v Codexu a uveďte cestu k rodinnému
+projektu, aby Codex mohl navázat s jeho daty a použít stejné nastavení modelů. Pro práci s matrikami slouží dostupný
+prohlížeč Codexu nebo snímky, které uložíte do projektu. Podrobnosti jsou v [postupu pro Codex](skills/rodokmen/reference/codex.md).
 
 ### Varianta A – jako plugin (doporučeno)
 V Claude Code napište:
