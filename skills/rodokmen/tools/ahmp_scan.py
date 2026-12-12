@@ -2,7 +2,9 @@
 """Matriky AHMP (Praha) – stáhne snímek slepením dlaždic Zoomify. Funguje jen se starým katalogem katalog.ahmp.cz,
 který archiv ukončuje 30. 11. 2026 (pak jen prohlížeč – reference/portaly.md, AHMP).
 Použití: ahmp_scan.py XID SCAN OUT.jpg [down] [x0,y0,x1,y1]   (down=0 plné rozlišení, 1 = poloviční…; oblast ve zlomcích)
-XID svazku vypíše ahmp_search.sh. Trvalý odkaz: https://katalog.ahmp.cz/pragapublica/permalink?xid=<XID>&scan=<N>
+XID svazku vypíše ahmp_search.sh. Trvalý odkaz od 12. 12. 2026 (starý tvar permalink?xid=…&scan=… archiv hlásí jako zastaralý):
+https://digi.ahmp.cz/pragapublica/permalink/<XID>/<UUID snímku>; UUID snímku se z čísla nedá odvodit, bere se ze stránky knihy
+v prohlížeči (reference/portaly.md, AHMP); staré odkazy převede tools/ahmp_odkaz.py.
 """
 import glob,shutil,sys,re,math,subprocess,urllib.request,os,tempfile
 if len(sys.argv) < 4 or sys.argv[1] in ("-h", "--help"):   # nápověda místo pádu
@@ -51,4 +53,4 @@ nc=len(xs)
 for i,y in enumerate(ys):
     rf=f'{d}/row{y:03d}.png'; subprocess.run([MAGICK,*files[i*nc:(i+1)*nc],'+append',rf],check=True); rowsf.append(rf)
 subprocess.run([MAGICK,*rowsf,'-append','-quality','90',out],check=True)
-print(out,tiers[z],'src',path,'permalink',f'https://katalog.ahmp.cz/pragapublica/permalink?xid={xid}&scan={scan}')
+print(out,tiers[z],'src',path,'kniha',f'https://digi.ahmp.cz/pragapublica/permalink/{xid}','(odkaz na snímek: permalink/<kniha>/<UUID snímku>, UUID ze stránky knihy v prohlížeči – reference/portaly.md, AHMP)')
