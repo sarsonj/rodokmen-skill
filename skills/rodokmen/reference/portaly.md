@@ -12,7 +12,7 @@ Matriky jsou online u osmi státních archivů – podle toho, **kde předci ži
 | AHMP | hl. m. Praha | do 30. 11. 2026 katalog.ahmp.cz, pak Archivní katalog digi.ahmp.cz/pragapublica | **do 30. 11. 2026 `ahmp_search.sh`, `ahmp_scan.py`**, pak jen v prohlížeči (Claude in Chrome, postup jako ZA Opava) |
 | MZA Brno | jižní Morava, Vysočina z části | Acta Publica – www.mza.cz/actapublica | **jen v prohlížeči** – snímek obrazovky přiblíženého zápisu (postup níže) |
 | ZA Opava | severní Morava a Slezsko, Olomoucko a Litovelsko | Digitální badatelna – digi.archives.cz/da/ | **jen v prohlížeči, Claude in Chrome** – snímek obrazovky přiblíženého zápisu, celý snímek z mezipaměti prohlížeče (postup níže; CAPTCHU řeší uživatel) |
-| Národní archiv | židovské matriky (HBMa), soupisy; pražské policejní přihlášky 1850–1914 | HBMa: VadeMeCum NA – vademecum.nacr.cz (Digitální badatelna → Matriky židovských náboženských obcí; stará adresa badatelna.eu už nepatří archivu); digi.nacr.cz/prihlasky2 | přihlášky **ano – `policie_prihlasky.py`** |
+| Národní archiv | židovské matriky (HBMa), soupisy; pražské policejní přihlášky 1850–1914 | HBMa: VadeMeCum NA – vademecum.nacr.cz (Digitální badatelna → Matriky židovských náboženských obcí; stará adresa badatelna.eu už nepatří archivu); digi.nacr.cz/prihlasky2 | přihlášky **ano – `policie_prihlasky.py`**; židovské matriky **ano – `zayt.py`** (kopie na zayt.org) |
 
 Adresy u nevyzkoušených portálů ověř při prvním použití (portály se mění). Pro pohraničí a mimo ČR viz `metodika.md`
 (Matricula pro Rakousko/Německo, Geneteka pro Polsko, FamilySearch pro Slovensko) a níže.
@@ -388,6 +388,27 @@ svazek, výstup JavaScriptu bez parametrů v Claude in Chrome).
   Kartu stáhni `policie_prihlasky.py karta <pořadí> pracovni/karta.jpg Kolar [Jan] [1850] [1870]` (stejné hledání; jde i pořadí
   nad 20) – vypíše citaci a trvalý odkaz (`index.php?action=link&ref=czarch:CZ-100000010:874&karton=K&folium=F`).
 - **Nepokrývá Smíchov, Vinohrady, Žižkov, Karlín a další předměstí před 1922** (byla to samostatná města). Náboženství karty neuvádějí.
+
+## Židovské matriky, kontrolní matriky a familiantské knihy (zayt.org) – `tools/zayt.py`, bez prohlížeče
+Soukromý web s kopiemi knih z Národního archivu a s hledáním podle obce; u knih bývá trvalý odkaz do archivu. robots.txt
+nic nezakazuje (prosinec 2026) – kdyby se to změnilo nebo web odmítal, přestaň a čti knihu u Národního archivu.
+- **Hledání:** `python3 -I tools/zayt.py hledej "Nový Bydžov"` → `kniha | název | sídlo | počet snímků | odkaz NA`. Najde i
+  obec, která je jen mezi obcemi knihy. N = narození, O = oddaní, Z = zemřelí, (i) = kniha má rejstřík. Místo je sídlo
+  náboženské obce nebo fary: když obec nenajdeš, zkus větší sousední. `(Digitální badatelna 2026)` = novější snímky téže knihy.
+- **Tři sbírky** (zúží je třetí slovo příkazu) – projdi všechny, doplňují se:
+  - `matriky` – židovské matriky 1784–1949. Nejstarší knihy mívají mezery a řada z nich se nedochovala.
+  - `kontrolni` – opisy vedené katolickými faráři, hlavně do roku 1849. Hledej i farní obec; někdy jsou to jediné zápisy.
+  - `familianti` – knihy židovských rodin 1811–1848, **jen Čechy**. U držitele povolení k sňatku (familianta) bývají
+    rodiče, manželka, synové a předchozí držitel, často o generaci až dvě dál než matriky. Knihy jsou po krajích
+    a panstvích a názvy obcí v nich bývají skloňované („Herálec s Humpolcem“) – když obec chybí, zkus začátek slova.
+- **Jméno ve familiantské knize:** jedna rodina = zpravidla jeden snímek. Podle folia v názvu najdi svou obec a přehlédni
+  jména: `python3 -I tools/zayt.py prehled <kniha> 18-32 pracovni/jmena.jpg` (nejvýš 20 snímků naráz; pořadí vypíše).
+  Když jméno ve výřezu není celé, přidej zlomky stránky `x0,y0,x1,y1`. Přezkoumej i dopsaná jména synů a nástupců.
+- **Snímek:** `python3 -I tools/zayt.py snimek <kniha> <snímek> 0 pracovni/x.jpg` (0 plné rozlišení, 1 poloviční). Číslo
+  snímku není folio; literatura a Geni citují folio (`folio.py`).
+- **Citace:** fond, inventární číslo a folio podle Národního archivu (`zayt.py info <kniha>`), odkaz na snímek na zayt.org.
+- Stejné jméno a příjmení nestačí: příjmení jsou povinná od 1787 a v okolí je mívá víc rodin. Ověřuj obec, dům, otce
+  a manželku. Rok narození ve familiantské knize je údaj úřadu, ne matriční zápis.
 
 ## Matricula (Rakousko, Bavorsko, Polsko…; data.matricula-online.eu) – `tools/matricula_*.sh`
 - Bez přihlášení. Seznam knih: `…/de/oesterreich/<diecéze>/<farnost>/?page=N`; snímek knihy `…/<id>/?pg=<snímek>`
