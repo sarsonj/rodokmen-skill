@@ -90,6 +90,29 @@ proto víc období, která se mohou překrývat (výpis ukáže „PŘEKRYV“ �
   (fara, archiv, ověření) se při dalším zápisu sloučí (roky, knihy).
 - Žádná jména předků – jen fakta o farách a knihách.
 
+## Pomůcky ke knihám – co se o knize jednou zjistilo (mimo projekt)
+Co se o knize zjistí při listování – kde je rejstřík, kde začíná který rok, posun folia proti snímku, chybějící
+roky – se jinak ztratí v deníku jednoho projektu a příště (jiný projekt, pomocník) se to hledá znovu a pálí se
+snímky z denního limitu archivu. Proto jsou karty knih společné: `~/.rodokmen_sdilene/knihy.json`, nástroj
+`tools/knihy.py` (`hledej`, `ukaz`, `zapis`, `folio`, `kontrola`). `fary.py hledej` ukáže u knihy, že karta je.
+
+```json
+{"mza_5678": {"archiv": "MZA Brno", "fara": "Stará Fara", "druh": "N", "roky": "1766–1784", "kniha": "1234",
+  "id": "5678", "url": "https://www.mza.cz/actapublica/matrika/detail/5678", "snimky": 103,
+  "rejstrik": "mza_5690", "razeni": "chronologicky, od 1780 po vsích",
+  "mapa": [[5, "1766"], [40, "1775"], [81, "Horní Ves 1780–1784"]], "folia": [[10, "5r"], [30, "15r"]],
+  "chybi": ["1770 leden–březen", "sn. 60 rozmazaný"], "jazyk": "latina", "pismo": "kurent",
+  "rozvrzeni": "datum | čp. | jméno | rodiče | kmotři | porodní bába", "tipy": ["ves psaná německy Oberdorf"],
+  "zdroj": "projekt X (1. 1. 2027)", "overeno": "snímek"}}
+```
+- Klíč `<archiv>_<id knihy na portálu>` (`mza_6018`, `aron_<8 znaků UUID>`, `pf_`…).
+- `rejstrik`: klíč karty rejstříku, nebo text („v knize, sn. 210–230“, „není“).
+- `mapa`: [snímek, co tam začíná] – rok, měsíc, ves, oddíl; `folia`: [snímek, „12r“] (s `"pagina": true` strany).
+- `chybi`: chybějící roky, vytržené listy, nečitelné snímky; `tipy`: cokoli, co ušetří čas příště.
+- `overeno`: `snímek` (viděno v knize), `katalog`, `literatura`. Zápis doplňuje: seznamy se sloučí, ostatní pole
+  přepíše nová hodnota (`--nahrad` celou kartu).
+- Žádná jména předků ani výsledky hledání osob – jen fakta o knize.
+
 ## `prepisy.json`
 `{"<klic>": {"orig": "[Datum] 14. února 1890\n[Dům] 112\n[Otec] …", "cs": "Český překlad celou větou…"}}`
 - `orig` věrný přepis po sloupcích, `[Název sloupce]` v hranatých závorkách, nejisté „(?)“, nečitelné „[…]“, zkratky ponechat.

@@ -328,6 +328,48 @@ def mza(vsi, zdroj=None):
         z_mza(soubory, zdroj)
 
 
+_CACHE = {}
+
+
+def pomucky():
+    """Karty knih ze společného knihy.json (tools/knihy.py), jsou-li."""
+    if "knihy" not in _CACHE:
+        try:
+            with open(os.path.join(SLOZKA, "knihy.json"), encoding="utf-8-sig") as f:
+                _CACHE["knihy"] = json.load(f)
+        except (OSError, ValueError):
+            _CACHE["knihy"] = {}
+    return _CACHE["knihy"]
+
+
+def rejstriky_sdilene():
+    """Klíče ze společného přehledu rejstříků (tools/rejstriky.py), je-li."""
+    if "rejstriky" not in _CACHE:
+        try:
+            with open(os.path.join(SLOZKA, "rejstriky.json"), encoding="utf-8-sig") as f:
+                d = json.load(f)
+            _CACHE["rejstriky"] = {x.get("klic") for x in d} if isinstance(d, list) else set(d)
+        except (OSError, ValueError):
+            _CACHE["rejstriky"] = set()
+    return _CACHE["rejstriky"]
+
+
+def kratce(z):
+    try:
+        import knihy
+        return knihy.kratce(z)
+    except ImportError:
+        return ""
+
+
+def klic_knihy(archiv, text):
+    """Klíč knihy (jako v rejstriky.json a knihy.json) z textu „kn. 9643 N 1766–1784 (id 6018, …)“."""
+    m = re.search(r"\(id (\d+)", text)
+    if m and "mza" in bez_diakritiky(archiv).replace("moravsky zemsky archiv", "mza"):
+        return f"mza_{m.group(1)}"
+    return None
+
+
 def vypis(ves, z):
     if not z:
         return
@@ -340,6 +382,11 @@ def vypis(ves, z):
         for k in ("knihy", "rejstriky"):
             for x in o.get(k) or []:
                 print(f"      {'rejstřík ' if k == 'rejstriky' else ''}{x}")
+                klic = klic_knihy(o.get("archiv", ""), x)
+                if klic and klic in pomucky():
+                    print(f"        ↳ pomůcky ({klic}): {kratce(pomucky()[klic]) or 'karta'} – knihy.py ukaz {klic}")
+                elif klic and klic in rejstriky_sdilene():
+                    print(f"        ↳ v přehledu rejstříků ({klic}) – rejstriky.py hledej {klic}")
         for k in ("pozn", "zdroj"):
             if o.get(k):
                 print(f"      {k}: {o[k]}")
