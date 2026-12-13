@@ -65,6 +65,31 @@ P = {
 `{"1a0b2337": {"archiv": "SOA Zámrsk – Sbírka matrik…", "portal": "ARON", "svazek": "N Holice 1880–1900, sign. …",
 "popis": "obce", "url": "odkaz na svazek"}}` – u ARON zapisuje `aron_img.py <apu> svazek`.
 
+## Přehled far – ves → fara → archiv po obdobích (mimo projekt)
+Ke které faře ves v kterém období patřila, ve kterém archivu knihy jsou a za které roky jsou dostupné – patří obci
+a archivu, ne rodině, proto je přehled jeden pro všechny projekty na počítači: `~/.rodokmen_sdilene/fary.json` (jinou složku nastaví
+proměnná `RODOKMEN_SDILENE`). Spravuje ho
+`tools/fary.py`: `hledej <ves>` před prvním snímkem nové vsi nebo období, `z-mza <stránky výsledků>` po hledání
+MZA podle obce (všechny stránky), `zapis <ves> pracovni/x.json` po rešerši (web, literatura, snímek), `kontrola`.
+Soubor do kontextu celý nečti. Ves se mezi farami stěhovala a po přefaření se často ještě zapisovala ve staré faře –
+proto víc období, která se mohou překrývat (výpis ukáže „PŘEKRYV“ – hledej v obou).
+```json
+{"Horní Ves": {"jine": ["Oberdorf"], "obdobi": [
+  {"od": 1700, "do": 1801, "fara": "Stará Fara", "archiv": "MZA Brno",
+   "dostupne": {"N": [[1700, 1801]], "O": [[1700, 1784]], "Z": [[1700, 1767], [1784, 1801]], "iN": [[1747, 1784]]},
+   "knihy": ["kn. 1234 N 1766–1784 (id 5678, 103 sn.)"], "rejstriky": ["kn. 1240 index N 1747–1784 (id 5690, 34 sn.)"],
+   "zdroj": "katalog MZA, hledání podle obce (1. 1. 2027)", "overeno": "katalog", "pozn": "děkanát …"},
+  {"od": 1784, "do": 1900, "fara": "Nová Lokálie", "archiv": "MZA Brno", "dostupne": {"N": [[1784, 1900]]},
+   "overeno": "katalog"}]}}
+```
+- klíč = název vsi (jak ho uvádí archiv), `jine` = další názvy (německý, dnešní obec) – hledá se i podle nich.
+- `od`, `do` = roky, kdy ves podle knih (nebo pramene) k faře patřila; `dostupne` = za které roky jsou **online**
+  knihy po druzích: `N` křty, `O` sňatky, `Z` úmrtí, `iN`/`iO`/`iZ` rejstříky – úseky let, mezery zůstanou vidět
+  (kniha bez snímků se nepočítá).
+- `overeno`: `katalog` (katalog archivu), `web`, `literatura`, `snímek` (ověřeno přímo v knize). Stejné období
+  (fara, archiv, ověření) se při dalším zápisu sloučí (roky, knihy).
+- Žádná jména předků – jen fakta o farách a knihách.
+
 ## `prepisy.json`
 `{"<klic>": {"orig": "[Datum] 14. února 1890\n[Dům] 112\n[Otec] …", "cs": "Český překlad celou větou…"}}`
 - `orig` věrný přepis po sloupcích, `[Název sloupce]` v hranatých závorkách, nejisté „(?)“, nečitelné „[…]“, zkratky ponechat.

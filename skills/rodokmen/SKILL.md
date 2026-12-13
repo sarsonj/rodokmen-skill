@@ -89,7 +89,19 @@ Základní smyčka pro každou osobu:
 2. **Ověř přístupnost**: matriky jsou v archivu až po uplynutí lhůty od *posledního* zápisu ve svazku (narození 100 let,
    sňatky 75, úmrtí 30; `matriky.md` → Lhůty). Mladší údaje jsou na matričním úřadě – zápis starší lhůty tam
    dostane kdokoli, mladší jen rodina (`matriky.md` → Lhůty); zapiš do `data/archivni_dotazy.md`.
-3. **Najdi svazek**: podle obce → farnost → archiv. ARON: `python3 -I tools/aron_search.py "Obec"`, SOA Plzeň:
+3. **Nejdřív rešerše, pak listování: kde se ves tehdy zapisovala.** Než otevřeš první snímek nové vsi nebo nového
+   období, ujasni si faru a archiv **pro ten rok** – ves mívá v různých dobách různé fary (mateřská fara do 1784,
+   josefínské lokálie, nové fary v 19. století), po přefaření se může roky zapisovat ještě ve staré faře a hranice
+   okresu neříká, který archiv knihy má. Podívej se do **společného přehledu far** (`python3 -I tools/fary.py hledej
+   <ves>` – sdílí ho všechny projekty na počítači; období, fary, archiv a za které roky jsou dostupné křty, sňatky, úmrtí a rejstříky; „PŘEKRYV“ = hledej
+   v obou farách). Když tam ves není nebo období chybí: katalog archivu hledej podle **vsi** (ne podle fary),
+   **všechny stránky výsledků**, a vypiš každou faru s roky (MZA: `fary.py mza <ves>` stáhne
+   přes brzdu všechny stránky a převezme je – jen katalog, žádné snímky, do limitu se nepočítá; použij ho vždy,
+   když jsou údaje o vsi jen částečné);
+   kde katalog mlčí, web (cs.wikipedia „Římskokatolická farnost …“, stránky obce, Wolny – Kirchliche Topographie)
+   a zjištění zapiš `fary.py zapis` (formát v `reference/data.md`). Když se zápis dvakrát nenajde, nepouštěj další
+   kolo listování – vrať se k otázce, kde jinde se ves tehdy mohla zapisovat.
+   **Najdi svazek**: podle obce → farnost → archiv. ARON: `python3 -I tools/aron_search.py "Obec"`, SOA Plzeň:
    `python3 -I tools/portafontium.py obec "Obec"`, Praha: `tools/ahmp_search.sh` (do 30. 11. 2026, pak prohlížeč); SOA Praha, MZA Brno a SOA Třeboň
    jen v prohlížeči, ostatní v `reference/portaly.md`. Sňatek hledej nejdřív ve farnosti nevěsty. Je-li ke svazku
    rejstřík, začni jím.
@@ -173,7 +185,8 @@ tolik neubývají.
   pasti z `reference/matriky.md` a pravidla brzdy (síť jen přes `tools/slusne.py`, při hlášce „zastavený“ skončit
   a ohlásit). Ať u každého prošlého snímku napíše, co na něm skutečně přečetl (rok, první jméno), a zmíní i zjevně
   související výskyty. Rejstřík ať čte po sloupcích (`mapa_knihy.py … --sloupce`, `reference/matriky.md` → Čtení
-  písma) – jeho „v rejstříku není“ bez toho neber jako výsledek.
+  písma) – jeho „v rejstříku není“ bez toho neber jako výsledek. Dá-li se hledat v katalogu: „výsledky hledání čti
+  do konce, všechny stránky, vypiš každou faru s roky“ – nedočtená stránka schová starší mateřskou faru.
 - Pomocník píše jen do `pracovni/pom_<větev>/`, **do `data/` nikdy**. Zapisuješ ty; výstupy nemaž, dokud nejsou vytěžené.
 - **Záporný výsledek pomocníka („prošel jsem snímky 20–60, není tam“) není hotový výsledek** – chybné „není“ schová
   předka natrvalo. Přijmi ho jen s dokladem: u každého snímku první a poslední jméno a rozsah dat, čtené ve zvětšení
@@ -260,6 +273,7 @@ a `zdroje/` (výřezy pro web / plné rozlišení), `dokumenty/` (originály od 
 | `matricula_dl.sh`, `matricula_batch.sh` | snímky z Matriculy (Rakousko, Bavorsko, Polsko…) |
 | `anno.py`, `anno_snap.py`, `kramerius.py` | noviny: ANNO (rakouské, `--ztraty` = seznamy ztrát 1914–1919), Kramerius (české) |
 | `mapa_knihy.py` | mapa knihy po vsích a montáž sloupce jmen (`matriky.md`) |
+| `fary.py` | společný přehled ves → fara → archiv po obdobích s dostupnými roky knih; převzetí z hledání MZA podle obce (`data.md`) |
 | `folio.py` | folio nebo strana → číslo snímku z několika známých dvojic (`matriky.md`) |
 | `cache.py` | sdílená mezipaměť snímků; uložení snímku z prohlížeče |
 | `ged_import.py`, `ftb_export.py` | rodinný strom (GEDCOM, záloha MyHeritage); `--ged-id` vazba osob na strom (`ged`, `uid`) – `data.md` |
