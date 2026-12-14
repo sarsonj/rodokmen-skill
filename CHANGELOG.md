@@ -6,6 +6,12 @@ dá v repozitári **Watch → Custom → Releases**.
 
 Projekt založený staršou verziou Claude sám ponúkne aktualizovať (pozná to podľa súboru `VERZE`).
 
+## 0.18.1 – 14. 12. 2026
+
+- **Vejár od inej osoby má rovnakú farebnú škálu** ako vejár od osoby 1 (otcova a matkina strana, osem farieb
+  prastarých rodičov) – doteraz preberal farby rodov z pôvodného vejára.
+- Zoznam vľavo pri vejári od inej osoby ukazuje **jej prastarých rodičov** v týchto farbách (namiesto rodov osoby 1).
+
 ## 0.18.0 – 14. 12. 2026
 
 Interaktívny vejár predkov na webe.
@@ -13,7 +19,7 @@ Interaktívny vejár predkov na webe.
 - **Kruh alebo polkruh** – prepínač nad vejárom; pri polkruhu je osoba dole v strede a predkovia nad ňou.
 - **Počet generácií** – tlačidlá − a +, predvolene 7, najviac 10; s menej generáciami sú mená väčšie a čitateľnejšie.
 - **Vejár od ľubovoľnej osoby** – v paneli vybraného predka tlačidlo „Vejár od tejto osoby“; farby rodov ostanú
-  pôvodné, nad vejárom „← Späť na môj vejár“ a klikacia cesta. Panel sa dá zavrieť (✕ alebo Esc).
+  pôvodné (od 0.18.1 rovnaká farebná škála ako vejár od osoby 1), nad vejárom „← Späť na môj vejár“ a klikacia cesta. Panel sa dá zavrieť (✕ alebo Esc).
 - **Odkaz si pamätá nastavenie** (`/vejir/?od=…&tvar=pol&gen=8`) – dá sa poslať rodine.
 - **Hľadanie** nájde aj predka mimo zobrazeného vejára.
 - Technicky: vejár kreslí `web/src/lib/fan.js` (pri stavbe aj v prehliadači) z `web/src/generated/fan_data.json`, ktorý

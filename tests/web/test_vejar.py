@@ -1,5 +1,5 @@
 """Test interaktívneho vejára: fan_chart.py --web zapíše fan_data.json a web/src/lib/fan.js z nich kreslí vejár
-rovnako ako Python (kruh od osoby 1), polkruh, vejár od inej osoby s pôvodnými farbami a počet generácií 2–10.
+rovnako ako Python (kruh od osoby 1), polkruh, vejár od inej osoby s rovnakou farebnou škálou a počet generácií 2–10.
 
 Z koreňa repozitára:
   python3 -I tests/web/test_vejar.py skills/ck-pedigree
@@ -42,11 +42,14 @@ const root = Number(Object.keys(data.p).find((k) => Number(k) >= 4 && data.p[2 *
 const sub = renderFan(data, { root, gens: 3 });
 const colorOf = (svg, k) => (svg.match(new RegExp(`<a href="[^"]*" data-k="${k}">`)) ? true : false);
 const father = 2 * root;
+const known = (svg) => [...svg.matchAll(/<path d="[^"]*" fill="(#[0-9A-F]{6})"/g)].map((m) => m[1]).filter((c) => c !== '#ECE8E0');
 const fill = (svg) => [...svg.matchAll(/<path d="[^"]*" fill="(#[0-9A-F]{6})"/g)].map((m) => m[1]);
 console.log(JSON.stringify({
   tokens: [ta.length, tb.length], diffs,
   fullVb: vb(full), halfVb: vb(half),
-  root, rootLink: colorOf(sub.svg, father), fatherColor: data.p[father][3], subFills: fill(sub.svg),
+  root, rootLink: colorOf(sub.svg, father), subFills: fill(sub.svg),
+  sideOk: known(renderFan(data, { root, gens: 3 }).svg).slice(1).every((c) => /^#(E9DFCF|D6E2EC|F[0-9A-F]{5})$/.test(c)),
+  lineColor8: (await import(pathToFileURL(fanJs).href)).lineColor(8),
   max1: maxGensFor(data, 1), depth1: depthOf(data, 1),
   maxLeaf: maxGensFor(data, Math.max(...Object.keys(data.p).map(Number))),
   sixFewer: (renderFan(data, { root: 1, gens: 3 }).svg.match(/<a /g) || []).length,
@@ -79,14 +82,15 @@ try:
     ma("kruh od osoby 1 (11 generácií) = vejár z fan_chart.py (rozdiel len v zaokrúhlení)",
        o["tokens"][0] == o["tokens"][1] and o["diffs"] == 0, o)
     ma("polkruh má polovičnú výšku", abs(o["halfVb"][3] - o["fullVb"][3] / 2) < 30, (o["halfVb"], o["fullVb"]))
-    ma("vejár od inej osoby: otec je pole s odkazom, farba podľa pôvodného čísla",
-       o["rootLink"] and o["fatherColor"] in o["subFills"], o)
+    ma("vejár od inej osoby: otec je pole s odkazom, rodičia a starí rodičia vo farbách strán ako pri osobe 1",
+       o["rootLink"] and "#E9DFCF" in o["subFills"] and o["sideOk"], o)
+    ma("lineColor(8) = farba prvého rodu", o["lineColor8"] == "#EFB45F", o["lineColor8"])
     ma("počet generácií: najviac 10", o["max1"] <= 10, o["max1"])
     ma("počet generácií: najmenej 2 aj pre osobu bez známych predkov", o["maxLeaf"] == 2, o["maxLeaf"])
     ma("menej generácií = menej polí", o["sixLinks"] < o["sixFewer"], o)
     vejir = open(os.path.join(d, "web", "src", "pages", "vejir.astro"), encoding="utf-8").read()
     ma("vejir.astro: kruh/polkruh, + / −, zavretie panela, vejár od osoby",
-       all(s in vejir for s in ('data-tvar="pol"', 'data-g="1"', "sel-close", "sel-root", "fan-back")))
+       all(s in vejir for s in ('data-tvar="pol"', 'data-g="1"', "sel-close", "sel-root", "fan-back", "drawRody")))
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

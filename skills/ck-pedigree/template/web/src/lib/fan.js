@@ -2,13 +2,33 @@
 // Prepis webovej časti tools/fan_chart.py (sektory, texty po oblúku pre generácie 1–4, radiálne pre vonkajšie)
 // rozšírený o: vejár od ľubovoľnej osoby (root), počet generácií (gens) a polkruh (half).
 // Údaje: web/src/generated/fan_data.json z fan_chart.py --web: p = {číslo: [meno, roky, stav, farba, slug]},
-// lines = {číslo 8–15: NÁZOV RODU}. Farba je podľa pôvodného čísla, takže pri vejári od inej osoby farby rodov ostanú.
+// lines = {číslo 8–15: NÁZOV RODU}. Farby sa počítajú od osoby v strede (rovnaká škála ako vejár od osoby 1,
+// ako fill() vo fan_chart.py); farba v dátach sa nepoužíva.
 
 export const CX = 2260, CY = 2260;
 export const RINGS = [[0, 240], [240, 440], [440, 650], [650, 880], [880, 1100], [1100, 1380],
   [1380, 1640], [1640, 1870], [1870, 2010], [2010, 2130], [2130, 2240]];
 export const MIN_GENS = 2, MAX_GENS = 10, DEFAULT_GENS = 7;
 const EMPTY = '#ECE8E0', CENTER = '#5B4A3A';
+const SIDE_COL = ['#E9DFCF', '#D6E2EC'];          // otcova / matkina polovica, generácie 1–2
+const BASE = { 8: '#EFB45F', 9: '#F09A78', 10: '#E58AA6', 11: '#B99AE0', 12: '#86B8E8', 13: '#6FCBB9', 14: '#9CD17A', 15: '#D3D46A' };
+/** Farba rodu na poli j = 8–15 (prastarí rodičia osoby v strede). */
+export const lineColor = (j) => BASE[j];
+const LIGHT = { 3: 0.0, 4: 0.18, 5: 0.32, 6: 0.44, 7: 0.55, 8: 0.64, 9: 0.72, 10: 0.78 };
+const mix = (hex, t) => '#' + [1, 3, 5].map((i) => {
+  const c = parseInt(hex.slice(i, i + 2), 16), v = c + (255 - c) * t;
+  const r = Math.abs(v % 1) === 0.5 ? 2 * Math.round(v / 2) : Math.round(v);   // polovica na párne ako round() v Pythone
+  return r.toString(16).toUpperCase().padStart(2, '0');
+}).join('');
+/** Farba poľa j (číslo vo vejári od osoby v strede) so stavom st – rovnako ako fill() vo fan_chart.py. */
+function fill(j, st) {
+  const g = gen(j);
+  if (st == null || st === 'unk') return EMPTY;
+  if (g === 0) return CENTER;
+  if (g <= 2) return SIDE_COL[(j >> (g - 1)) & 1];
+  const c = mix(BASE[j >> (g - 3)], LIGHT[g] ?? 0.82);
+  return st === 'prob' || st === 'mh' ? mix(c, 0.45) : c;
+}
 const MINF = { 5: 15, 6: 13, 7: 11, 8: 9.5, 9: 8.5, 10: 7.5 };
 const MAXF = { 5: 26, 6: 22, 7: 18, 8: 14, 9: 11, 10: 9 };
 
@@ -60,7 +80,7 @@ export function renderFan(data, { root = 1, gens = DEFAULT_GENS, half = false, p
       const a0 = start + (i * span0) / n, a1 = start + ((i + 1) * span0) / n;
       const full = g === 0 && !half;
       const shape = full ? `<circle cx="${CX}" cy="${CY}" r="${r1}"/>` : `<path d="${sector(r0, r1, a0, a1)}"/>`;
-      const color = g === 0 ? CENTER : (p ? p[3] : EMPTY);
+      const color = g === 0 ? CENTER : fill(j, p ? p[2] : null);
       paths.push(full
         ? `<circle cx="${CX}" cy="${CY}" r="${r1}" fill="${color}" stroke="#fff" stroke-width="3"/>`
         : `<path d="${sector(r0, r1, a0, a1)}" fill="${color}" stroke="#FBF8F2" stroke-width="${g === 0 ? 3 : g < 6 ? 3 : 1.6}"/>`);

@@ -266,7 +266,7 @@ if WEB:
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" font-family="{FONT}" class="fan">'
         f'<defs>{"".join(defs)}</defs>{"".join(paths)}{"".join(texts)}<g class="fan-links">{"".join(links)}</g></svg>')
     # údaje pre interaktívny vejár na webe (web/src/lib/fan.js kreslí z nich vejár od ľubovoľnej osoby):
-    # číslo → [meno, roky, stav, farba podľa pôvodného čísla, slug]; aj zrkadlené kópie predkov uvedených viackrát
+    # číslo → [meno, roky, stav, farba podľa čísla vo vejári od osoby 1 (fan.js ju prepočíta od osoby v strede), slug]; aj zrkadlené kópie predkov uvedených viackrát
     fan_data = dict(
         p={k: [p["n"], years(p.get("y")), p.get("st", ""), fill(k),
                (re.search(r"/osoba/([^/]+)/", HREFS.get(k, "")) or [None, ""])[1]] for k, p in sorted(P.items())},

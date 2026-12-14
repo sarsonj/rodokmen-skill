@@ -58,7 +58,7 @@ const payload = JSON.stringify({ sel, lines: lineInfo, st: stClass, fan: fanData
   <div class="fan-layout">
     <aside class="fan-left" aria-label="Rody a pokrytie">
       <div class="stack-sm">
-        <h2 class="label">Rody</h2>
+        <h2 class="label fan-rod-title">Rody</h2>
         <ul class="rod-list">
           {lineList.map((l) => (
             <li><a href={href.line(l.slug)}><span class="sq" style={`background:${l.color}`}></span><span class="nm">{l.name}</span><span class="side">{l.k < 12 ? 'otec' : 'mama'}</span></a></li>
@@ -106,7 +106,7 @@ const payload = JSON.stringify({ sel, lines: lineInfo, st: stClass, fan: fanData
   <script type="application/json" id="fan-data" set:html={payload}></script>
 
   <script>
-    import { renderFan, maxGensFor, MIN_GENS, DEFAULT_GENS } from '../lib/fan.js';
+    import { renderFan, maxGensFor, lineColor, MIN_GENS, DEFAULT_GENS } from '../lib/fan.js';
     type Sel = { k: number; n: string; y: string; r: string; l: number | null; s: string; t: string; c: string; e: [string, string][]; p: string[] };
     const data = JSON.parse(document.getElementById('fan-data')!.textContent!) as {
       sel: Record<string, Sel>; lines: Record<string, { n: string; c: string; t: string; u: string }>; st: Record<string, string>;
@@ -189,6 +189,32 @@ const payload = JSON.stringify({ sel, lines: lineInfo, st: stClass, fan: fanData
     const genPlus = document.querySelector<HTMLButtonElement>('.gen-group [data-g="1"]')!;
     const rootBar = document.querySelector<HTMLElement>('.fan-root')!;
     const crumbs = document.querySelector<HTMLOListElement>('.fan-crumbs')!;
+    // zoznam „Rody“ vľavo: pri vejári od inej osoby jej ôsmi prastarí rodičia (farby polí 8–15 vo vejári)
+    const rodList = document.querySelector<HTMLUListElement>('.rod-list')!;
+    const rodTitle = document.querySelector<HTMLElement>('.fan-rod-title')!;
+    const rodHome = rodList.innerHTML;
+    const drawRody = () => {
+      if (state.root === 1) { rodList.innerHTML = rodHome; rodTitle.textContent = 'Rody'; return; }
+      const rs = slugByK.get(state.root);
+      rodTitle.textContent = 'Prastarí rodičia';
+      rodList.replaceChildren();
+      for (let j = 8; j < 16; j++) {
+        const p = data.fan.p[String(state.root * 8 + (j - 8))];
+        const li = el('li');
+        const sq = el('span', 'sq'); sq.style.background = lineColor(j);
+        const side = el('span', 'side', j < 12 ? 'otec' : 'mama');
+        if (p && p[4] && p[2] !== 'unk') {
+          const a = el<HTMLAnchorElement>('a'); a.href = personUrl(p[4]);
+          a.append(sq, el('span', 'nm', p[0]), side);
+          li.append(a);
+        } else {
+          const u = el('span', 'unk'); sq.style.boxShadow = 'inset 0 0 0 1px #D9CDB8'; sq.style.background = '#ECE8E0';
+          u.append(sq, el('span', 'nm', 'ešte nepoznáme'), side);
+          li.append(u);
+        }
+        rodList.append(li);
+      }
+    };
 
     const draw = (fresh = true) => {
       const limit = maxGensFor(data.fan, state.root);
@@ -223,6 +249,7 @@ const payload = JSON.stringify({ sel, lines: lineInfo, st: stClass, fan: fanData
         });
       }
       updateRootBtn();
+      drawRody();
       writeUrl();
     };
     const writeUrl = () => {
