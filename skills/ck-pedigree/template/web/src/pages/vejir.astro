@@ -1,14 +1,16 @@
 ---
 // Vejár predkov podľa návrhu (obrazovka „Vejár“): vľavo rody a pokrytie generácií, v strede vejár (približovanie,
 // posúvanie, hľadanie), vpravo vybraný predok. Kliknutie predka vyberie, druhé kliknutie otvorí jeho stránku.
-// Odkaz /vejir/?osoba=<slug> predka rovno vyberie a priblíži.
+// Odkaz /vejir/?osoba=<slug> predka rovno vyberie a priblíži; ?od=<slug> kreslí vejár od tejto osoby,
+// ?tvar=pol polkruh, ?gen=N počet generácií (2–10, predvolene 7). Vejár kreslí lib/fan.js (pri stavbe aj v prehliadači).
 import Base from '../layouts/Base.astro';
-import fan from '../generated/fan.svg?raw';
+import fanData from '../generated/fan_data.json';
+import { renderFan, DEFAULT_GENS } from '../lib/fan.js';
 import { people, href, lines, lineByK, personFill, parseEvent, statusClass, tint, EMPTY_COL } from '../lib/data.js';
 
 const lineList = Object.values(lines).sort((a, b) => a.k - b.k);
 const all = Object.values(people);
-const older = all.filter((p) => p.k >= 2048).sort((a, b) => a.k - b.k);
+const fan = renderFan(fanData, { root: 1, gens: DEFAULT_GENS }).svg;
 const names = [...new Set(all.filter((p) => p.k > 1).map((p) => p.name))].sort((a, b) => a.localeCompare(b, 'sk'));
 const maxGen = Math.max(...all.map((p) => p.gen));
 const coverage = Array.from({ length: maxGen + 1 }, (_, g) => {
@@ -17,13 +19,13 @@ const coverage = Array.from({ length: maxGen + 1 }, (_, g) => {
 });
 // údaje pre panel „Vybraný predok“ (vypĺňa ho skript bez ďalšieho sťahovania)
 const sel = Object.fromEntries(all.map((p) => [p.slug, {
-  n: p.name, y: p.years, r: p.rel, l: p.line ?? null, s: p.st, t: p.status, c: personFill(p),
+  k: p.k, n: p.name, y: p.years, r: p.rel, l: p.line ?? null, s: p.st, t: p.status, c: personFill(p),
   e: p.top.map(parseEvent).filter(Boolean).map((e) => [e.sym, [e.date, e.place].filter(Boolean).join(' · ')]),
   p: p.path.filter((s) => people[s]),
 }]));
 const lineInfo = Object.fromEntries(lineList.map((l) => [l.k, { n: l.name, c: l.color, t: tint(l.color), u: href.line(l.slug) }]));
 const stClass = Object.fromEntries(['doc', 'prob', 'fam', 'mh', 'unk'].map((s) => [s, statusClass(s)]));
-const payload = JSON.stringify({ sel, lines: lineInfo, st: stClass }).replace(/</g, '\\u003c');
+const payload = JSON.stringify({ sel, lines: lineInfo, st: stClass, fan: fanData }).replace(/</g, '\\u003c');
 ---
 <Base title="Vejár predkov" layout="full">
   <div class="fan-toolbar">
@@ -35,6 +37,15 @@ const payload = JSON.stringify({ sel, lines: lineInfo, st: stClass }).replace(/<
       <datalist id="fan-names">{names.map((n) => <option value={n} />)}</datalist>
       <button type="submit">Nájsť</button>
     </form>
+    <div class="zoom-group shape-group" role="group" aria-label="Tvar vejára">
+      <button type="button" class="txt" data-tvar="kruh" aria-pressed="true">Kruh</button>
+      <button type="button" class="txt" data-tvar="pol" aria-pressed="false">Polkruh</button>
+    </div>
+    <div class="zoom-group gen-group" role="group" aria-label="Počet generácií">
+      <button type="button" data-g="-1" aria-label="Menej generácií">−</button>
+      <span class="gen-val" aria-live="polite">{DEFAULT_GENS} generácií</span>
+      <button type="button" data-g="1" aria-label="Viac generácií">+</button>
+    </div>
     <div class="zoom-group" role="group" aria-label="Priblíženie">
       <button type="button" data-z="1.5" aria-label="Priblížiť">+</button>
       <button type="button" data-z="0.667" aria-label="Oddialiť">−</button>
@@ -66,6 +77,10 @@ const payload = JSON.stringify({ sel, lines: lineInfo, st: stClass }).replace(/<
     </aside>
 
     <section class="fan-center" aria-label="Vejár">
+      <div class="fan-root" hidden>
+        <button type="button" class="fan-back">← Späť na môj vejár</button>
+        <ol class="fan-crumbs" aria-label="Cesta k osobe v strede vejára"></ol>
+      </div>
       <div class="fan-stage" data-pagefind-ignore>
         <Fragment set:html={fan} />
         <div class="fan-pick" hidden><span class="nm"></span><a class="btn" href="/">Otvoriť →</a></div>
@@ -73,7 +88,7 @@ const payload = JSON.stringify({ sel, lines: lineInfo, st: stClass }).replace(/<
     </section>
 
     <aside class="fan-right" aria-label="Vybraný predok">
-      <p class="label">Vybraný predok</p>
+      <div class="sel-head"><p class="label">Vybraný predok</p><button type="button" class="sel-close" aria-label="Zavrieť panel osoby" title="Zavrieť (Esc)" hidden>✕</button></div>
       <p class="sel-empty muted">Kliknite vo vejári na predka – tu sa ukáže, kto to bol, kedy žil a ako sa k nemu línia dostane.</p>
       <div class="sel-body stack" hidden aria-live="polite">
         <div class="stack-sm"><h2 class="sel-name"></h2><p class="sel-sub"></p></div>
@@ -81,25 +96,28 @@ const payload = JSON.stringify({ sel, lines: lineInfo, st: stClass }).replace(/<
         <dl class="sel-ev"></dl>
         <div class="stack-sm"><p class="label">Priama línia</p><ol class="sel-path"></ol></div>
       </div>
-      <a class="btn sel-open" href="/" hidden>Otvoriť stránku predka →</a>
+      <div class="sel-actions stack-sm">
+        <button type="button" class="btn btn-outline sel-root" hidden>Vejár od tejto osoby</button>
+        <a class="btn sel-open" href="/" hidden>Otvoriť stránku predka →</a>
+      </div>
     </aside>
   </div>
 
-  {older.length > 0 && (
-    <p class="fan-older">Starší predkovia mimo vejára (ten má 11 generácií): {older.map((p, i) => (<>{i > 0 && ', '}<a href={href.person(p.slug)}>{p.name}{p.years ? ` (${p.years})` : ''}</a></>))}.</p>
-  )}
   <script type="application/json" id="fan-data" set:html={payload}></script>
 
   <script>
-    type Sel = { n: string; y: string; r: string; l: number | null; s: string; t: string; c: string; e: [string, string][]; p: string[] };
+    import { renderFan, maxGensFor, MIN_GENS, DEFAULT_GENS } from '../lib/fan.js';
+    type Sel = { k: number; n: string; y: string; r: string; l: number | null; s: string; t: string; c: string; e: [string, string][]; p: string[] };
     const data = JSON.parse(document.getElementById('fan-data')!.textContent!) as {
       sel: Record<string, Sel>; lines: Record<string, { n: string; c: string; t: string; u: string }>; st: Record<string, string>;
+      fan: { p: Record<string, [string, string, string, string, string]>; lines: Record<string, string> };
     };
     const stage = document.querySelector<HTMLElement>('.fan-stage')!;
-    const svg = stage.querySelector('svg')!;
-    const full = svg.viewBox.baseVal;
-    const home = { x: full.x, y: full.y, w: full.width, h: full.height };
+    let svg = stage.querySelector('svg')!;
+    let home = { x: 0, y: 0, w: 1, h: 1 };
     let vb = { ...home };
+    const setHome = () => { const b = svg.viewBox.baseVal; home = { x: b.x, y: b.y, w: b.width, h: b.height }; vb = { ...home }; };
+    setHome();
     const apply = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
     const toSvg = (cx: number, cy: number) => {
       const r = svg.getBoundingClientRect();
@@ -150,26 +168,99 @@ const payload = JSON.stringify({ sel, lines: lineInfo, st: stClass }).replace(/<
     stage.addEventListener('pointercancel', up);
     stage.addEventListener('click', (e) => { if (moved > 4) { e.preventDefault(); e.stopPropagation(); } }, true);
 
-    document.querySelectorAll<HTMLButtonElement>('.zoom-group button').forEach((b) =>
+    document.querySelectorAll<HTMLButtonElement>('.zoom-group button[data-z]').forEach((b) =>
       b.addEventListener('click', () => { const z = Number(b.dataset.z); if (z) zoomAt(z); else { vb = { ...home }; apply(); } })
     );
 
-    // ── výber predka ───────────────────────────────────────────
-    const links = [...svg.querySelectorAll<SVGAElement>('.fan-links a')];
+    // ── stav vejára: osoba v strede, počet generácií, tvar ─────
+    const slugByK = new Map(Object.entries(data.sel).map(([s, p]) => [p.k, s]));
+    const params = new URLSearchParams(location.search);
+    const startRoot = data.sel[params.get('od') ?? '']?.k ?? 1;
+    const state = {
+      root: startRoot,
+      gens: Math.max(MIN_GENS, Math.min(10, Number(params.get('gen')) || DEFAULT_GENS)),
+      half: params.get('tvar') === 'pol',
+    };
+    let links: SVGAElement[] = [];
     const slugOf = (a: Element) => (a.getAttribute('href') ?? '').match(/\/osoba\/([^/]+)\//)?.[1] ?? '';
+    const genWord = (n: number) => (n >= 2 && n <= 4 ? 'generácie' : 'generácií');
+    const genVal = document.querySelector<HTMLElement>('.gen-val')!;
+    const genMinus = document.querySelector<HTMLButtonElement>('.gen-group [data-g="-1"]')!;
+    const genPlus = document.querySelector<HTMLButtonElement>('.gen-group [data-g="1"]')!;
+    const rootBar = document.querySelector<HTMLElement>('.fan-root')!;
+    const crumbs = document.querySelector<HTMLOListElement>('.fan-crumbs')!;
+
+    const draw = (fresh = true) => {
+      const limit = maxGensFor(data.fan, state.root);
+      const shown = Math.min(state.gens, limit);
+      if (fresh) {
+        const holder = document.createElement('div');
+        holder.innerHTML = renderFan(data.fan, { root: state.root, gens: shown, half: state.half }).svg;
+        const next = holder.firstElementChild as SVGSVGElement;
+        svg.replaceWith(next);
+        svg = next;
+        setHome();
+      }
+      links = [...svg.querySelectorAll<SVGAElement>('.fan-links a')];
+      links.forEach((a) => a.classList.toggle('sel', !!current && slugOf(a) === current));
+      genVal.textContent = `${shown} ${genWord(shown)}`;
+      genMinus.disabled = shown <= MIN_GENS;
+      genPlus.disabled = shown >= limit;
+      document.querySelectorAll<HTMLButtonElement>('.shape-group button').forEach((b) =>
+        b.setAttribute('aria-pressed', String((b.dataset.tvar === 'pol') === state.half)));
+      // lišta „Späť“ a cesta od osoby 1 k osobe v strede
+      rootBar.hidden = state.root === 1;
+      crumbs.replaceChildren();
+      const rs = slugByK.get(state.root);
+      if (state.root !== 1 && rs) {
+        [...data.sel[rs].p].reverse().forEach((s, i, arr) => {
+          const q = data.sel[s];
+          if (!q) return;
+          const li = el('li');
+          if (i === arr.length - 1) li.append(el('span', 'cur', q.n));
+          else { const b = el<HTMLButtonElement>('button', '', q.n); b.type = 'button'; b.addEventListener('click', () => setRoot(q.k)); li.append(b); }
+          crumbs.append(li);
+        });
+      }
+      updateRootBtn();
+      writeUrl();
+    };
+    const writeUrl = () => {
+      const u = new URL(location.href);
+      const rs = slugByK.get(state.root);
+      if (state.root !== 1 && rs) u.searchParams.set('od', rs); else u.searchParams.delete('od');
+      if (state.half) u.searchParams.set('tvar', 'pol'); else u.searchParams.delete('tvar');
+      if (state.gens !== DEFAULT_GENS) u.searchParams.set('gen', String(state.gens)); else u.searchParams.delete('gen');
+      if (current) u.searchParams.set('osoba', current); else u.searchParams.delete('osoba');
+      history.replaceState(null, '', u);
+    };
+    const setRoot = (k: number) => { state.root = k; draw(); };
+    document.querySelectorAll<HTMLButtonElement>('.shape-group button').forEach((b) =>
+      b.addEventListener('click', () => { state.half = b.dataset.tvar === 'pol'; draw(); }));
+    [genMinus, genPlus].forEach((b) => b.addEventListener('click', () => {
+      const limit = maxGensFor(data.fan, state.root);
+      state.gens = Math.max(MIN_GENS, Math.min(limit, Math.min(state.gens, limit) + Number(b.dataset.g)));
+      draw();
+    }));
+    document.querySelector('.fan-back')!.addEventListener('click', () => setRoot(1));
+
+    // ── výber predka ───────────────────────────────────────────
     const personUrl = (s: string) => `/osoba/${s}/`;
-    const el = <T extends HTMLElement>(tag: string, cls?: string, text?: string) => {
+    function el<T extends HTMLElement>(tag: string, cls?: string, text?: string) {
       const x = document.createElement(tag) as T;
       if (cls) x.className = cls;
       if (text) x.textContent = text;
       return x;
-    };
+    }
     const dot = (color: string) => { const d = el('span', 'dot'); d.style.background = color; return d; };
     const panelEmpty = document.querySelector<HTMLElement>('.sel-empty')!;
     const panel = document.querySelector<HTMLElement>('.sel-body')!;
     const openBtn = document.querySelector<HTMLAnchorElement>('.sel-open')!;
+    const rootBtn = document.querySelector<HTMLButtonElement>('.sel-root')!;
+    const closeBtn = document.querySelector<HTMLButtonElement>('.sel-close')!;
     const pick = document.querySelector<HTMLElement>('.fan-pick')!;
     let current = '';
+    function updateRootBtn() { rootBtn.hidden = !current || data.sel[current]?.k === state.root; }
 
     const select = (slug: string) => {
       const p = data.sel[slug];
@@ -179,6 +270,8 @@ const payload = JSON.stringify({ sel, lines: lineInfo, st: stClass }).replace(/<
       panelEmpty.hidden = true;
       panel.hidden = false;
       openBtn.hidden = false;
+      closeBtn.hidden = false;
+      updateRootBtn();
       openBtn.href = personUrl(slug);
       panel.querySelector('.sel-name')!.textContent = p.n;
       panel.querySelector('.sel-sub')!.textContent = [p.y, p.r].filter(Boolean).join(' · ');
@@ -211,24 +304,42 @@ const payload = JSON.stringify({ sel, lines: lineInfo, st: stClass }).replace(/<
       pick.hidden = false;
       pick.querySelector('.nm')!.textContent = `${p.n}${p.y ? ` · ${p.y}` : ''}`;
       pick.querySelector<HTMLAnchorElement>('a')!.href = personUrl(slug);
-      const u = new URL(location.href);
-      u.searchParams.set('osoba', slug);
-      history.replaceState(null, '', u);
+      writeUrl();
     };
+    const closePanel = () => {
+      current = '';
+      links.forEach((a) => a.classList.remove('sel'));
+      panel.hidden = true;
+      panelEmpty.hidden = false;
+      openBtn.hidden = true;
+      rootBtn.hidden = true;
+      closeBtn.hidden = true;
+      pick.hidden = true;
+      writeUrl();
+    };
+    closeBtn.addEventListener('click', closePanel);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && current && !(e.target as Element).closest?.('input')) closePanel();
+    });
+    rootBtn.addEventListener('click', () => { const p = data.sel[current]; if (p) setRoot(p.k); });
+
     const focusOn = (a: SVGAElement, factor = 7) => {
       const bb = (a.lastElementChild as SVGGraphicsElement).getBBox();
       const w = Math.max(bb.width, bb.height) * factor;
       vb = { x: bb.x + bb.width / 2 - w / 2, y: bb.y + bb.height / 2 - w / 2, w, h: w };
       apply();
     };
-    links.forEach((a) => a.addEventListener('click', (e) => {
+    // kliknutie do vejára (delegované – vejár sa prekresľuje): prvé vyberie, druhé otvorí stránku predka
+    stage.addEventListener('click', (e) => {
+      const a = (e.target as Element).closest<SVGAElement>('.fan-links a');
+      if (!a) return;
       const s = slugOf(a);
-      if (!s || s === current) return;   // druhé kliknutie na vybraného predka otvorí jeho stránku
+      if (!s || s === current) return;
       e.preventDefault();
       select(s);
-    }));
+    });
 
-    // hľadanie: priblíži pole predka, zvýrazní všetky zhody a prvú vyberie
+    // hľadanie: priblíži pole predka, zvýrazní všetky zhody a prvú vyberie; mimo vejára len vyberie do panela
     const msg = document.querySelector<HTMLElement>('.fan-msg')!;
     const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     document.querySelector('.fan-search')!.addEventListener('submit', (e) => {
@@ -238,17 +349,26 @@ const payload = JSON.stringify({ sel, lines: lineInfo, st: stClass }).replace(/<
       msg.hidden = true;
       if (!q) return;
       const hits = links.filter((a) => norm(a.querySelector('title')?.textContent ?? '').includes(q));
-      if (!hits.length) { msg.textContent = 'Vo vejári sa taký predok nenašiel.'; msg.hidden = false; return; }
+      if (!hits.length) {
+        const other = Object.entries(data.sel).find(([, p]) => p.k > 1 && norm(p.n).includes(q));
+        if (!other) { msg.textContent = 'Taký predok sa nenašiel.'; msg.hidden = false; return; }
+        select(other[0]);
+        msg.textContent = 'Predok je mimo zobrazeného vejára – pridajte generácie alebo použite „Vejár od tejto osoby“.';
+        msg.hidden = false;
+        return;
+      }
       hits.forEach((a) => a.classList.add('hit'));
       select(slugOf(hits[0]));
       focusOn(hits[0]);
     });
 
-    const start = new URLSearchParams(location.search).get('osoba');
+    const needRedraw = state.root !== 1 || state.half || state.gens !== DEFAULT_GENS;
+    draw(needRedraw);
+    const start = params.get('osoba');
     if (start && data.sel[start]) {
       select(start);
       const a = links.find((x) => slugOf(x) === start);
-      if (a && start !== links.map(slugOf)[0]) focusOn(a, 9);
+      if (a && data.sel[start].k !== state.root) focusOn(a, 9);
     }
   </script>
 </Base>

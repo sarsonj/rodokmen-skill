@@ -543,6 +543,26 @@ svg.fan { font-family: var(--sans); }
 .fan-right .btn { margin-top: auto; }
 .fan-older { padding: 12px 28px; margin: 0; font-size: 14px; color: var(--muted); border-top: 1px solid var(--line); }
 .fan-pick { display: none; }
+/* interaktívny vejár: tvar, počet generácií, vejár od osoby, zavretie panela (features/007) */
+.zoom-group button[aria-pressed="true"] { background: var(--dark); color: var(--on-dark); }
+.zoom-group button:disabled { color: var(--line2); cursor: default; background: var(--card); }
+.gen-group .gen-val { display: flex; align-items: center; padding: 0 12px; font-size: 14px; font-weight: 600; border-left: 1px solid var(--line); border-right: 1px solid var(--line); white-space: nowrap; min-width: 112px; justify-content: center; }
+.fan-root { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--card); font-size: 14px; }
+.fan-root[hidden] { display: none; }
+.fan-back { border: 1px solid var(--line2); border-radius: 999px; background: var(--bg); font: inherit; font-weight: 600; padding: 6px 14px; min-height: 36px; cursor: pointer; color: var(--ink); }
+.fan-back:hover { background: var(--alt); }
+.fan-crumbs { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; gap: 2px; color: var(--muted); }
+.fan-crumbs li + li::before { content: "›"; margin: 0 6px; }
+.fan-crumbs button { border: 0; background: none; font: inherit; color: var(--muted); padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line2); }
+.fan-crumbs button:hover { color: var(--ink); }
+.fan-crumbs .cur { color: var(--ink); font-weight: 600; }
+.sel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sel-close { border: 1px solid var(--line2); border-radius: 999px; background: var(--bg); width: 36px; height: 36px; font-size: 16px; cursor: pointer; color: var(--ink); }
+.sel-close:hover { background: var(--alt); }
+.sel-actions { margin-top: auto; }
+.fan-right .sel-actions .btn { width: 100%; margin-top: 0; }
+button.sel-root { font: inherit; font-weight: 600; cursor: pointer; }
+button.sel-root:hover { background: var(--alt); color: var(--ink); }
 @media (max-width: 1180px) {
   .fan-layout { grid-template-columns: minmax(0, 1fr) 320px; }
   .fan-center { grid-column: 1; grid-row: 1; }

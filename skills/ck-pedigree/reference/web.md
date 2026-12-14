@@ -2,7 +2,7 @@
 
 Web je statický (Astro + vyhľadávanie Pagefind), dáta berie z `data/` cez `tools/export_web.py`.
 Stránky: úvod (nadtitul a slogan, vejár, štatistiky, rody, kapitoly histórie, mapa, zaujímavosti, otvorené otázky),
-príbeh, zaujímavosti, rody, stránka rodu, mapa (OpenStreetMap), vejár cez celú obrazovku s hľadaním, zoznam predkov,
+príbeh, zaujímavosti, rody, stránka rodu, mapa (OpenStreetMap), vejár cez celú obrazovku s hľadaním (kruh/polkruh, počet generácií, vejár od ľubovoľnej osoby), zoznam predkov,
 zápisy (s výrezom, rámčekom, prepisom a prekladom), stránka osoby (životná os, udalosti, rodina), rodiny,
 „Čo hľadáme“, výskumný denník, hľadanie (aj pole v hlavičke).
 **Vzhľad (od 0.16.0):** návrh z Claude Design – písma Cormorant Garamond (nadpisy) a Source Sans 3 (text) uložené
@@ -291,6 +291,20 @@ Hneď vidno hlavné udalosti, políčko „zobraziť aj podrobnejšie“ pridá 
 Štýly `web/src/styles/global.css` (farby v `:root`), rozloženie `web/src/layouts/Base.astro`, stránky `web/src/pages/`.
 Farby rodov sú v `tools/export_web.py` (`LINE_COLORS`) a `tools/fan_chart.py` (`BASE`). Upravuj len na želanie používateľa
 a po úprave skontroluj web na mobile aj počítači.
+
+## Interaktívny vejár (stránka /vejir/, od 0.18.0)
+Vejár kreslí `web/src/lib/fan.js` – pri stavbe webu (stránka funguje aj bez JavaScriptu) aj v prehliadači pri každej zmene.
+Údaje mu pripraví `tools/fan_chart.py --web` (volá ho `export_web.py`) do `web/src/generated/fan_data.json`:
+číslo predka → meno, roky, stav, farba (podľa pôvodného čísla v rodokmeni) a slug; aj predkovia uvedení viackrát (`SAME`).
+- **Kruh / Polkruh** – prepínač v lište; pri polkruhu je osoba dole v strede a predkovia nad ňou.
+- **Počet generácií** – tlačidlá − a +, predvolene 7, najmenej 2, najviac 10 (viac je neprehľadné); najviac poznaní
+  predkovia + jeden prstenec neznámych. Menej generácií = väčšie písmo.
+- **Panel vybraného predka** (vpravo) – ✕ alebo Esc ho zavrie; **„Vejár od tejto osoby“** nakreslí vejár so zvolenou
+  osobou v strede. Farby rodov ostávajú pôvodné; nad vejárom je „← Späť na môj vejár“ a klikacia cesta od osoby 1.
+- **Hľadanie** nájde aj predka mimo zobrazeného vejára (ukáže ho v paneli s radou, ako sa k nemu dostať).
+- **Adresa** si pamätá stav: `/vejir/?od=<slug>&tvar=pol&gen=8&osoba=<slug>` – odkaz sa dá poslať rodine.
+Malý vejár na úvodnej stránke ostáva obrázok `fan.svg` z `fan_chart.py`. Pri zmene kreslenia v `fan_chart.py` uprav
+rovnako aj `fan.js` (test `tests/web/test_vejar.py` porovná kruh od osoby 1 s obrázkom z Pythonu).
 
 ## Vejár ako plagát
 `python3 -I tools/fan_chart.py vystupy/` → SVG a HTML (a PNG, ak je nainštalovaný Google Chrome, na Windows aj Microsoft Edge) na tlač.

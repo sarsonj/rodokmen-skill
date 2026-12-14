@@ -118,7 +118,7 @@ def fill(k):
         return "#5B4A3A"
     if g <= 2:
         return SIDE_COL[(k >> (g - 1)) & 1]
-    c = mix(BASE[k >> (g - 3)], LIGHT[g])
+    c = mix(BASE[k >> (g - 3)], LIGHT.get(g, 0.82))   # generácie nad 10 len pre interaktívny vejár na webe
     return mix(c, 0.45) if p.get("st") in ("prob", "mh") else c
 
 
@@ -265,6 +265,14 @@ if WEB:
     open(OUT, "w", encoding="utf-8", newline="\n").write(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" font-family="{FONT}" class="fan">'
         f'<defs>{"".join(defs)}</defs>{"".join(paths)}{"".join(texts)}<g class="fan-links">{"".join(links)}</g></svg>')
+    # údaje pre interaktívny vejár na webe (web/src/lib/fan.js kreslí z nich vejár od ľubovoľnej osoby):
+    # číslo → [meno, roky, stav, farba podľa pôvodného čísla, slug]; aj zrkadlené kópie predkov uvedených viackrát
+    fan_data = dict(
+        p={k: [p["n"], years(p.get("y")), p.get("st", ""), fill(k),
+               (re.search(r"/osoba/([^/]+)/", HREFS.get(k, "")) or [None, ""])[1]] for k, p in sorted(P.items())},
+        lines={k: LINES[k][0].upper() for k in LINES})
+    json.dump(fan_data, open(os.path.join(os.path.dirname(OUT), "fan_data.json"), "w", encoding="utf-8", newline="\n"),
+              ensure_ascii=False, separators=(",", ":"))
     print(OUT, len(links), tvar(len(links), "odkaz", "odkazy", "odkazov"))
     sys.exit(0)
 os.makedirs(OUT, exist_ok=True)
