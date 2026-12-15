@@ -106,6 +106,18 @@ try:
     ma("ramecek.py bez výrezu → nič nezapíše", r.returncode != 0 and "nie_je" not in json.load(
         open(os.path.join(tmp, "data", "zvyrazneni.json"), encoding="utf-8")), r.stdout + r.stderr)
 
+    # existujúci výrez sa prepíše len s --prepis; potom pripomenie starý rámček
+    zdroj = os.path.join(tmp, "zdroje", "cela.jpg")
+    pred = open(zdroj, "rb").read()
+    r = spust(tmp, "tools/vyrez.py", snimek, "cela", "0,0,0.5,0.5")
+    ma("existujúci výrez bez --prepis → nič neprepíše", r.returncode != 0 and "už existuje" in (r.stdout + r.stderr)
+       and open(zdroj, "rb").read() == pred, r.stdout + r.stderr)
+    r = spust(tmp, "tools/vyrez.py", snimek, "cela", "0,0,0.5,0.5", "--prepis")
+    ma("--prepis nahradí a upozorní na rámček", r.returncode == 0 and "POZOR: rámček" in r.stdout
+       and open(zdroj, "rb").read() != pred, r.stdout + r.stderr)
+    r = spust(tmp, "tools/vyrez.py", snimek, "cast", "0,0,0.5,0.5", "--prepis")
+    ma("--prepis bez rámčeka → bez upozornenia", r.returncode == 0 and "POZOR" not in r.stdout, r.stdout + r.stderr)
+
     # overit.py – dve polovice so šírkou 1900 px, vodorovne aj zvislo, s kontrastom
     pre = os.path.join(tmp, "pracovni", "overeni", "a")
     r = spust(tmp, "tools/overit.py", snimek, "0.1,0.1,0.9,0.5", pre)

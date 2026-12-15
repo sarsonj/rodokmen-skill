@@ -5,6 +5,7 @@ Použitie (z koreňa projektu):  python3 -I tools/po_zmene.py [--bez-webu] [--vs
 Spustí po sebe:
   1. tools/kontrola.py        – formát a väzby dát (chyby, upozornenia),
   2. tools/kontrola_plus.py   – duplicitné čísla, veky, rodič na zlom mieste, istota spojení,
+  2b. tools/pripad.py kontrola – odkazy a schéma prípadov kandidátov (keď existuje data/pripady/),
   3. tools/vitalne.py         – osoby bez dátumov v hornej časti stránky (oprava poľom hore=[…]),
      tools/udalosti.py kontrola – historické udalosti v data/historicke_udalosti.md (ak je),
      tools/trebon_rucne.py zoznam --ak-je – obnoví stránku so snímkami z DigiArchivu na ručné stiahnutie (ak je
@@ -84,6 +85,16 @@ def main():
         ukaz(chyby + upoz)
         for l in ist[:1]:
             print("     " + l[:220])
+        zle |= kod != 0 or bool(chyby)
+
+    # 2b. pripad.py – prípady kandidátov (rozbitý odkaz na zápis nezachytí iná kontrola)
+    if os.path.exists(os.path.join(TOOLS, "pripad.py")) and os.path.isdir(os.path.join(ROOT, "data", "pripady")):
+        kod, out = spust("pripad.py kontrola", PY + [os.path.join(TOOLS, "pripad.py"), "kontrola"])
+        chyby = [l for l in out.splitlines() if l.startswith("CHYBA")]
+        upoz = [l for l in out.splitlines() if l.startswith(UPOZ)]
+        print(f"pripad.py: {pocet(len(chyby), 'chyba', 'chyby', 'chýb')}, {pocet(len(upoz), 'upozornenie', 'upozornenia', 'upozornení')}"
+              " v prípadoch kandidátov" + ("" if kod in (0, 1) else f" (kód {kod})"))
+        ukaz(chyby + upoz)
         zle |= kod != 0 or bool(chyby)
 
     # 3. vitalne.py – osoby bez dátumov hore

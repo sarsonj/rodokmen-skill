@@ -9,8 +9,10 @@ Použitie (z koreňa projektu):
     vstup.json súbor s jedným objektom JSON (napíš ho nástrojom Write do pracovni/), „-“ = zo vstupu
     --sloucit  len zmení / doplní uvedené polia, ostatné polia položky nechá
     --prepsat  nahradí položku celú, aj keď nový vstup niektoré doterajšie polia nemá (tie sa stratia)
-Položka s rovnakým kľúčom sa nahradí, inak sa pridá na koniec. Keby v náhrade chýbali polia, ktoré položka mala,
-nástroj nič nezmení a vypíše ich (potom --sloucit, alebo --prepsat). Python skripty ani `sed -i` na dáta nepoužívaj.
+Nový kľúč sa pridá na koniec. Keď kľúč už existuje a vstup by zmenil hodnotu niektorého poľa alebo by mu pole chýbalo,
+nástroj nič nezmení a vypíše rozdiely (staré → nové): iný zápis (dvaja menovci v jednom roku) potrebuje iný kľúč, oprava
+toho istého --sloucit alebo --prepsat. Nový prepis a rámček (prepisy, zvyrazneni) prijme len pre kľúč, ktorý je
+v zaznamy.json alebo dokumenty.json (preklep by nechal skutočný zápis bez prepisu). Python skripty ani `sed -i` na dáta nepoužívaj.
 
   zapis.py odkaz <osoba> <kľúč zápisu> [<kľúč> …]
     Pridá kľúč(e) do zoznamu `r` v data/osoby.py: osoba = Kekulého číslo (P), alebo časť mena bočného príbuzného
@@ -29,7 +31,8 @@ Doplnky ck-pedigree:
     obec s iným obdobím je nová položka.
   zapis.py smaz <súbor> <kľúč> [--i-s-odkazy]
     Zmaže jednu položku (zvyšok súboru ostane doslova). Odmietne, keď na ňu ešte niečo odkazuje: zápis citovaný
-    v osoby.py (r, HYPOTEZY), zväzok použitý v zaznamy.json; --i-s-odkazy zmaže aj tak. Pri farnostiach kľúč „obec|obdobie“.
+    v osoby.py (r, HYPOTEZY) alebo v prípade (data/pripady/), zväzok použitý v zaznamy.json, v prípade alebo
+    v evidencii čítaní (rozsahy.jsonl); --i-s-odkazy zmaže aj tak. Pri farnostiach kľúč „obec|obdobie“.
   zapis.py smaz zapis <kľúč zápisu> [--i-s-odkazy]
     Omylom založený zápis: zmaže ho naraz zo zaznamy, prepisy a zvyrazneni (výrezy vyrezy/ a zdroje/ zmaž ručne).
   zapis.py dennik-oprava <číslo riadku denníka> <starý text> <nový text>
@@ -307,8 +310,14 @@ def najdi(nazev, data, poz, klic, obj=None):
     return next((n for n, (k, _, _) in enumerate(poz) if k == klic), None)
 
 
+def ukazka(v, n=70):
+    """Hodnota poľa skrátená do hlásenia."""
+    t = json.dumps(v, ensure_ascii=False)
+    return t if len(t) <= n else t[:n] + "…"
+
+
 def zapis_text(nazev, text, klic, obj, sloucit, prepsat):
-    """Nový text súboru s jednou pridanou / nahradenou položkou → (text, „pridané“ | „zmenené“). Chyba = ValueError."""
+    """Nový text súboru s jednou pridanou / nahradenou položkou → (text, „pridané“ | „zmenené“ | „bez zmeny“). Chyba = ValueError."""
     if not isinstance(obj, dict):
         raise ValueError("Vstup musí byť jeden objekt JSON ({…}).")
     seznam = nazev in SEZNAMY
@@ -319,6 +328,20 @@ def zapis_text(nazev, text, klic, obj, sloucit, prepsat):
     idx = najdi(nazev, data, poz, klic, obj)
     stare = None if idx is None else (data[idx] if seznam else data[klic])
     nove = {**stare, **obj} if sloucit and isinstance(stare, dict) else obj
+    if idx is not None and nove == stare:
+        return text, "bez zmeny"
+    if idx is not None and not sloucit and not prepsat:   # ten istý kľúč, iný obsah: oprava, alebo iný zápis?
+        if isinstance(stare, dict):
+            rozdiely = [f"{p}: {ukazka(stare[p])} → {ukazka(nove[p])}" for p in stare if p in nove and nove[p] != stare[p]]
+        else:
+            rozdiely = [f"{ukazka(stare)} → {ukazka(nove)}"]
+        chyba = [p for p in stare if p not in nove] if isinstance(stare, dict) else []
+        if rozdiely:
+            raise ValueError(f"data/{nazev}.json: „{klic}“ už existuje s iným obsahom – nič som nezmenil.\n  "
+                             + "\n  ".join(rozdiely)
+                             + (f"\n  v náhrade chýba: {', '.join(chyba)}" if chyba else "")
+                             + "\nJe to iný zápis (menovec, iná udalosť)? Daj mu iný kľúč. Oprava toho istého: --sloucit "
+                             "(len uvedené polia), alebo --prepsat (celá položka).")
     ztracena = sorted(set(stare) - set(nove)) if isinstance(stare, dict) and not prepsat else []
     if ztracena:   # tiché přepsání by smazalo pole (např. podrobný seznam obcí svazku)
         raise ValueError(f"data/{nazev}.json: „{klic}“ už existuje a náhrada nemá pole {', '.join(ztracena)} – nič som "
@@ -354,6 +377,40 @@ def smaz_text(nazev, text, klic):
     return text[:poz[idx - 1][2]] + text[poz[idx][2]:]   # poslední: od konce předchozí (i s čárkou)
 
 
+def v_objekte(o, pole, klic):
+    """Je niekde v objekte (v ľubovoľnej hĺbke) pole s touto hodnotou?"""
+    if isinstance(o, dict):
+        return o.get(pole) == klic or any(v_objekte(v, pole, klic) for v in o.values())
+    return isinstance(o, list) and any(v_objekte(v, pole, klic) for v in o)
+
+
+def odkazy_z_pripadov(pole, klic):
+    adr, out = os.path.join(ROOT, "data", "pripady"), []
+    for f in sorted(os.listdir(adr)) if os.path.isdir(adr) else []:
+        if f.endswith(".json"):
+            try:
+                with open(os.path.join(adr, f), encoding="utf-8-sig") as h:
+                    je = v_objekte(json.load(h), pole, klic)
+            except (OSError, ValueError):
+                out.append(f"prípad {f[:-5]} (súbor sa nedá prečítať, neviem overiť)")
+                continue
+            if je:
+                out.append(f"prípad {f[:-5]}")
+    return out
+
+
+def odkazy_z_evidencie(svazek):
+    p = os.path.join(ROOT, "data", "rozsahy.jsonl")
+    n = 0
+    for r in open(p, encoding="utf-8-sig") if os.path.exists(p) else []:
+        try:
+            z = json.loads(r) if r.strip() else {}
+        except ValueError:
+            continue   # chybný riadok hlási rozsah.py
+        n += isinstance(z, dict) and z.get("svazok") == svazek
+    return [f"evidencia čítaní rozsahy.jsonl ({n}×)"] if n else []
+
+
 def odkazy_na(nazev, klic):
     """Kto ešte odkazuje na položku (aby zmazanie nerozbilo dáta)."""
     out = []
@@ -363,18 +420,20 @@ def odkazy_na(nazev, klic):
         if src:
             ns = nacti_osoby(src)
             for k, p in ns.get("P", {}).items():
-                if klic in p.get("r", []):
+                if klic in (p.get("r") or []):
                     out.append(f"osoba {k}")
             for s in ns.get("SIDE", []):
-                if klic in s.get("r", []):
+                if klic in (s.get("r") or []):
                     out.append(f"bočný príbuzný {s.get('n', '?')}")
             for h in ns.get("HYPOTEZY", []):
-                if isinstance(h, dict) and klic in h.get("zaznamy", []):
+                if isinstance(h, dict) and klic in (h.get("zaznamy") or []):
                     out.append(f"hypotéza {h.get('nadpis', '?')}")
+        out += odkazy_z_pripadov("zapis", klic)
     if nazev == "svazky":
         zp = os.path.join(ROOT, "data", "zaznamy.json")
         if os.path.exists(zp):
             out += [f"zápis {z.get('klic')}" for z in json.load(open(zp, encoding="utf-8-sig")) if z.get("svazek") == klic]
+        out += odkazy_z_pripadov("svazek", klic) + odkazy_z_evidencie(klic)
     return out
 
 
@@ -403,6 +462,18 @@ def smaz(nazev, klic, i_s_odkazy):
         obrazky = [d + "/" + klic + ".jpg" for d in ("vyrezy", "zdroje") if os.path.exists(os.path.join(ROOT, d, klic + ".jpg"))]
         if obrazky:
             print("obrázky ostali (zmaž ich ručne, ak sú zbytočné):", ", ".join(obrazky))
+
+
+def over_kluc_zapisu(nazev, text, klic):
+    """Nový prepis alebo rámček len pre existujúci zápis (alebo obrázok z dokumenty.json); inak ValueError."""
+    if nazev not in ("prepisy", "zvyrazneni") or klic in (json.loads(text) if text.strip() else {}):
+        return
+    for subor, pole in (("zaznamy", "klic"), ("dokumenty", "img")):
+        _, t = nacti(subor)
+        if any(isinstance(z, dict) and z.get(pole) == klic for z in (json.loads(t) if t.strip() else [])):
+            return
+    raise ValueError(f"data/{nazev}.json: kľúč „{klic}“ nie je v data/zaznamy.json ani v dokumenty.json – preklep? "
+                     "Najprv založ zápis (zapis.py zaznamy …). Nič som nezmenil.")
 
 
 def dennik_oprava(cislo, stary, novy):
@@ -458,6 +529,7 @@ def main():
     try:
         path, text = nacti(nazev)
         if not davka:
+            over_kluc_zapisu(nazev, text, klic)
             text, akce = zapis_text(nazev, text, klic, obj, sloucit, prepsat)
             hlasky = [f"data/{nazev}.json: {akce} „{klic}“"]
         else:   # celá dávka v paměti; zapíše se, jen když projdou všechny položky
@@ -474,6 +546,7 @@ def main():
                 if not k:
                     raise ValueError(f"Položka {n} dávky nemá kľúč („{SEZNAMY.get(nazev, 'kľúč')}“).")
                 try:
+                    over_kluc_zapisu(nazev, text, k)
                     text, akce = zapis_text(nazev, text, k, o, sloucit, prepsat)
                 except ValueError as e:
                     raise ValueError(f"Položka {n} („{k}“): {e} Nič som nezapísal.")

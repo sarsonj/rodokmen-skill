@@ -19,12 +19,12 @@ def zapis(cesta, text):
         f.write(text)
 
 
-def kontrola(P, SAME=None, zaznamy=(), prepisy=None, ukazka=(), mista=None, web=None, subory=None):
+def kontrola(P, SAME=None, zaznamy=(), prepisy=None, ukazka=(), mista=None, web=None, subory=None, hypotezy=()):
     """Postaví projekt a vrátí výstup kontrola.py; zápisy s klíčem v `ukazka` jsou vymyšlené (jako v ukázce).
     Když kontrola neskončí kódem 0 (chyba v datech, pád), výstup začíná „NÁVRATOVÝ KÓD“ a případ neprojde."""
     tmp = tempfile.mkdtemp(prefix="kontrola_cisla_")
     try:
-        zapis(os.path.join(tmp, "data", "osoby.py"), f"P = {P!r}\nSAME = {SAME or {}!r}\n")
+        zapis(os.path.join(tmp, "data", "osoby.py"), f"P = {P!r}\nSAME = {SAME or {}!r}\nHYPOTEZY = {list(hypotezy)!r}\n")
         if mista:
             zapis(os.path.join(tmp, "data", "mista.json"), json.dumps(mista, ensure_ascii=False))
         if web is not None:
@@ -300,6 +300,14 @@ ma("CITLIVÉ: denník – schválený úryvok sa nehlási", out, "CITLIVÉ (denn
 out = kontrola({1: osoba("Jan Novák")}, subory={"archivni_dotazy.md": "# Dotazy\n\n## Matrika Nitra\nŽiadosť o úmrtný list "
                                                                       "otca († 1995, samovražda) – odoslané 3. 12. 2026.\n"})
 ma("CITLIVÉ: archívne dotazy – upozornenie", out, "CITLIVÉ (archivni_dotazy.md)", True)
+
+# audit 008, D8: neexistujúci zápis v hypotéze, prepisy bez zápisu
+out = kontrola({1: osoba("Jan Novák")}, hypotezy=[dict(rod="Novák", nadpis="Pôvod", text="x", zaznamy=["niet"])])
+VYSLEDKY.append("CHYBA" in out and "Pôvod" in out and "'niet'" in out)
+print(("OK  " if VYSLEDKY[-1] else "CHYBA ") + "HYPOTEZY: neexistujúci zápis = chyba")
+out = kontrola({1: osoba("Jan Novák", r=["a"])}, zaznamy=[("a", "x")], prepisy={"a": {"orig": "x", "cs": "y"}, "preklep": {"orig": "x", "cs": "y"}})
+ma("prepis bez zápisu – upozornenie", out, "prepisy.json: 1× kľúč, ktorý nie je v zaznamy.json", True)
+ma("prepis bez zápisu – menuje len osirelý", out, "zapis.py smaz): preklep", True)
 
 # web.json: zvyšky ukážky po česky aj po slovensky
 UKAZKA_WEB = "web.json: sú v ňom ešte ukážkové texty"

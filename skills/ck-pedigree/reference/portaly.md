@@ -55,10 +55,10 @@ Adresy pri nevyskúšaných portáloch over pri prvom použití (portály sa men
   ich používateľ v prehliadači potvrdzuje sám – **nikdy ich neodklikávaj za neho**. Preto:
   1. V DigiArchive **len čítaj** (zväčšenie, tempo 5–10 s) a zapisuj prepis, preklad, súhrn a odkaz na snímku.
   2. **Nič neukladaj:** žiadne skripty, pomocníci ani snímky obrazovky uložené na disk (napr. `save_to_disk`, screenshot
-     do súboru). Postup „snímka okna do `pracovni/…png`“ nižšie pre DigiArchiv neplatí – úryvok smieš použiť len na
-     priblíženie zápisu a trvalý odkaz.
+     do súboru). Úryvok kódu nižšie slúži len na priblíženie zápisu a trvalý odkaz.
   3. Zápis zo SOA Třeboň je **bez výrezu, kým snímku nestiahne používateľ**; výrez rob len zo snímky, ktorú exportoval
-     on (`pracovni/digiarchiv_export/`, `vyrez.py`).
+     on (`pracovni/digiarchiv_export/`, `vyrez.py`). Zo 6 krokov zápisu nálezu (SKILL.md, Fáza 2, krok 5) teda urob hneď
+     1, 2, 5 a 6; kroky 3 a 4 (výrez, rámček) až po prevzatí snímky.
   4. Keď snímku potrebuješ (výrez, overenie ťažkého čítania), zapíš ju do zoznamu:
      `python3 -I tools/trebon_rucne.py pridaj --kniha 1234 --snimka 56 --zapis "krst Jána Nováka 12. 3. 1790, ľavá
      strana" --klic holice_krest_jan_novak_1790 --popis "Holice 2"` (`--klic` = kľúč zápisu, ku ktorému výrez patrí;
@@ -90,10 +90,10 @@ Adresy pri nevyskúšaných portáloch over pri prvom použití (portály sa men
 - **Každé zobrazenie snímky stiahne všetky dlaždice znova** – aj šípka späť na snímku, ktorá bola práve na obrazovke
   (rám sa načíta znova s novým tokenom, medzipamäť prehliadača nepomôže). Na snímke preto vybav všetko naraz: priblíž
   a prečítaj všetky zápisy, ktoré môžeš potrebovať, skôr než prejdeš ďalej.
-- Prehliadač je Zoomify v rámci `ram_obsah`. Postup: snímka okna (scale css) → odčítaj rohy zápisu → úryvok nižšie
+- Prehliadač je Zoomify v rámci `ram_obsah`. Postup: pohľad na okno (scale css, bez uloženia do súboru) → odčítaj rohy zápisu → úryvok nižšie
   (browser_evaluate) skryje panely Navigátor a Náhledy, priblíži zápis a vráti odkaz `/<kniha>/<snímka>/<x>/<y>/<zoom>/0`
-  priamo na zápis (do `odkaz`) → snímka okna v rozlíšení zariadenia do `pracovni/trebon_<kniha>_<snímka>.png` → `vyrez.py`
-  (orež lištu hore a dole):
+  priamo na zápis (do `odkaz`) → zápis prečítaj na obrazovke. Nič neukladaj; snímku na výrez pridaj do zoznamu cez
+  `trebon_rucne.py pridaj` (podmienky vyššie, bod 4):
   ```js
   async () => {
     const [x0, y0, x1, y1] = [185, 688, 590, 795];   // rohy zápisu na snímku okna (CSS px)
@@ -109,7 +109,7 @@ Adresy pri nevyskúšaných portáloch over pri prvom použití (portály sa men
     return location.href;
   }
   ```
-  Súradnice ber vždy z aktuálnej snímky okna (po načítaní stránky alebo `vp.reset()`), nie zo staršej.
+  Súradnice ber vždy z aktuálneho pohľadu na okno (po načítaní stránky alebo `vp.reset()`), nie zo staršej.
 - Zväzok do `svazky.json` cez `zapis.py` (Ostatné portály, krok 4, kľúč `trebon_<kniha>`).
 - Niektoré fary majú knihy po dedinách, ktoré nie sú v zozname kníh miesta (Vacov → Žár) – hľadaj podľa názvov kníh fary.
 - **Civilné matriky (1920–1945) ľudí bez vyznania** sú v knihách okresných úradov (napr. Tábor, kniha 12304) a majú

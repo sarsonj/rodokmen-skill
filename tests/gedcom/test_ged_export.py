@@ -507,6 +507,14 @@ def test_slovenske_vzory():
         ok(f"zástupná osoba „{meno}“", ge.placeholder({"n": meno}))
     for poznamka in ("Žijící – údaje jen základní.", "Žijúci – len základné údaje.", "žijúca", "Žijúce"):
         ok(f"poznámka „{poznamka}“ = chránená osoba", ge.is_protected({"note": poznamka, "y": "1800–1850"}, [], 2026))
+    # audit 008, E8: úmrtie s dátumom, ktorý sa nedá previesť
+    def chr_(y, *f, **kw):
+        ev = [e for e in (ge.parse_fact(x, ge.Places({})) for x in f) if e]
+        return ge.is_protected({"y": y, "f": list(f), "st": "doc"}, ev, 2026, **kw)
+    ok("„† 14. februára 2011“ pri nar. 1925 je nedávne úmrtie = chránený", chr_("* 1925", "† 14. februára 2011 Holice, rakovina"))
+    ok("„† 14. februára 1950“ nie je chránený", not chr_("* 1890", "† 14. februára 1950 Holice"))
+    ok("„† ?“ bez roku narodenia: rozhodne odhad z potomkov", chr_("", "† ?", horna=None) and not chr_("", "† ?", horna=1800))
+    ok("„† manžel Karel 1980“ nie je úmrtie osoby nar. 1950", chr_("* 1950", "† manžel Karel 1980"))
     ok("poznámka bez „žijúci“ nechráni", not ge.is_protected({"note": "Kováč.", "y": "1800–1850"}, [], 2026))
     for t, cakane in (("sestra Štefana (4)", ("sib", 4, "F")), ("azda brat (4)", None), ("snáď syn (4)", None),
                       ("nie sestra (4)", None), ("dcérka (4)", ("child", 4, "F")), ("synček (4)", ("child", 4, "M")),

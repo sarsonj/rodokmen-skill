@@ -78,6 +78,22 @@ try:
         ma("kontrolná montáž s oboma náhľadmi", os.path.exists(m) and Image.open(m).size[0] == 900
            and Image.open(m).size[1] > 600 and "vyrezy_montaz.jpg" in out, out)
 
+        # druhý beh s rovnakými kľúčmi: bez súhlasu nič neprepíše, s ním zachová poznámku k rámčeku
+        zdroj = os.path.join(tmp, "zdroje", "z_a.jpg")
+        pred = open(zdroj, "rb").read()
+        nova = {"klic": "z_a", "snimek": "pracovni/s2.jpg", "oblast": [0, 0, 0.5, 0.25]}
+        json.dump([nova], open(zoznam, "w", encoding="utf-8"))
+        kod, out = spust(tmp, "tools/vyrez_davka.py", zoznam)
+        ma("existujúci výrez bez „prepis“ → nič neurobí", kod != 0 and "už existuje" in out and open(zdroj, "rb").read() == pred, out)
+        json.dump([dict(nova, prepis=True)], open(zoznam, "w", encoding="utf-8"))
+        kod, out = spust(tmp, "tools/vyrez_davka.py", zoznam)
+        json.dump([nova], open(zoznam, "w", encoding="utf-8"))   # ďalej bez „prepis“ v položke
+        zv = json.load(open(os.path.join(tmp, "data", "zvyrazneni.json"), encoding="utf-8"))
+        ma("„prepis“: true nahradí výrez, poznámka k rámčeku ostane", kod == 0 and Image.open(zdroj).size == (800, 300)
+           and zv["z_a"]["note"] == "krst" and "doterajší rámček" in out, out)
+        kod, out = spust(tmp, "tools/vyrez_davka.py", zoznam, "--prepis")
+        ma("--prepis platí pre celý zoznam", kod == 0, out)
+
     # po_zmene
     kod, out = spust(tmp, "tools/po_zmene.py", "--bez-webu")
     ma("po_zmene: čisté dáta → kód 0, súhrn všetkých krokov", kod == 0 and "kontrola.py: 0 chýb" in out

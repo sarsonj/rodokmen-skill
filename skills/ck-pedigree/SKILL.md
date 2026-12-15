@@ -102,11 +102,15 @@ Základná slučka pre každú osobu:
    len v prehliadači, ostatné v `reference/portaly.md`. Sobáš hľadaj najskôr vo farnosti nevesty. Ak je k zväzku
    register, začni ním.
 4. **Stiahni snímku** do `pracovni/<svazek>/` a nechaj ju tam – pred ďalším sťahovaním sa pozri, či ju už nemáš.
-   Nájdi zápis, **prečítaj ho sám zo snímky** (priblíž si výrez v plnom rozlíšení).
-5. **Zapíš nález** (vždy všetkých 6 krokov, aj keď to zdržuje):
+   Nájdi zápis, **prečítaj ho sám zo snímky** (priblíž si výrez v plnom rozlíšení). Kde `portaly.md` ukladanie zakazuje
+   (SOA Třeboň), nič nesťahuj ani neukladaj – čítaj priamo v prehliadači.
+5. **Zapíš nález** (vždy všetkých 6 krokov, aj keď to zdržuje; **jediná výnimka:** kde `portaly.md` ukladanie snímok
+   zakazuje – SOA Třeboň – je zápis zatiaľ bez výrezu a rámčeka, teda bez krokov 3 a 4: snímku pridaj do zoznamu pre
+   používateľa cez `tools/trebon_rucne.py pridaj` a kroky 3 a 4 doplň, keď ju stiahne):
    1. zväzok do `data/svazky.json` (ARON: `python3 -I tools/aron_img.py <apu> svazek`, inak `tools/zapis.py svazky`),
    2. zápis do `data/zaznamy.json` (kľúč = popisný názov, napr. `holice_krest_jan_novak_1890`; odkaz na snímku) cez `tools/zapis.py`,
-   3. výrez: `python3 -I tools/vyrez.py pracovni/<stránka>.jpg <kľúč> x0,y0,x1,y1` (zlomky 0–1 strany; veľkoryso – celý zápis s hlavičkou stĺpcov a okrajovými poznámkami),
+   3. výrez: `python3 -I tools/vyrez.py pracovni/<stránka>.jpg <kľúč> x0,y0,x1,y1` (zlomky 0–1 strany; veľkoryso – celý zápis s hlavičkou stĺpcov a okrajovými poznámkami;
+      existujúci výrez neprepíše – najprv over, či kľúč nepatrí inému zápisu, náhrada `--prepis` a potom rámček znova),
    4. rámček čítaného miesta: `python3 -I tools/ramecek.py <kľúč> x0,y0,x1,y1` (zlomky 0–1 **výrezu** `vyrezy/<kľúč>.jpg`, nie strany) a **pozri si** `pracovni/ramecek_<kľúč>.jpg`,
       **Viac zápisov naraz (ck-pedigree):** zoznam do `pracovni/vyrezy.json` (kľúč, snímka, oblasť, rámčeky; zápis cez dve
       snímky ako `casti`) a `python3 -I tools/vyrez_davka.py pracovni/vyrezy.json` – výrezy, rámčeky a jedna montáž
@@ -152,12 +156,13 @@ Pravidlá, ktoré chránia kvalitu:
   to celé a výklad zosúlaď s tým, čo už v dátach je; nový výklad nesmie bez vysvetlenia odporovať zapísanému
   (sobáš, úmrtie, karta). Kým hľadanie neprebehlo, hovor o náleze len ako o predbežnom.
 - **Zápis do dát:** `zaznamy`, `svazky`, `prepisy`, `dokumenty` cez `python3 -I tools/zapis.py <súbor> <kľúč> pracovni/x.json`
-  (objekt napíš do `pracovni/x.json`, nástroj zmení len tú položku; `--sloucit` zmení len uvedené polia); odkaz na zápis pri osobe v `osoby.py` cez
+  (objekt napíš do `pracovni/x.json`, nástroj zmení len tú položku). Existujúci kľúč s iným obsahom neprepíše a vypíše
+  rozdiely: iný zápis (menovec v tom istom roku) = iný kľúč, oprava toho istého = `--sloucit` (len uvedené polia); odkaz na zápis pri osobe v `osoby.py` cez
   `tools/zapis.py odkaz` (postráži úvodzovky a čiarky), ostatné úpravy `osoby.py` a markdownu nástrojom na úpravu súborov.
   Nikdy `sed -i` ani skript, ktorý súbor prepíše celý – rozbije formát a v histórii je potom zmenený celý súbor.
   Ďalej (ck-pedigree): veľa položiek naraz `zapis.py <súbor> --davka x.json` (chybná položka = nezapíše nič),
   `farnosti` (obec + obdobie), omylom založený zápis `zapis.py smaz zapis <kľúč>` (zo zaznamy, prepisy, zvyrazneni;
-  odmietne, kým ho niekto cituje), iná položka `zapis.py smaz <súbor> <kľúč>`, oprava riadku denníka
+  odmietne, kým ho cituje osoba, hypotéza alebo prípad), iná položka `zapis.py smaz <súbor> <kľúč>`, oprava riadku denníka
   `zapis.py dennik-oprava <číslo> "starý text" "nový text"` – na denník nikdy `sed -i`.
 - **`doc` len to, čo si čítal priamo na snímke.** Zhoda mena a doby bez priameho dokladu = `prob` + poznámka prečo.
 - **Nič si nedomýšľaj.** Neisté čítanie „(?)“, rozpory zapíš do `ISSUES`. Pisári sa mýlili (mená súrodencov, vek, Anna/Františka).
@@ -360,7 +365,7 @@ a `zdroje/` (výrezy pre web / plné rozlíšenie), `dokumenty/` (originály od 
 | `slusne.py` | brzda proti zablokovaniu archívom (`stav`, `zastav`, `odblokuj`) |
 | `export_web.py`, `fan_chart.py` | dáta → web (volá ho `npm run data`; `--ochrana=plna` skúška ochrany žijúcich); vejár ako plagát na tlač |
 | `zijuci.py` | ochrana žijúcich na webe: kto je chránený, nejasný, dieťa do 18 rokov (volajú ho `kontrola.py` a `export_web.py`) – `soukromi.md` |
-| `po_zmene.py` | po zmene dát naraz: kontrola, kontrola_plus, horné údaje osôb, historické udalosti, `npm run data && npm run build`; súhrn + `pracovni/po_zmene.log` |
+| `po_zmene.py` | po zmene dát naraz: kontrola, kontrola_plus, prípady kandidátov, horné údaje osôb, historické udalosti, `npm run data && npm run build`; súhrn + `pracovni/po_zmene.log` |
 | `udalosti.py` | historické udalosti na stránke osoby: `osoba <číslo>` (čo uvidí, odhad rokov), `kontrola`, `id --zapis`; `web` volá `npm run data` – `web.md` |
 | `vyrez_davka.py` | výrezy a rámčeky zo zoznamu (aj zápis cez dve snímky) + kontrolná montáž `pracovni/vyrezy_montaz.jpg` |
 | `vitalne.py`, `cisty_text.py` | stránka osoby: hore len narodenie, sobáše, úmrtie (`hore=[…]` oprava); web bez pracovných stôp (čítané mnou, denník #…) – `web.md` |

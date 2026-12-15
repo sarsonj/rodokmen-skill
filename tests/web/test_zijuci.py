@@ -30,6 +30,12 @@ ma("„plná“ s dĺžňom = plna", z.nastavenie({"ochrana_zijucich": "plná"})
 for zle in ("plnaa", None, 5, ["plna"]):
     ma(f"zlé nastavenie {zle!r} = chyba", z.nastavenie({"ochrana_zijucich": zle})[0] is None)
 
+# ---------- „po 2000“ = vtedy ešte žil (audit 008, E9) ----------
+for y, cak in (("1955 – po 2000", False), ("1955–2010", True), ("1955 – pred 2000", True), ("* 1955 † po 2000", True)):
+    ma(f"y „{y}“: zomrel = {cak}", z.osoba_P(1, {"y": y})[2] is cak, z.osoba_P(1, {"y": y}))
+ma("„1955 – po 2000“ je pri plna chránený", ("P", 1) in z.rozbor({1: dict(n="A", y="1955 – po 2000")}, [],
+                                                                {"ochrana_zijucich": "plna"}, ROK)["web"])
+
 # ---------- rok narodenia ----------
 for text, cak in (("* 1985", [1985]), ("* 3. 5. 2015 Nitra", [2015]), ("* asi 1700–1715", [1715]),
                   ("svedok 1770, × 1781", []), ("(1865–1920)", [1865]), ("(1926)", [])):

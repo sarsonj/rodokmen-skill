@@ -373,9 +373,18 @@ def coord(v, pos, neg):
 
 # ---------- soukromí ----------
 
+def death_year(fact):
+    """Rok úmrtia z textu faktu „†“, keď dátum nejde previesť („† 14. februára 2011 Holice“): prvý rok za krížom."""
+    m = re.search(r"(?<!\d)(1\d{3}|20\d{2})(?!\d)", fact or "")
+    return int(m[1]) if m else None
+
+
 def life_years(p, events):
+    # „† manžel Karel 1999“ je úmrtie niekoho iného (zijuci._vlastny_kriz_faktu)
+    events = [e for e in events if e["tag"] != "DEAT" or zijuci._vlastny_kriz_faktu(e["raw"])]
     by = next((e["year"] for e in events if e["tag"] == "BIRT" and e["year"]), None)
-    dy = next((e["year"] for e in events if e["tag"] == "DEAT" and e["year"]), None)
+    umrtia = [e["year"] or death_year(e["raw"]) for e in events if e["tag"] == "DEAT"]
+    dy = next((r for r in umrtia if r), None)
     died = any(e["tag"] == "DEAT" for e in events)
     y = re.sub(r"(\d{4})\s*[-—]\s*", r"\1–", (p.get("y") or "").strip())   # „1920-2005“ = „1920–2005“
     head, dash, tail = y.partition("–")
@@ -406,7 +415,9 @@ def is_protected(p, events, now, horna=False):
         by = next(iter(born_years(" ".join(str(f) for f in p.get("f", []) if str(f).lstrip().startswith("*")))), None)
     if died:
         if dy is None:   # „† ?“ – zomrel, nevieme kedy: chrániť, ak sa narodil v posledných 100 rokoch
-            return by is not None and now - by < LIVING_BIRTH_YEARS
+            if by is None:   # nepoznáme ani narodenie: odhad ako pri osobe bez roku
+                return horna is not False and (horna is None or now - horna < LIVING_BIRTH_YEARS)
+            return now - by < LIVING_BIRTH_YEARS
         return now - dy < PROTECT_DEATH_YEARS
     if by is None:   # bez roku narodenia a bez úmrtia: chrániť, kým sa nedá vylúčiť, že žije (nielen pri st="fam")
         return p.get("st") == "fam" or (horna is not False and (horna is None or now - horna < LIVING_BIRTH_YEARS))

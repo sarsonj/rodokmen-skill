@@ -72,6 +72,25 @@ try:
     ma("--davka s chybnou položkou → nezapíše nič", kod != 0 and citaj(tmp, "zaznamy.json") == pred
        and "Položka 2" in out and "Nič som nezapísal" in out, out)
 
+    # existujúci kľúč s iným obsahom (dvaja menovci v jednom roku) sa potichu neprepíše
+    pred = citaj(tmp, "zaznamy.json")
+    iny = dict(ZAZ[0], nazev="Křest jiného Jana")
+    kod, out = spust(tmp, "zaznamy", "z1", vstup(tmp, iny))
+    ma("rovnaký kľúč, iný obsah → nič nezmení a ukáže rozdiel", kod != 0 and citaj(tmp, "zaznamy.json") == pred
+       and "nazev" in out and "Křest 1" in out and "Křest jiného Jana" in out and "iný kľúč" in out, out)
+    kod, out = spust(tmp, "zaznamy", "--davka", vstup(tmp, [dict(klic="z8", druh="N", datum="1", nazev="x"), iny]))
+    ma("--davka: to isté, nezapíše ani novú položku", kod != 0 and citaj(tmp, "zaznamy.json") == pred and "Položka 2" in out, out)
+    kod, out = spust(tmp, "zaznamy", "--davka", vstup(tmp, [dict(klic="z8", nazev="x"), dict(klic="z8", nazev="y")]))
+    ma("--davka: ten istý nový kľúč dvakrát s iným obsahom", kod != 0 and citaj(tmp, "zaznamy.json") == pred, out)
+    kod, out = spust(tmp, "zaznamy", "z1", vstup(tmp, ZAZ[0]))
+    ma("rovnaký obsah → bez zmeny", kod == 0 and "bez zmeny" in out and citaj(tmp, "zaznamy.json") == pred, out)
+    kod, out = spust(tmp, "zaznamy", "z1", vstup(tmp, dict(ZAZ[0], strana="5")))
+    ma("len nové pole navyše → doplní aj bez prepínača", kod == 0 and json.loads(citaj(tmp, "zaznamy.json"))[0].get("strana") == "5", out)
+    kod, out = spust(tmp, "zaznamy", "z1", vstup(tmp, iny), "--prepsat")
+    ma("--prepsat nahradí celú položku", kod == 0 and json.loads(citaj(tmp, "zaznamy.json"))[0] == iny, out)
+    kod, out = spust(tmp, "zaznamy", "z1", vstup(tmp, {"nazev": "Křest 1"}), "--sloucit")
+    ma("--sloucit zmení len uvedené pole", kod == 0 and json.loads(citaj(tmp, "zaznamy.json"))[0] == ZAZ[0], out)
+
     # farnosti: obec + obdobie
     for ob in ("do 1784", "1785–1900"):
         kod, out = spust(tmp, "farnosti", "Holice", vstup(tmp, {"obdobie": ob, "fara": "Holice", "zdroj": "x", "overene": False}))
@@ -117,6 +136,28 @@ try:
     ma("smaz farnosti „obec|obdobie“", kod == 0 and len(fa) == 1 and fa[0]["obdobie"] == "1785–1900", (out, fa))
     kod, out = spust(tmp, "smaz", "farnosti", "Holice|1785–1900")
     ma("smaz poslednej položky → prázdny zoznam", kod == 0 and json.loads(citaj(tmp, "farnosti.json")) == [], out)
+
+    # odkazy z prípadov a evidencie, neznámy kľúč prepisu
+    os.makedirs(os.path.join(tmp, "data", "pripady"))
+    json.dump({"id": "pr", "vyskyty": [{"zapis": "z3"}], "pracovne": [{"id": "w", "svazek": "sv9"}],
+               "tvrdenia": [{"doklady": [{"zapis": "z1"}]}]},
+              open(os.path.join(tmp, "data", "pripady", "pr.json"), "w", encoding="utf-8"))
+    open(os.path.join(tmp, "data", "rozsahy.jsonl"), "w", encoding="utf-8").write('{"svazok": "sv8", "snimky": "1"}\n\n')
+    open(os.path.join(tmp, "data", "osoby.py"), "w", encoding="utf-8").write("P = {1: dict(n='Jan', r=None)}\nSIDE = []\n")
+    spust(tmp, "svazky", "--davka", vstup(tmp, {"sv8": {"archiv": "A"}, "sv9": {"archiv": "B"}}))
+    for co, kl, cak in (("zapis", "z3", "prípad pr"), ("zapis", "z1", "prípad pr"), ("svazky", "sv9", "prípad pr"),
+                        ("svazky", "sv8", "evidencia")):
+        pred = citaj(tmp, "zaznamy.json") + citaj(tmp, "svazky.json")
+        kod, out = spust(tmp, "smaz", co, kl)
+        ma(f"smaz {co} {kl}: odmietne ({cak})", kod != 0 and cak in out
+           and citaj(tmp, "zaznamy.json") + citaj(tmp, "svazky.json") == pred, out)
+    for n in ("prepisy", "zvyrazneni"):
+        pred = citaj(tmp, n + ".json")
+        kod, out = spust(tmp, n, "z_preklep", vstup(tmp, {"orig": "a", "cs": "b"}))
+        ma(f"{n}: neznámy kľúč zápisu odmietne", kod != 0 and "preklep" in out and citaj(tmp, n + ".json") == pred, out)
+    json.dump([{"img": "foto1"}], open(os.path.join(tmp, "data", "dokumenty.json"), "w", encoding="utf-8"))
+    kod, out = spust(tmp, "zvyrazneni", "foto1", vstup(tmp, {"boxes": [[0, 0, 1, 1]], "status": "ok"}))
+    ma("zvyrazneni: obrázok z dokumenty.json je v poriadku", kod == 0, out)
 
     # dennik-oprava
     pred = citaj(tmp, "research_log.md")

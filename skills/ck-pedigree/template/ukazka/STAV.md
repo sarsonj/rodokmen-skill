@@ -38,6 +38,8 @@ slovami; pamäť Claude Code ich neopakuje, len odkazuje sem. Otvorené úlohy s
 3. Každé hľadanie (aj neúspešné) zapíšem do `research_log.md`.
 4. Neisté čítania označím (?) – nič si nedomýšľam.
 5. Ku každému novému zápisu: výrez (`tools/vyrez.py`), rámček (`tools/ramecek.py`) a prepis s prekladom.
+   Výnimka: SOA Třeboň – snímky neukladám; zápis je bez výrezu a rámčeka, kým snímku nestiahne používateľ
+   (zoznam `tools/trebon_rucne.py pridaj`).
 6. Po zmene dát spustím `python3 -I tools/kontrola.py`.
 
 ## Rozpracované (priebežne aktualizovať)

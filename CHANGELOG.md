@@ -6,6 +6,24 @@ dá v repozitári **Watch → Custom → Releases**.
 
 Projekt založený staršou verziou Claude sám ponúkne aktualizovať (pozná to podľa súboru `VERZE`).
 
+## 0.18.3 – 15. 12. 2026
+
+Ďalšie opravy z auditu: dáta sa potichu neprepíšu, presnejšia ochrana žijúcich.
+
+- **SOA Třeboň – návody si už neprotirečia:** snímky z DigiArchivu sa neukladajú nikde, ani ako snímka okna. Zápis je bez
+  výrezu a rámčeka, kým snímku nestiahne používateľ (zoznam `trebon_rucne.py pridaj`); ostatné kroky zápisu sa robia hneď.
+  Zjednotené v `SKILL.md`, `portaly.md`, `data.md` a v pravidlách nového projektu (`STAV.md`).
+- **Zápis do dát (`zapis.py`):** existujúci kľúč s iným obsahom už potichu neprepíše – vypíše rozdiely a nič nezmení
+  (iný zápis = iný kľúč, oprava = `--sloucit` alebo `--prepsat`). Platí aj pre `--davka`; rovnaký obsah ohlási „bez zmeny“.
+- **Výrezy (`vyrez.py`, `vyrez_davka.py`):** existujúci výrez sa prepíše len s `--prepis` (v dávke aj `"prepis": true` pri
+  položke) a nástroj pripomenie, že starý rámček treba urobiť znova. Dávka pri náhrade zachová poznámku k rámčeku.
+- **Mazanie (`zapis.py smaz`):** odmietne aj zápis alebo zväzok, na ktorý odkazuje prípad (`data/pripady/`), a zväzok
+  z evidencie čítaní. Nový prepis alebo rámček prijme len pre existujúci zápis (ochrana pred preklepom v kľúči).
+- **Kontroly:** `kontrola.py` hlási neexistujúci zápis v hypotéze (chyba) a prepisy a rámčeky bez zápisu (upozornenie);
+  `po_zmene.py` spúšťa aj kontrolu prípadov.
+- **Ochrana žijúcich:** „1955 – po 2000“ už neznamená úmrtie (osoba je na webe chránená). Export do GEDCOM pozná rok aj
+  v úmrtí s dátumom slovom („† 14. februára 2011“) a nedávno zomrelého chráni; „† manžel …“ nie je úmrtie danej osoby.
+
 ## 0.18.2 – 15. 12. 2026
 
 Opravy z auditu skillu: čo mohlo vyniesť údaje o žijúcich alebo natrvalo skryť predka.

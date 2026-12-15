@@ -129,11 +129,12 @@ def osoba_P(k, p):
                 nasiel = [int(prvy.group(1))] if prvy else []
             ys += nasiel
     fakty_umrtia = [f for f in fakty if f.lstrip().startswith("†") and _vlastny_kriz_faktu(f)]
-    died = "†" in y or bool(re.match(r"^(?:asi\s*)?" + ROK + POMLCKA + r"(?:asi\s*|pred\s*|po\s*)?" + ROK, y)) \
+    # „1955 – po 2000“ nie je úmrtie: po roku 2000 ešte žil
+    died = "†" in y or bool(re.match(r"^(?:asi\s*)?" + ROK + POMLCKA + r"(?:asi\s*|pred\s*)?" + ROK, y)) \
         or bool(fakty_umrtia)
     # „† ?“ – zomrel, rok úmrtia neznámy: pri mladom roku narodenia ide do nejasných
     rok_smrti_y = re.search(ROK, y.split("†", 1)[1]) if "†" in y else re.match(
-        r"^(?:asi\s*)?" + ROK + POMLCKA + r"(?:asi\s*|pred\s*|po\s*)?" + ROK, y)
+        r"^(?:asi\s*)?" + ROK + POMLCKA + r"(?:asi\s*|pred\s*)?" + ROK, y)
     rok_smrti_f = any(re.search(ROK, f) for f in fakty_umrtia)
     smrt_bez_roku = died and not rok_smrti_y and not rok_smrti_f
     return ma_znacku(p.get("note")), ys, died, smrt_bez_roku

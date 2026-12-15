@@ -266,6 +266,16 @@ def main():
                        f"{type(h).__name__} {str(h)[:60]} – na webe by sa nezobrazila (reference/data.md)")
         elif any(not (isinstance(x, (tuple, list)) and len(x) == 2) for x in h.get("polozky", [])):
             err.append(f"HYPOTEZY[{i}]: každá položka v „polozky“ má byť dvojica (\"meno\", \"text\") – export by spadol")
+        if isinstance(h, dict):
+            for r in h.get("zaznamy") or []:
+                if r not in keys:
+                    err.append(f"HYPOTEZY[{i}] ({h.get('nadpis') or h.get('rod') or '?'}) cituje neexistujúci zápis '{r}'")
+    obrazky_dok = {d.get("img") for d in jload("dokumenty.json", []) if isinstance(d, dict)}
+    for subor, polozky in (("prepisy.json", prep), ("zvyrazneni.json", hl)):
+        osirele = sorted(set(polozky) - keys - obrazky_dok)
+        if osirele:
+            warn.append(f"{subor}: {len(osirele)}× kľúč, ktorý nie je v zaznamy.json (preklep alebo zmazaný zápis; "
+                        f"zmaž cez zapis.py smaz): {', '.join(osirele[:8])}{' …' if len(osirele) > 8 else ''}")
     for k, t in jload("prepisy.json", {}).items():
         if not isinstance(t, dict):
             err.append(f"prepisy.json „{k}“: má byť {{\"orig\": …, \"cs\": …}}")

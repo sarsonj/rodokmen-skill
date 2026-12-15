@@ -24,7 +24,7 @@ def nahradny(text, kod=0):
     return f"import sys\nsys.stdout.write({text!r})\nsys.exit({kod})\n"
 
 
-def po_zmene(kontrola, udalosti, trebon):
+def po_zmene(kontrola, udalosti, trebon, pripad=None):
     tmp = tempfile.mkdtemp(prefix="po_zmene_")
     try:
         os.makedirs(os.path.join(tmp, "tools"))
@@ -33,6 +33,9 @@ def po_zmene(kontrola, udalosti, trebon):
         open(os.path.join(tmp, "data", "historicke_udalosti.md"), "w", encoding="utf-8").write("# Udalosti\n")
         for meno, text in (("kontrola.py", kontrola), ("udalosti.py", udalosti), ("trebon_rucne.py", trebon)):
             open(os.path.join(tmp, "tools", meno), "w", encoding="utf-8").write(nahradny(text))
+        if pripad is not None:
+            os.makedirs(os.path.join(tmp, "data", "pripady"))
+            open(os.path.join(tmp, "tools", "pripad.py"), "w", encoding="utf-8").write(nahradny(*pripad))
         r = subprocess.run(PY + ["tools/po_zmene.py", "--bez-webu"], cwd=tmp, capture_output=True, text=True,
                            encoding="utf-8")
         return r.returncode, r.stdout + r.stderr
@@ -51,6 +54,9 @@ ma("slovenské „UPOZORNENIE“ z udalosti.py", "udalosti.py: 0 chýb, 1 upozor
 ma("súhrn DigiArchivu s iným tvarom čísla („čakajú 2 snímky, stiahnuté 1“)",
    "stiahnutie DigiArchiv: stránka obnovená – čaká na stiahnutie: 2, stiahnuté: 1" in out, out)
 ma("bez chýb → kód 0", kod == 0 and "NAŠLI SA CHYBY" not in out, out)
+
+kod, out = po_zmene("", "", "", pripad=("CHYBA: rozbitý odkaz\n", 1))
+ma("chyba v prípadoch → hlási a kód 1", kod == 1 and "pripad.py: 1 chyba" in out and "rozbitý odkaz" in out, out)
 
 # České hlášky (staršia verzia nástrojov v projekte)
 kod, out = po_zmene(

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Výrezy a rámčeky pre viac zápisov naraz + jedna kontrolná montáž (ck-pedigree).
 
-Použitie (z koreňa projektu):  python3 -I tools/vyrez_davka.py pracovni/vyrezy.json [--skusobne]
+Použitie (z koreňa projektu):  python3 -I tools/vyrez_davka.py pracovni/vyrezy.json [--skusobne] [--prepis]
 Vstup = zoznam položiek (JSON), napr.:
   [{"klic": "holice_krest_jan_novak_1850", "snimek": "pracovni/aron_1234_56.jpg", "oblast": [0.1, 0.4, 0.95, 0.6],
     "ramceky": [[0.0, 0.2, 1.0, 0.9]], "pozn": "krst Jána, celý zápis s okrajom"},
@@ -12,11 +12,13 @@ Vstup = zoznam položiek (JSON), napr.:
   casti    zápis cez dve (a viac) snímok: časti sa poskladajú pod seba (potrebuje Pillow – nástroj si ho doinštaluje
            ako vyrez.py, tools/obrazky.py); bez ramceky dostane každá časť svoj rámček
   ramceky  rámčeky v zlomkoch VÝREZU (ako ramecek.py); bez nich jeden rámček cez celý výrez
-  pozn     poznámka k rámčeku
+  pozn     poznámka k rámčeku (bez nej ostane doterajšia)
+  prepis   true = výrez s týmto kľúčom už je a má sa nahradiť; bez toho je existujúci výrez chybou zoznamu
 Najprv overí celý zoznam (súbory, zlomky, kľúče) – pri chybe nič neurobí. Potom pre každú položku vyrez.py
 a ramecek.py (ImageMagick, alebo Pillow) a nakoniec montáž všetkých náhľadov s rámčekmi: pracovni/vyrezy_montaz.jpg –
 jeden obrázok na kontrolu namiesto desiatok (pomocník môže pripraviť zoznam, hlavný model skontroluje montáž).
   --skusobne   len overí zoznam a vypíše, čo by urobil
+  --prepis     nahradí existujúce výrezy pri všetkých položkách (ako „prepis“: true pri každej)
 """
 import json
 import os
@@ -47,7 +49,11 @@ def zlomky(o, kde):
         raise ValueError(f"{kde}: oblasť musí byť [x0, y0, x1, y1] v zlomkoch 0–1 (x0 < x1, y0 < y1), nie {o}")
 
 
-def over(polozky):
+def existuje(klic):
+    return [f"{d}/{klic}.jpg" for d in ("zdroje", "vyrezy") if os.path.exists(os.path.join(ROOT, d, klic + ".jpg"))]
+
+
+def over(polozky, prepis=False):
     """Overí celý zoznam; vráti zoznam chýb (prázdny = v poriadku)."""
     chyby, videne = [], set()
     if not isinstance(polozky, list) or not polozky:
@@ -71,6 +77,9 @@ def over(polozky):
                     zlomky(c["oblast"], kde)
             for b in p.get("ramceky") or []:
                 zlomky(b, kde + ", rámček")
+            if existuje(p["klic"]) and not (prepis or p.get("prepis") is True):
+                raise ValueError(f"{kde}: výrez už existuje ({', '.join(existuje(p['klic']))}) – ak patrí inému zápisu, "
+                                 "daj iný kľúč; ak sa má nahradiť, pridaj „prepis“: true (všetky naraz --prepis)")
             if zname is not None and p["klic"] not in zname:
                 print(f"  pozn.: {kde}: kľúč ešte nie je v data/zaznamy.json (výrez urobím, zápis doplň)")
         except ValueError as e:
@@ -138,13 +147,14 @@ def montaz(kluce):
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    prepis = "--prepis" in sys.argv
     if len(args) != 1:
         sys.exit(__doc__)
     try:
         polozky = json.load(open(args[0], encoding="utf-8-sig"))
     except (OSError, ValueError) as e:
         sys.exit(f"Vstup {args[0]} nejde prečítať ako JSON: {e}")
-    chyby = over(polozky)
+    chyby = over(polozky, prepis)
     if chyby:
         sys.exit("Zoznam má chyby – nič som neurobil:\n  " + "\n  ".join(chyby))
     if "--skusobne" in sys.argv:
@@ -158,7 +168,10 @@ def main():
     if magick is not None and any(p.get("casti") for p in polozky):
         obrazky.zabezpec_pillow()   # skladanie častí robí Pillow aj pri ImageMagicku
     hotove = []
+    zv = os.path.join(ROOT, "data", "zvyrazneni.json")
+    stare = json.load(open(zv, encoding="utf-8-sig")) if os.path.exists(zv) else {}
     for p in polozky:
+        nahrada = bool(existuje(p["klic"]))
         if p.get("casti"):
             boxy = poskladaj(p)
             print(f"uložené: zdroje/{p['klic']}.jpg a vyrezy/{p['klic']}.jpg ({len(p['casti'])} {tvar(len(p['casti']), 'časť', 'časti', 'častí')})")
@@ -168,16 +181,24 @@ def main():
                 prikaz.append(",".join(str(x) for x in p["oblast"]))
             if p.get("kontrast"):
                 prikaz.append("--kontrast")
+            if nahrada:   # povolené v over()
+                prikaz.append("--prepis")
             r = subprocess.run(prikaz, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
             if r.returncode != 0:
                 sys.exit(f"{p['klic']}: vyrez.py zlyhal – {(r.stdout + r.stderr).strip()[-400:]}\n"
                          f"Hotové: {', '.join(hotove) or 'nič'}.")
-            print((r.stdout or "").strip())
+            # upozornenie na starý rámček sem nepatrí – dávka hneď urobí nový
+            print("\n".join(x for x in (r.stdout or "").strip().split("\n") if not x.startswith("POZOR: rámček")))
             boxy = [[0.01, 0.01, 0.99, 0.99]]
         boxy = p.get("ramceky") or boxy
         prikaz = PY + [os.path.join(TOOLS, "ramecek.py"), p["klic"], *[",".join(str(x) for x in b) for b in boxy]]
-        if p.get("pozn"):
-            prikaz += ["--pozn", p["pozn"]]
+        stary = stare.get(p["klic"]) or {}
+        pozn = p["pozn"] if "pozn" in p else stary.get("note")
+        if pozn:
+            prikaz += ["--pozn", pozn]
+        if stary.get("boxes") and not p.get("ramceky"):
+            print(f"  pozn.: {p['klic']}: doterajší rámček patril k starému výrezu, nahradil som ho rámčekom cez celý výrez "
+                  "– over montáž, prípadne doplň „ramceky“")
         r = subprocess.run(prikaz, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
         if r.returncode != 0:
             sys.exit(f"{p['klic']}: ramecek.py zlyhal – {(r.stdout + r.stderr).strip()[-400:]}\nHotové: {', '.join(hotove) or 'nič'}.")

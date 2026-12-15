@@ -247,9 +247,10 @@ GEDCOM do existujúceho stromu nezlúči a obrázky nenačíta.
 ## Kontroly dát (ck-pedigree)
 Po každej zmene dát dva nástroje, oba len čítajú:
 
-**`tools/kontrola.py`** – formát a väzby (chýbajúce polia, zväzky, prepisy, odkazy na zápisy, čísla domov, mapa,
+**`tools/kontrola.py`** – formát a väzby (chýbajúce polia, zväzky, prepisy, prepisy a rámčeky bez zápisu, odkazy na zápisy aj z hypotéz, čísla domov, mapa,
 citlivé údaje na webe…). Chýbajúce **výrezy** vypíše súhrnne podľa archívu s radou, ako výrez urobiť (MZA,
-FamilySearch, ZA Opava, SOA Třeboň – zo snímky obrazovky v prehliadači; eBadatelna – `tools/ebadatelna.py`); zápisy,
+FamilySearch, ZA Opava – zo snímky obrazovky v prehliadači; SOA Třeboň – len zo snímky, ktorú stiahol používateľ,
+`tools/trebon_rucne.py`, `portaly.md` → SOA Třeboň; eBadatelna – `tools/ebadatelna.py`); zápisy,
 pri ktorých výrez ide urobiť hneď nástrojom (ARON, Porta fontium, Matricula, iné), vypíše menami. Chýbajúce rámčeky
 počtom. `--obrazky` vypíše všetko po zápisoch. Poznámka osoby môže byť text alebo zoznam oddielov
 `[(nadpis, text | [odrážky]), …]` – kontrola číta oboje.
