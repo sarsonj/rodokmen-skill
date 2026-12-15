@@ -36,6 +36,13 @@ for y, cak in (("1955 – po 2000", False), ("1955–2010", True), ("1955 – pr
 ma("„1955 – po 2000“ je pri plna chránený", ("P", 1) in z.rozbor({1: dict(n="A", y="1955 – po 2000")}, [],
                                                                 {"ochrana_zijucich": "plna"}, ROK)["web"])
 
+# ---------- hranice rokov: v roku výročia nevieme, či už bolo (audit 008, E10) ----------
+for rn, cak in ((ROK - 17, True), (ROK - 18, True), (ROK - 19, False)):
+    ma(f"nar. {rn}: dieťa do 18 = {cak}", (("P", 1) in z.rozbor({1: dict(n="A", y=f"* {rn}")}, [], {}, ROK)["web"]) is cak)
+for rn, cak in ((ROK - 99, True), (ROK - 100, True), (ROK - 101, False)):
+    ma(f"nar. {rn}: pri plna chránený = {cak}",
+       (("P", 1) in z.rozbor({1: dict(n="A", y=f"* {rn}")}, [], {"ochrana_zijucich": "plna"}, ROK)["web"]) is cak)
+
 # ---------- rok narodenia ----------
 for text, cak in (("* 1985", [1985]), ("* 3. 5. 2015 Nitra", [2015]), ("* asi 1700–1715", [1715]),
                   ("svedok 1770, × 1781", []), ("(1865–1920)", [1865]), ("(1926)", [])):

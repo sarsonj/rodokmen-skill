@@ -8,7 +8,7 @@ Z koreňa repozitára, Pythonom s knižnicami pyftpdlib, asyncssh a paramiko
 Servery (FTP, SFTP a web na kontrolu ochrany) bežia len na 127.0.0.1 a len počas testu. Chýbajúca knižnica
 preskočí len svoju časť. Nikam inam sa nepripája (okrem --instalacia).
 """
-import asyncio, http.server, json, logging, os, shutil, subprocess, sys, tempfile, threading, time
+import asyncio, http.server, json, logging, os, re, shutil, subprocess, sys, tempfile, threading, time
 
 TOOLS = os.path.abspath(sys.argv[1])
 PY = [sys.executable, "-I", "-X", "utf8"]
@@ -247,7 +247,14 @@ if asyncssh:
         r = spust(tmp, "--env", env)
         ma("SFTP: neznámy kľúč servera → odtlačok, nič nenahrá", r.returncode != 0 and "SHA256:" in r.vystup
            and not subory(www), r.vystup)
+        sha = re.search(r"SHA256:[A-Za-z0-9+/]{43}", r.vystup).group()
+        kh = os.path.join(tmp, "web", ".sftp_known_hosts")
         r = spust(tmp, "--env", env, "--prijmi-kluc")
+        ma("SFTP: --prijmi-kluc bez odtlačku → odmietne", r.returncode == 2 and not subory(www) and not os.path.exists(kh), r.vystup)
+        r = spust(tmp, "--env", env, "--prijmi-kluc", "SHA256:" + "A" * 43)
+        ma("SFTP: --prijmi-kluc s iným odtlačkom → kľúč neuloží, nič nenahrá", r.returncode != 0 and "iný kľúč" in r.vystup
+           and not subory(www) and not os.path.exists(kh), r.vystup)
+        r = spust(tmp, "--env", env, "--prijmi-kluc", sha)
         ma("SFTP: --prijmi-kluc → uloží kľúč a nahrá web", r.returncode == 0 and "šifrované SFTP" in r.vystup
            and subory(www) == subory(os.path.join(tmp, "web", "dist"))
            and os.path.exists(os.path.join(tmp, "web", ".sftp_known_hosts")), r.vystup)
@@ -284,7 +291,9 @@ if asyncssh:
             env = env_subor(tmp, "sftp.env", ["SFTP_HOST=127.0.0.1", f"SFTP_PORT={srv.port}", "SFTP_USER=skuska",
                                                f'SFTP_PASSWORD="{HESLO}"', "SFTP_DIR=/www"])
             try:
-                r = spust(tmp, "--env", env, "--prijmi-kluc", "--bez-overenia", py=[holy, "-I"])
+                r = spust(tmp, "--env", env, "--bez-overenia", py=[holy, "-I"])
+                sha = re.search(r"SHA256:[A-Za-z0-9+/]{43}", r.vystup).group()
+                r = spust(tmp, "--env", env, "--prijmi-kluc", sha, "--bez-overenia", py=[holy, "-I"])
                 ma("--instalacia: paramiko sa nainštaloval do .venv-nasadenie a web je nahratý",
                    r.returncode == 0 and os.path.isdir(os.path.join(tmp, ".venv-nasadenie")) and subory(www), r.vystup)
             finally:

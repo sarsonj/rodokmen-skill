@@ -211,7 +211,7 @@ nástroj vypíše len **názvy** kľúčov, ktoré našiel (nikdy hodnoty).
 
 **Prvé nahratie cez SFTP:** nástroj kľúč servera ešte nepozná – vypíše jeho odtlačok (`ssh-ed25519 SHA256:…`)
 a skončí. Používateľ ho porovná s údajom hostingu (alebo sa ho opýta) a až potom spustí
-`npm run nasadit-ftp -- --prijmi-kluc`. **Claude odtlačok nikdy nepotvrdzuje sám** – je to ochrana pred podvrhnutým
+`npm run nasadit-ftp -- --prijmi-kluc SHA256:…` s odtlačkom **od hostingu** – kľúč s iným odtlačkom nástroj neprijme. **Claude odtlačok nikdy nepotvrdzuje sám** – je to ochrana pred podvrhnutým
 serverom, ktorému by inak poslal heslo. Kľúč sa uloží do `web/.sftp_known_hosts`; keď sa neskôr zmení, nástroj
 zastaví a nič nepošle. Knižnicu paramiko (SFTP) si nástroj pri prvom použití sám nainštaluje do `.venv-nasadenie`.
 
@@ -230,7 +230,7 @@ priečinok, nástroj to povie, nahrá všetko znova a na starom mieste nič nema
 bez prihlásenia ako cudzí návštevník a povie, či ho chráni rodinná otázka.
 
 **Prepínače:** `--skusobne` (nič nenahrá, len vypíše plán; `.env` nečíta – to smie Claude spustiť kedykoľvek),
-`--vsetko` (nahrá všetko znova), `--nemazat`, `--bez-overenia`, `--url ADRESA`, `--prijmi-kluc`, `--help` (len vypíše
+`--vsetko` (nahrá všetko znova), `--nemazat`, `--bez-overenia`, `--url ADRESA`, `--prijmi-kluc SHA256:…`, `--help` (len vypíše
 návod); neznámy prepínač nástroj odmietne a nič nenahrá. Skúšobný beh
 ručne: `python3 -I tools/slusne.py tools/nasadit_ftp.py --skusobne` (strážca siete priame spustenie nástroja so sieťou
 zamietne). Nasadenie len so súhlasom používateľa, ako pri Cloudflare a Netlify.

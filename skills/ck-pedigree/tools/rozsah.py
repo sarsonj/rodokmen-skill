@@ -297,11 +297,16 @@ def typ_zaznamu(z):
 
 
 def zostava(svazok, od, do):
-    naj, stl = {}, {}
+    naj, stl, ja, pom = {}, {}, {}, {}   # ja / pom: snímka → prečítané stĺpce (None = všetky)
     for z in nacitaj():
         if z.get("svazok") != svazok:
             continue
         typ = typ_zaznamu(z)
+        if z.get("typ") in ("cele", "mena"):
+            if not cita_ja(z) or not (z.get("cast") or znizene_rozlisenie(z)):
+                for s in snimky_mnozina(z.get("snimky")):
+                    if od <= s <= do:
+                        (ja if cita_ja(z) else pom).setdefault(s, []).append(stlpce_zoznam(z))
         for s in snimky_mnozina(z.get("snimky")):
             if od <= s <= do and PORADIE.get(typ, -1) > PORADIE.get(naj.get(s, ""), -1):
                 naj[s] = typ
@@ -320,6 +325,13 @@ def zostava(svazok, od, do):
                 print(f"  {'stĺpce':8} {zhrn(cc)} (len: {nazvy})")
         else:
             print(f"  {typ:8} {zhrn(cisla)}")
+    len_pom = []
+    for s, citane in sorted(pom.items()):
+        moje = ja.get(s, [])
+        if None not in moje and any(c is None or c - set().union(*moje) for c in citane):
+            len_pom.append(s)
+    if len_pom:
+        print(f"  z toho len pomocník (neoverené – nie je prejdené): {zhrn(len_pom)}")
     chyba = [s for s in range(od, do + 1) if s not in naj]
     print(f"  NEPREČÍTANÉ {zhrn(chyba) if chyba else '–'}")
     vypis_neurcene(svazok, od, do)

@@ -26,6 +26,9 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 SILA = {"doc": 4, "prob": 3, "fam": 2, "mh": 1, "unk": 0, "?": 0}
+ISTOTA_KLUCE = ("narozeni", "krest", "snatek", "umrti", "otec", "matka")
+ISTOTA_PREKLEPY = {"narodenie": "narozeni", "narodeni": "narozeni", "krst": "krest", "křest": "krest", "sobas": "snatek",
+                   "sobáš": "snatek", "sňatek": "snatek", "umrtie": "umrti", "úmrtie": "umrti", "úmrtí": "umrti"}
 
 
 def text_osoby(p):
@@ -203,6 +206,10 @@ def main():
                 info.append(f"  za neistým spojením {s} ({P[s].get('n')}, {sila_spojenia(s)}): {sorted(v)}")
     for k, p in P.items():
         for kl, h in (p.get("istota") or {}).items():
+            if kl not in ISTOTA_KLUCE:   # neznámy kľúč by uloha.py ticho ignorovala a doložený údaj hľadala znova
+                rada = ISTOTA_PREKLEPY.get(str(kl).lower())
+                err.append(f"osoba {k}: istota má neznámy kľúč „{kl}“" + (f" – myslíš „{rada}“?" if rada else "")
+                           + f" Povolené: {', '.join(ISTOTA_KLUCE)}")
             if h not in SILA:
                 err.append(f"osoba {k}: istota[{kl}] = '{h}' – povolené doc, prob, fam, mh, unk")
 

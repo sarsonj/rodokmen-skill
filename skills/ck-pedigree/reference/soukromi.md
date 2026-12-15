@@ -18,7 +18,8 @@ Rozhoduje majiteľ projektu – pri nastavení webu sa ho opýtaj a odpoveď zap
 - `"plna"` – chránená je osoba so značkou „Žijúci…“ a osoba narodená pred menej ako 100 rokmi bez známeho úmrtia.
   Výnimka so súhlasom: poznámka (text bočnej osoby) začína „Celé údaje – súhlas <kto, dátum>“.
 - `"vyberova"` – chránené len osoby so značkou „Žijúci…“.
-- **Deti do 18 rokov** (rok narodenia, bez úmrtia) sú chránené v každom režime, aj s výnimkou.
+- **Deti do 18 rokov** (rok narodenia, bez úmrtia) sú chránené v každom režime, aj s výnimkou. Porovnáva sa len rok:
+  lehoty (18, 100, pri GEDCOM aj 30 rokov) platia do konca roku, v ktorom sa dovŕšia.
 
 Chránená osoba má na webe len meno, rok narodenia a väzby v strome; bočná len „Meno (* rok)“. Skryjú sa fakty,
 zhrnutie, poznámka, text a zápisy; zápis, ktorý cituje len chránená osoba, a fotka len s chránenými osobami na web nejdú.

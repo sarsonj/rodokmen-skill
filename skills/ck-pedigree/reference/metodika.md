@@ -93,12 +93,23 @@ natrvalo. Preto štyri pomôcky a tri pravidlá.
    Len toto je „prejdené“.
 2. **Len náhľad** – bez zväčšenia, len nadpisy, roky, čísla strán, alebo prelistované kvôli jednému menu. Nie je prejdené.
 3. **Nie v indexe** – negatívny výsledok len z registra alebo indexu (dobového, FamilySearch, dobrovoľníckeho). Nie je
-   dôkaz. Medzery v rozsahu uveď ako **neprečítané**; čítanie pomocníka označ „(pomocník)“ a do kategórie 1 ho zaraď
-   až po overení. Vetva je vyčerpaná, až keď je celý relevantný rozsah v kategórii 1.
+   dôkaz. Medzery v rozsahu uveď ako **neprečítané**; čítanie pomocníka označ „(pomocník)“; do kategórie 1 nepatrí, kým
+   rozhodujúci stĺpec neprečítaš sám (nižšie). Vetva je vyčerpaná, až keď je celý relevantný rozsah v kategórii 1.
+
+**Záporný výsledok pomocníka** („sn. 20–60, nie je tam“) má tri stupne:
+| Čo máš | Zápis do evidencie | Čo to znamená |
+|---|---|---|
+| bez dokladu, alebo čítané na zmenšenej strane | `kto=pomocnik typ=nahlad` | orientačné, akoby neprečítané |
+| s dokladom: pri každej snímke prvé a posledné meno a rozsah dátumov, čítané vo zväčšení | `kto=pomocnik typ=mena` (alebo `cele`) | „len pomocník (neoverené)“ – ďalšieho pomocníka tam neposielaj, ale **nie je to prejdené** |
+| rozhodujúci stĺpec (mená, pri kmotroch `stlpce=kmotri`) si prečítal sám | ďalší záznam `kto=ja typ=mena` | stĺpec je prečítaný; celé zápisy len pri `typ=cele` |
+
+Doklad najprv skús na vzorke: prvá, posledná a aspoň jedna stredná snímka, všetky miesta s „(?)“ a podobné mená. Keď vzorka
+nesedí, celý úsek zapíš ako `nahlad`. Vzorka, ktorá sedí, hovorí len, že pomocník čítal správnu knihu – úsek ňou prejdený nie je;
+záznam `kto=ja` urob len pre snímky, ktoré si naozaj čítal. Vetvu neoznač za vyčerpanú, kým má rozhodujúci úsek len pomocník.
 
 **`tools/rozsah.py` – čo je prečítané.** Po každom čítaní (aj neúspešnom) jeden záznam do `data/rozsahy.jsonl`:
 `python3 -I tools/rozsah.py pridaj svazok=… snimky=140-152 roky="I/1777–XII/1779" typ=cele rozlisenie=plne kto=ja
-hladane="krst Jána Nováka (8)" vysledok=nenajdene dennik=40`. Typy: `cele` (celé zápisy), `mena` (len stĺpec mien,
+hladane="krst Jána Nováka (8)" vysledok=nenajdene dennik=40` (čítal pomocník = `kto=pomocnik`). Typy: `cele` (celé zápisy), `mena` (len stĺpec mien,
 alebo s `stlpce=kmotri` vybrané stĺpce), `index`, `nahlad`, `neuplne` (nečitateľná strana); `cast="ľavá strana"` pri
 čiastočnej snímke. Pred ďalším hľadaním v tej istej knihe: `rozsah.py zostava ZVÄZOK OD DO` ukáže po snímkach najlepšie
 pokrytie a **NEPREČÍTANÉ** medzery (celé čítanie pomocníka, v polovičnom alebo nižšom rozlíšení – „50%“, „25%“,
@@ -139,7 +150,8 @@ pôvod (`#N (dátum)` denníka, `osoba N · note`, `SIDE[i] k=…`, kľúč záp
 neúplný, preto nič nevypíše). Nástroj nič nezapisuje a o totožnosti nerozhoduje: ukáže, kde je meno už zapísané;
 nulový výsledok neznamená, že osoba v dátach ani v prameňoch nie je.
 
-**Pole `istota`** pri osobe (`reference/data.md`) – istota jednotlivých údajov a väzieb na rodičov; doložený údaj sa
+**Pole `istota`** pri osobe (`reference/data.md`) – istota jednotlivých údajov a väzieb na rodičov, zapisuje sa pri každom
+náleze (SKILL.md → krok 5.6); doložený údaj sa
 neprenáša na celú vetvu (`tools/kontrola_plus.py` ukáže doložené osoby za neistým spojením).
 
 **Karty kandidátov – `data/kandidati.md`.** Každá sporná totožnosť má kartu (Otázka · Kandidáti · Za · Proti ·

@@ -25,8 +25,8 @@ SFTP potrebuje knižnicu paramiko: pri prvom použití ju nástroj sám nainšta
 (jednorazovo, potrebuje internet) a odvtedy sa spúšťa v ňom.
 
 Kľúč servera (SFTP): pri prvom spojení nástroj kľúč servera nepozná – vypíše jeho odtlačok a skončí. Používateľ ho
-porovná s údajom hostingu a až potom spustí znova s --prijmi-kluc (Claude ho nesmie potvrdiť sám). Kľúč sa uloží do
-web/.sftp_known_hosts a odvtedy sa pri každom spojení overuje; zmenený kľúč = zastavenie, nič sa nepošle.
+porovná s údajom hostingu a až potom spustí znova s --prijmi-kluc SHA256:<odtlačok od hostingu> (Claude ho nesmie
+potvrdiť sám). Kľúč sa uloží len pri presnej zhode odtlačku, do web/.sftp_known_hosts, a odvtedy sa pri každom spojení overuje; zmenený kľúč = zastavenie, nič sa nepošle.
 
 Čo robí:
   * nahrá len súbory zmenené od posledného nahratia (porovnáva s web/.ftp_stav.json); záznam platí len pre server
@@ -49,7 +49,7 @@ Prepínače:
                    potom ho over v anonymnom okne prehliadača
   -h, --help       vypíše túto nápovedu a nič nerobí
   --url ADRESA     adresa webu na kontrolu ochrany (namiesto WEB_URL)
-  --prijmi-kluc    (SFTP) uloží ešte neznámy kľúč servera – len po porovnaní odtlačku používateľom
+  --prijmi-kluc SHA256:…  (SFTP) uloží ešte neznámy kľúč servera, len keď má presne tento odtlačok (od hostingu)
   --env CESTA      iný súbor s prístupovými údajmi (testy)
   --dist CESTA     iný priečinok s webom (testy; stav a kľúč servera sa ukladajú vedľa neho)
 """
@@ -353,6 +353,18 @@ def zabezpec_paramiko():
     sys.exit(r.returncode)
 
 
+def potvrdeny_odtlacok():
+    """Hodnota --prijmi-kluc: odtlačok SHA256, ktorý používateľ porovnal s údajom hostingu (None = prepínač nie je)."""
+    if "--prijmi-kluc" not in sys.argv:
+        return None
+    i = sys.argv.index("--prijmi-kluc")
+    h = sys.argv[i + 1].strip().rstrip("=") if i + 1 < len(sys.argv) else ""
+    if not re.fullmatch(r"SHA256:[A-Za-z0-9+/]{43}", h):
+        koniec("Za --prijmi-kluc patrí celý odtlačok kľúča servera od hostingu: --prijmi-kluc SHA256:… "
+               "(SHA256: a 43 znakov). Nič som nenahral.", 2)
+    return h
+
+
 def odtlacok(kluc):
     return "SHA256:" + base64.b64encode(hashlib.sha256(kluc.asbytes()).digest()).decode().rstrip("=")
 
@@ -376,10 +388,16 @@ class SftpSpojenie:
 
         class Politika(paramiko.MissingHostKeyPolicy):
             def missing_host_key(self, client, hostname, key):
+                if prijmi and prijmi != odtlacok(key):
+                    koniec(f"!!! Server {hostname} teraz predložil iný kľúč, než si potvrdil:\n"
+                           f"  server:    {key.get_name()} {odtlacok(key)}\n  potvrdený: {prijmi}\n"
+                           "Nič som neuložil ani neposlal. Skontroluj, či je odtlačok opísaný celý a patrí k rovnakému typu kľúča "
+                           f"({key.get_name()}); ak áno, môže ísť o podvrhnutý server – over to u hostingu.")
                 if not prijmi:
                     koniec(f"Kľúč servera {hostname} ešte nepoznám:\n  {key.get_name()} {odtlacok(key)}\n"
                            "Porovnaj tento odtlačok s tým, ktorý uvádza hosting (alebo sa ho spýtaj).\n"
-                           "Ak sedí, spusti znova s --prijmi-kluc (z priečinka web/: npm run nasadit-ftp -- --prijmi-kluc).\n"
+                           "Ak sedí, spusti znova a odtlačok vlož za prepínač (z priečinka web/):\n"
+                           "  npm run nasadit-ftp -- --prijmi-kluc SHA256:…\n"
                            "(Odtlačok potvrdzuje používateľ – Claude ho nesmie prijať sám.)")
                 hk = paramiko.HostKeys()
                 if os.path.isfile(kh):
@@ -404,7 +422,7 @@ class SftpSpojenie:
         except paramiko.BadHostKeyException as e:
             koniec(f"!!! Kľúč servera {cfg['host']} sa ZMENIL (teraz {odtlacok(e.key)}, očakávaný {odtlacok(e.expected_key)}).\n"
                    "Môže to byť výmena servera u hostingu, ale aj podvrhnutý server. Nič som neposlal.\n"
-                   f"Over to u hostingu; ak je zmena v poriadku, vymaž riadok servera z {kh} (alebo ~/.ssh/known_hosts) a spusti s --prijmi-kluc.")
+                   f"Over to u hostingu; ak je zmena v poriadku, vymaž riadok servera z {kh} (alebo ~/.ssh/known_hosts) a spusti s --prijmi-kluc SHA256:…")
         except paramiko.AuthenticationException:
             koniec("Server odmietol prihlásenie – skontroluj FTP_USER a FTP_PASSWORD (alebo SFTP_KEY) v .env.")
         except (paramiko.SSHException, OSError, EOFError) as e:
@@ -514,8 +532,8 @@ def over_branu(url):
     return True if BRANA.search(telo) else f"{adresa} bez prihlásenia nevracia rodinnú otázku (stav {kod})"
 
 
-PREPINACE = {"--skusobne", "--vsetko", "--nemazat", "--bez-overenia", "--prijmi-kluc"}
-S_HODNOTOU = {"--url", "--env", "--dist"}
+PREPINACE = {"--skusobne", "--vsetko", "--nemazat", "--bez-overenia"}
+S_HODNOTOU = {"--url", "--env", "--dist", "--prijmi-kluc"}
 
 
 def over_argumenty(argv):
@@ -544,6 +562,7 @@ def main():
     dist = os.path.abspath(argument("--dist") or os.path.join(ROOT, "web", "dist"))
     stav_cesta = os.path.join(os.path.dirname(dist), ".ftp_stav.json")
     known_hosts = os.path.join(os.path.dirname(dist), ".sftp_known_hosts")
+    prijmi = potvrdeny_odtlacok()
     env_cesta = argument("--env") or os.path.join(ROOT, ".env")
 
     if skusobne:
@@ -567,7 +586,7 @@ def main():
     spoj = zaklad = server = None
     if not skusobne:   # najprv spojenie: záznam o nahratí platí len pre ten istý server a priečinok
         if cfg["protokol"] == "sftp":
-            spoj = SftpSpojenie(cfg, known_hosts, "--prijmi-kluc" in sys.argv)
+            spoj = SftpSpojenie(cfg, known_hosts, prijmi)
         else:
             spoj = FtpSpojenie(cfg)
         zaklad = spoj.pripoj()

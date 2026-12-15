@@ -1,6 +1,6 @@
 // `npm run nasadit-ftp`: po exporte a builde spustí ../tools/nasadit_ftp.py (nahratie webu cez SFTP/FTPS/FTP)
 // prvým funkčným Pythonom 3 – rovnako ako scripts/data.mjs (Windows: python alebo py -3, inde python3).
-// Argumenty za `--` idú nástroju, napr. `npm run nasadit-ftp -- --prijmi-kluc`. Postup: reference/web.md.
+// Argumenty za `--` idú nástroju, napr. `npm run nasadit-ftp -- --prijmi-kluc SHA256:…`. Postup: reference/web.md.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 

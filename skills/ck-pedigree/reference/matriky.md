@@ -250,9 +250,21 @@ vecný rozdiel medzi prvým a nezávislým druhým čítaním; pri kontrole na o
 (povolanie, vek, kto žije, rodné priezvisko, mesiac). Mýlilo sa však aj druhé čítanie – preto rozhoduje obrázok,
 nie počet čitateľov.
 
-**Kedy.** Pri zápisoch priamych predkov, ktoré čítal len pomocník alebo len raz; kým údaj, na ktorom stojí väzba
-(rodičia, vek, kto žije / zomrel, dátum), zapíšeš ako `doc`; a vždy, keď chceš rozpor s iným zápisom vysvetliť
-chybou pisára.
+**Kedy – povinné** (jediné miesto, kde je to určené):
+- **priamy predok** (osoba s číslom v `P`): skôr než v `istota` dostane `doc` údaj, na ktorom stojí totožnosť alebo väzba –
+  meno a rodné priezvisko, rodičia, dátum, vek, kto žije / zomrel;
+- **rozpor s iným zápisom**, ktorý chceš vysvetliť chybou pisára – pri hocikom.
+
+**Nepovinné:** bočné osoby (`SIDE`), kmotri, svedkovia, povolanie, dom, príčina smrti. Tam stačí tvoje čítanie na snímke
+a „(?)“ pri neistom mieste.
+
+**Kým druhé čítanie nie je** (chýba výrez, pomocníka nemáš komu dať, používateľ nechce míňať kredity), daj údaju `istota` `prob`
+a do `note` „druhé čítanie chýba“. Staršie údaje `doc` preto hromadne neznižuj – druhé čítanie dopĺňaj, keď sa k zápisu
+vrátiš alebo keď na ňom stojí ďalší krok.
+
+**Kto číta druhý.** Zápis, ktorý si čítal ty: pomocník naslepo. Zápis, ktorý našiel pomocník: ty, ale naslepo je to len vtedy, keď si
+ho prečítal a zapísal skôr, než si videl jeho prepis; inak je to overenie, nie druhé čítanie. Výrezy zbieraj a daj jednému
+čitateľovi viac naraz, nie pomocníka na každý zápis.
 
 **Postup.**
 1. **Výrez:** jeden celý zápis v plnom rozlíšení (nie náhľad), rámček len okolo neho. Ak rok, mesiac alebo hlavička

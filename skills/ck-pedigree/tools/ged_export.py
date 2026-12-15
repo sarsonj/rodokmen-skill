@@ -416,12 +416,12 @@ def is_protected(p, events, now, horna=False):
     if died:
         if dy is None:   # „† ?“ – zomrel, nevieme kedy: chrániť, ak sa narodil v posledných 100 rokoch
             if by is None:   # nepoznáme ani narodenie: odhad ako pri osobe bez roku
-                return horna is not False and (horna is None or now - horna < LIVING_BIRTH_YEARS)
-            return now - by < LIVING_BIRTH_YEARS
-        return now - dy < PROTECT_DEATH_YEARS
+                return horna is not False and (horna is None or now - horna <= LIVING_BIRTH_YEARS)
+            return now - by <= LIVING_BIRTH_YEARS
+        return now - dy <= PROTECT_DEATH_YEARS
     if by is None:   # bez roku narodenia a bez úmrtia: chrániť, kým sa nedá vylúčiť, že žije (nielen pri st="fam")
-        return p.get("st") == "fam" or (horna is not False and (horna is None or now - horna < LIVING_BIRTH_YEARS))
-    return now - by < LIVING_BIRTH_YEARS
+        return p.get("st") == "fam" or (horna is not False and (horna is None or now - horna <= LIVING_BIRTH_YEARS))
+    return now - by <= LIVING_BIRTH_YEARS
 
 
 def side_is_protected(s, now, events=None):
@@ -434,12 +434,12 @@ def side_is_protected(s, now, events=None):
         events = [e for e in (parse_fact(f, Places({})) for f in side_facts(s)) if e and e["tag"] in ("BIRT", "DEAT")]
     by, dy, died = life_years({"y": ""}, events)
     if died:   # pôvodné pravidlo (ostáva celé – nové len pridáva ochranu)
-        prot = dy is not None and now - dy < PROTECT_DEATH_YEARS
+        prot = dy is not None and now - dy <= PROTECT_DEATH_YEARS
     else:
-        prot = by is not None and now - by < LIVING_BIRTH_YEARS
+        prot = by is not None and now - by <= LIVING_BIRTH_YEARS
     prot = prot or side_protected(n, now)
     if not died or dy is None:   # rok za „*“ v texte; pri „† ?“ bez roku aj tak chrániť mladých
-        prot = prot or any(now - y < LIVING_BIRTH_YEARS for y in born_years(t) + ([by] if by else []))
+        prot = prot or any(now - y <= LIVING_BIRTH_YEARS for y in born_years(t) + ([by] if by else []))
     return prot
 
 
@@ -459,8 +459,8 @@ def side_protected(n, now):
     if not ys:
         return False
     if len(ys) == 1 and "†" not in n:
-        return now - ys[0] < LIVING_BIRTH_YEARS
-    return now - ys[-1] < RECENT_YEARS
+        return now - ys[0] <= LIVING_BIRTH_YEARS
+    return now - ys[-1] <= RECENT_YEARS
 
 
 # ---------- export ----------
@@ -590,7 +590,7 @@ class Export:
             if prot and by is None and not died and p.get("st") != "fam" \
                     and not is_protected(p, events, self.now):
                 self.stats["unknown"].append(f"{k} {p.get('n', '')}")
-            recent = not self.living and (dy or by or 0) > self.now - RECENT_YEARS
+            recent = not self.living and (dy or by or 0) >= self.now - RECENT_YEARS
             self.info[k] = dict(events=events, free=free, marr=marr, protected=prot, recent=recent, died=died)
             if prot:
                 self.stats["protected"] += 1

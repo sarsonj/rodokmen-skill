@@ -131,7 +131,8 @@ def main():
             dovody.append("istota = doc, ale bez vlastného zápisu daného druhu v r – doplniť odkaz na doklad")
         elif h is None and vlastne:
             stav = "OVERIŤ"
-            dovody.append(f"chýba istota; zhoda mena so zápisom {', '.join(vlastne)} – over, či je naozaj tejto osoby")
+            dovody.append(f"chýba istota; zhoda mena so zápisom {', '.join(vlastne)} – over, či je naozaj tejto osoby; "
+                          f"ak áno, zapíš istota=dict({IST[ud][0]}=…)")
         elif h in ("prob", "fam", "mh") or fakty:          # „unk“ = nevieme → ostáva OTVORENÁ
             stav = "ČIASTOČNE HOTOVÁ (kandidát / údaj bez vlastného zápisu)"
         if h:

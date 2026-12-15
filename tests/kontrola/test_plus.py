@@ -115,6 +115,13 @@ ma("--vsetko vypíše osoby za neistým spojením", "za neistým spojením 2 (Ot
 o[1] = dict(ZAKLAD[1], istota=dict(otec="mozno"))
 kod, out = kontrola(P(o))
 ma("neplatná hodnota istoty → CHYBA", kod == 1 and "istota[otec] = 'mozno'" in out, out)
+o[1] = dict(ZAKLAD[1], istota=dict(krst="doc", vek="doc"))
+kod, out = kontrola(P(o))
+ma("neznámy kľúč istoty → CHYBA s radou (audit 008, N5)", kod == 1 and "„krst“ – myslíš „krest“?" in out
+   and "neznámy kľúč „vek“ Povolené" in out, out)
+o[1] = dict(ZAKLAD[1], istota=dict(narozeni="doc", krest="doc", snatek="doc", umrti="prob", otec="doc", matka="doc"))
+kod, out = kontrola(P(o))
+ma("všetky povolené kľúče istoty → bez chyby", "neznámy kľúč" not in out, out)
 o = dict(ZAKLAD)
 o[2] = dict(ZAKLAD[2], st="fam")
 kod, out = kontrola(P(o))

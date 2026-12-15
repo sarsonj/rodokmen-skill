@@ -6,6 +6,23 @@ dá v repozitári **Watch → Custom → Releases**.
 
 Projekt založený staršou verziou Claude sám ponúkne aktualizovať (pozná to podľa súboru `VERZE`).
 
+## 0.18.4 – 15. 12. 2026
+
+Opravy z auditu: ochrana žijúcich v roku výročia, bezpečnejšie SFTP, jasné pravidlá, čo je doložené a prečítané.
+
+- **Ochrana žijúcich – hranice rokov:** porovnáva sa len rok, preto lehoty (dieťa do 18, narodený pred menej než 100 rokmi,
+  v GEDCOM-e aj 30 rokov od úmrtia) platia do konca roku, v ktorom sa dovŕšia. Doteraz bol 17-ročný pred narodeninami
+  na webe ako dospelý.
+- **Nahratie cez SFTP:** `--prijmi-kluc` potrebuje odtlačok od hostingu (`--prijmi-kluc SHA256:…`) a kľúč uloží len pri presnej
+  zhode. Doteraz prijal akýkoľvek kľúč, ktorý server pri druhom spustení predložil. Samotné `--prijmi-kluc` skončí chybou.
+- **Istota údajov (`istota`):** zapisuje sa pri každom náleze (SKILL.md, krok 5.6) – bez nej `uloha.py` nikdy nepovedala
+  VYRIEŠENÁ a doložený údaj ponúkala hľadať znova. `kontrola_plus.py` hlási neznámy kľúč (`krst` namiesto `krest`) ako chybu,
+  krok 0 hovorí, čo robiť pri každom stave úlohy.
+- **Záporný výsledok pomocníka:** jedno pravidlo – ani úsek s dokladom nie je „prejdený“, kým rozhodujúci stĺpec neprečíta
+  hlavný model. Zapisuje sa s `kto=pomocnik`, `rozsah.py zostava` také snímky vypíše v osobitnom riadku.
+- **Druhé čítanie naslepo:** jediné miesto určuje, kedy je povinné (`matriky.md`): priamy predok pred `istota` `doc` a rozpor
+  vysvetľovaný chybou pisára; pri bočných osobách nie. Kým chýba, údaj je `prob`; staršie `doc` sa hromadne neznižujú.
+
 ## 0.18.3 – 15. 12. 2026
 
 Ďalšie opravy z auditu: dáta sa potichu neprepíšu, presnejšia ochrana žijúcich.

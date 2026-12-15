@@ -512,6 +512,9 @@ def test_slovenske_vzory():
         ev = [e for e in (ge.parse_fact(x, ge.Places({})) for x in f) if e]
         return ge.is_protected({"y": y, "f": list(f), "st": "doc"}, ev, 2026, **kw)
     ok("„† 14. februára 2011“ pri nar. 1925 je nedávne úmrtie = chránený", chr_("* 1925", "† 14. februára 2011 Holice, rakovina"))
+    # audit 008, E10: v roku výročia ešte chránený
+    ok("nar. 1926 bez úmrtia v roku 2026 chránený, nar. 1925 nie", chr_("* 1926") and not chr_("* 1925"))
+    ok("† 1996 v roku 2026 chránený, † 1995 nie", chr_("* 1890", "† 3. 5. 1996") and not chr_("* 1890", "† 3. 5. 1995"))
     ok("„† 14. februára 1950“ nie je chránený", not chr_("* 1890", "† 14. februára 1950 Holice"))
     ok("„† ?“ bez roku narodenia: rozhodne odhad z potomkov", chr_("", "† ?", horna=None) and not chr_("", "† ?", horna=1800))
     ok("„† manžel Karel 1980“ nie je úmrtie osoby nar. 1950", chr_("* 1950", "† manžel Karel 1980"))

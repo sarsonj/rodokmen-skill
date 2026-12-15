@@ -46,7 +46,8 @@ P = {
   Novák"`); `varianty=[…]` – ďalšie tvary mena v zápisoch (web ich ukáže, hľadanie a kontroly ich poznajú).
   `hore=["* 1850 Holice", "† 1900 Holice"]` – ručná oprava hornej časti stránky (inak ju vyberie `tools/vitalne.py`).
   `note` môže byť aj zoznam oddielov `[("Pôvod", "text"), ("Otvorené otázky", ["odrážka", "odrážka"])]`.
-- `istota=dict(krest=…, narozeni=…, snatek=…, umrti=…, otec=…, matka=…)` – nepovinné (ck-pedigree): istota **jednotlivých**
+- `istota=dict(krest=…, narozeni=…, snatek=…, umrti=…, otec=…, matka=…)` – (ck-pedigree) píš pri každom náleze; iné kľúče
+  nie sú (`kontrola_plus.py` ich hlási ako chybu – pozor, `uloha.py` má úlohy `krst`, `sobas`, `umrtie`): istota **jednotlivých**
   údajov tými istými hodnotami ako `st`. `st` hovorí o osobe ako celku, `istota` o tom, čo presne je doložené – napr.
   krst doc, ale otec len prob. `otec`/`matka` = istota väzby dieťa → rodič (číta ju `kontrola_plus.py` a `uloha.py`).
   Doložený údaj neprenášaj na celú vetvu: doložený praprarodič za neistým spojením je stále neistý predok.
@@ -265,7 +266,8 @@ počtom. `--obrazky` vypíše všetko po zápisoch. Poznámka osoby môže byť 
 | súhrn „N doložených osôb je oddelených neistým spojením“ (`--vsetko` = zoznam) | doložená osoba za neistým spojením rodič – dieťa: istota vetvy je len taká, ako jej najslabší článok |
 
 Sila spojenia dieťa → rodič: pole `istota` dieťaťa – `istota=dict(otec="doc", matka="prob")` (hodnoty `doc`, `prob`,
-`fam`, `mh`, `unk`; ďalšie kľúče ako `narozeni`, `snatek`, `umrti` slúžia na poznámku o istote jednotlivých údajov).
+`fam`, `mh`, `unk`; kľúče `narozeni`, `krest`, `snatek`, `umrti` hovoria o istote jednotlivých údajov a číta ich `uloha.py`;
+iný kľúč alebo hodnota = **CHYBA**).
 Bez poľa `istota` sa berie stav `st` rodiča; údaj rodiny (`fam`) pri rodičoch a starých rodičoch (čísla do 15) platí
 ako spoľahlivý. Odpojené vetvy (chýbajúce dieťa) hlási `kontrola.py`.
 

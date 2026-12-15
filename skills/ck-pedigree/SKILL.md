@@ -88,7 +88,9 @@ pramene mimo ČR: `reference/metodika.md`.
 
 Základná slučka pre každú osobu:
 0. **Pred hľadaním over, či úloha nie je hotová:** `python3 -I tools/uloha.py <osoba> krst|sobas|umrtie|rodicia` a pri
-   knihe, ktorú už niekto otváral, `tools/rozsah.py zostava <zväzok> <od> <do>` (`reference/metodika.md` → Evidencia pátrania).
+   knihe, ktorú už niekto otváral, `tools/rozsah.py zostava <zväzok> <od> <do>` (`reference/metodika.md` → Evidencia pátrania). Podľa stavu:
+   VYRIEŠENÁ → nehľadaj. OVERIŤ → nehľadaj v knihe, otvor zápis, ktorý nástroj vypísal: patrí osobe → doplň `istota` (krok 5.6),
+   nepatrí alebo je to sporné → karta kandidátov. ČIASTOČNE HOTOVÁ → hľadaj len to, čo chýba (vypísané dôvody). OTVORENÁ → hľadaj.
 1. **Vyber cieľ a začni od najmladšieho zápisu.** Vezmi najmladšieho predka bez dokladu a hľadaj jeho **najmladšiu
    známu udalosť**: úmrtie (v 20. storočí uvádza dátum a miesto narodenia aj rodičov), potom sobáš (rodičia a bydlisko oboch
    snúbencov), a až z nich krst. **Nikdy nehľadaj krst naslepo** po stovkách snímok bez registra, keď je známe
@@ -116,11 +118,15 @@ Základná slučka pre každú osobu:
       snímky ako `casti`) a `python3 -I tools/vyrez_davka.py pracovni/vyrezy.json` – výrezy, rámčeky a jedna montáž
       `pracovni/vyrezy_montaz.jpg` na kontrolu (pozri ju celú; chybný výrez oprav jednotlivo).
    5. prepis originálu a slovenský preklad do `data/prepisy.json` (neisté miesta „(?)“, nečitateľné „[…]“),
-   6. osobu/osoby do `data/osoby.py` (`f` fakty, `r` kľúč zápisu, `st="doc"`), súrodencov a príbuzných krstných rodičov do `SIDE`;
+   6. osobu/osoby do `data/osoby.py` (`f` fakty, `r` kľúč zápisu, `st="doc"`, `istota`), súrodencov a príbuzných krstných rodičov do `SIDE`;
+      **`istota`** = čo presne tento zápis dokladá, kľúče len `narozeni`, `krest`, `snatek`, `umrti`, `otec`, `matka` (bez nej
+      `uloha.py` nikdy nepovie VYRIEŠENÁ): krst `istota=dict(krest="doc", otec="doc", matka="doc")` (s dátumom narodenia aj `narozeni`), sobáš `snatek`, úmrtie `umrti`;
+      `otec`/`matka` len keď ich zápis menuje a je isté, že ide o osoby 2k a 2k+1, inak `prob`. Pri priamom predkovi daj `doc`
+      až po **druhom čítaní naslepo** (kedy je povinné: `reference/matriky.md` → Druhé čítanie naslepo), dovtedy `prob`;
       kľúč zápisu k existujúcej osobe pridaj `python3 -I tools/zapis.py odkaz <číslo osoby | časť mena zo SIDE> <kľúč>`.
    Nová obec predkov → `tools/mista.py pridej "Obec"` (mapa), nový pradedo alebo prababka (8–15) → rod do `LINES`.
 6. **Zapíš hľadanie do denníka** `data/research_log.md` – aj neúspešné, s rozsahom (ktoré roky / snímky si prešiel)
-   a pri neúspešnom, či s dokladom, alebo len orientačne (Pomocníci nižšie). Rozsah zapisuj v troch kategóriách
+   a pri neúspešnom, kto čítal a či s dokladom, alebo len orientačne (Pomocníci nižšie). Rozsah zapisuj v troch kategóriách
    (prečítané celé / len náhľad / nie v indexe) a každé čítanie aj do evidencie: `python3 -I tools/rozsah.py pridaj …`.
    **Zjavne súvisiaci výskyt** po ceste (zriedkavé priezvisko rodu, rovnaký dom, meno z rodinného rozprávania) zapíš do
    výsledku so snímkou – je to stopa, nie doklad. Keď sa hľadanie zasekne, prejdi denník práve kvôli takým stopám.
@@ -220,13 +226,13 @@ v 46 %. **Najdrahší model (Fable) len s výslovným súhlasom používateľa.*
 - **Záporný výsledok pomocníka („prešiel som snímky 20–60, nie je tam“) nie je hotový výsledok** – chybné „nie je“ skryje
   predka natrvalo. Prijmi ho len s dokladom: pri každej snímke prvé a posledné meno a rozsah dátumov, čítané vo zväčšení
   (celá strana zmenšená na obrazovku nestačí); nadväzujúce úseky nech sa o snímku prekrývajú. Do zadania mu napíš štruktúru
-  prameňa (čo je v ktorom stĺpci, či je register len zomrelých, alebo spoločný). V denníku rozlíš úsek prejdený
-  **s dokladom** a len **orientačne** – „už prejdené, znova nehľadať“ platí len pre prvý.
+  prameňa (čo je v ktorom stĺpci, či je register len zomrelých, alebo spoločný). Do evidencie ho
+  zapíš s `kto=pomocnik`: s dokladom `typ=mena` alebo `cele`, bez dokladu `typ=nahlad`. Ani úsek s dokladom **nie je „prejdené“** –
+  tým sa stane, až keď rozhodujúci stĺpec prečítaš sám (`reference/metodika.md` → Záporný výsledok pomocníka).
 - **Ich čítanie vždy over sám na snímke** (`python3 -I tools/overit.py <snímka> x0,y0,x1,y1 pracovni/over`, zlomky
   0–1, rozdelí zápis na dve čitateľné polovice), skôr než ho zapíšeš ako `doc`. Používateľovi to vysvetli správne: je to rovnaký
   model, ide o princíp štyroch očí – pomocník nemá kontext (dve rodiny rovnakého mena v dedine).
-- **Druhé čítanie naslepo:** pri zápisoch priamych predkov a skôr, než údaj zapíšeš ako `doc`, urob druhé čítanie
-  naslepo (`reference/matriky.md` → Druhé čítanie naslepo).
+- **Druhé čítanie naslepo:** kedy je povinné a ako sa robí, je len v `reference/matriky.md` → Druhé čítanie naslepo.
 - **Výrezy cez pomocníka (ck-pedigree):** po väčšej dávke snímok môže pomocník nájsť zápisy na snímkach
   a pripraviť `pracovni/vyrezy.json` (súradnice; píše len do `pracovni/`); ty spustíš `tools/vyrez_davka.py` a skontroluješ
   montáž – obrázky snímok tak nezaťažia tvoj kontext. Pri podobných zápisoch na jednej strane (dve Anny) kontroluj

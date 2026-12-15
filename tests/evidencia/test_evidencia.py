@@ -61,16 +61,21 @@ try:
     kod, out = spust(tmp, "tools/rozsah.py", "zostava", "aron_1", "8", "20")
     ma("zostava: cele len 10–12", "cele     10–12" in out, out)
     ma("zostava: 50 % a pomocník nie sú „cele“ (mena 13–14)", "mena     13–14" in out, out)
+    ma("zostava: úsek len od pomocníka označí (audit 008, N6)", "len pomocník (neoverené – nie je prejdené): " in out, out)
     ma("zostava: len časť snímky = cele-cast", "cele-cast 15" in out, out)
     ma("zostava: stĺpce vypíše zvlášť", "stĺpce   18 (len: kmotri)" in out, out)
     ma("zostava: index a náhľad", "index    16" in out and "nahlad   17" in out, out)
     ma("zostava: NEPREČÍTANÉ 8–9, 19–20", "NEPREČÍTANÉ 8–9, 19–20" in out, out)
+    ma("zostava: len pomocník = 14", "nie je prejdené): 14\n" in out, out)
     kod, out = spust(tmp, "tools/rozsah.py", "zostava", "aron_1", "8", "20", "--stlpec", "kmotri")
     ma("--stlpec kmotri: prečítané 10–12 a 18", "prečítané                  10–12, 18" in out, out)
     ma("--stlpec kmotri: pomocník zvlášť, ďalší krok sn. 8", "len pomocník (neoverené)   14" in out
        and "Ďalší krok: snímka 8" in out, out)
     kod, out = spust(tmp, "tools/rozsah.py", "vypis", "aron_1")
     ma("vypis ukáže záznamy aj stĺpce", out.count("aron_1") == 7 and "stĺpce: kmotri" in out, out)
+    spust(tmp, *R, "snimky=14", "typ=mena", "stlpce=kmotri")                        # ja: iný stĺpec → stále len pomocník
+    kod, out = spust(tmp, "tools/rozsah.py", "zostava", "aron_1", "14", "14")
+    ma("zostava: môj iný stĺpec neoverí čítanie pomocníka", "nie je prejdené): 14\n" in out, out)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
@@ -92,6 +97,7 @@ try:
     ma("farnosť obce z faktov, neoverená označená", "farnosť: Holice" in out and "NEOVERENÉ" in out, out)
     kod, out = spust(tmp, "tools/uloha.py", "16", "krst")
     ma("krst bez istoty, ale zhoda mena so zápisom → OVERIŤ", "STAV ÚLOHY: OVERIŤ" in out, out)
+    ma("OVERIŤ povie, čo do istoty zapísať (audit 008, N5)", "zapíš istota=dict(krest=…)" in out, out)
     kod, out = spust(tmp, "tools/uloha.py", "8", "umrtie")
     ma("úmrtie bez údajov → OTVORENÁ", "STAV ÚLOHY: OTVORENÁ" in out, out)
     kod, out = spust(tmp, "tools/uloha.py", "8", "rodicia")

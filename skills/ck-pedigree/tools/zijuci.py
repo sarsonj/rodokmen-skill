@@ -35,6 +35,7 @@ import datetime, json, os, re, sys, unicodedata
 
 REZIMY = ("vypnuta", "plna", "vyberova")
 ZNACKA = ("žijúci", "žijúca", "žijúce", "žijící", "žijíci")
+# Porovnáva sa len rok, nie deň: v roku osemnástych (stých) narodenín nevieme, či už boli – preto pri oboch „<=“, nie „<“.
 LIVING_YEARS, CHILD_YEARS = 100, 18
 PRIBUZNY_YEARS = 150         # bočná osoba bez roku pri osobe narodenej pred menej ako 150 rokmi môže žiť (jej dieťa, vnúča)
 VYNIMKA = ("celé údaje",)   # poznámka „Celé údaje – súhlas <kto, dátum>“ = výnimka v režime plna
@@ -237,8 +238,8 @@ def rozbor(P, SIDE, cfg, rok=None, same=None):
         polozky.append((f"pri {s.get('k')}: {s.get('n', '')}", z, ys, died, bez, s.get("t"), s.get("k"), len_zaklad, ("S", i)))
     for popis, z, ys, died, bez, note, k_pri, len_zaklad, ident in polozky:
         ys_ok = [y for y in ys if y <= rok]
-        mlady = [y for y in ys_ok if rok - y < LIVING_YEARS]
-        if not died and any(rok - y < CHILD_YEARS for y in ys_ok):
+        mlady = [y for y in ys_ok if rok - y <= LIVING_YEARS]
+        if not died and any(rok - y <= CHILD_YEARS for y in ys_ok):
             res["deti"].append((popis, f"nar. {max(ys_ok)}, bez úmrtia", len_zaklad))
             res["web"].add(ident)
         vynimka = _text(note).strip().lower().startswith(VYNIMKA)
@@ -256,7 +257,7 @@ def rozbor(P, SIDE, cfg, rok=None, same=None):
         if k_pri is None and rezim == "plna" and not ys and not died and not z and not vynimka:
             # priamy predok bez rozpoznaného roku narodenia a bez úmrtia: chrániť, kým sa nedá vylúčiť, že žije
             horna = horna_hranica(ident[1], P[ident[1]], rok_P, same)
-            if horna is None or rok - horna < LIVING_YEARS:
+            if horna is None or rok - horna <= LIVING_YEARS:
                 res["chranene"].append((popis, "bez rozpoznaného roku narodenia a bez úmrtia"))
                 res["web"].add(ident)
                 res["nejasne"].append((popis, "bez rozpoznaného roku narodenia a bez úmrtia – na webe len meno; "
@@ -375,7 +376,7 @@ def ocisti_web(P, SIDE, docs, recs, hypotezy, cfg, same=None, rezim=None, rok=No
     vyradit = (chranene - ostatne) & set(recs)
     for key in (chranene & ostatne) & set(recs):
         roky = [int(r) for r in re.findall(r"(?<!\d)" + ROK + r"(?!\d)", str(recs[key].get("date", "")))]
-        if not roky or rok - max(roky) < LIVING_YEARS:
+        if not roky or rok - max(roky) <= LIVING_YEARS:
             vyradit.add(key)
             sprava["zapisy_spolocne"].append(key)
     sprava["zapisy_spolocne"].sort()
