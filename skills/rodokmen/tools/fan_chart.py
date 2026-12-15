@@ -48,6 +48,14 @@ def years(y):
     ys = re.findall(r"\d{4}", y)
     if not ys:
         return ""
+    if y.startswith("*"):
+        # „* 1826“, „* asi 1700“, „* asi 1652–1657“ (rozmezí narození) → jen narození, odhad se značkou ≈;
+        # „* asi 1633 – † 1716“ (za pomlčkou úmrtí) → celý život jako „≈1633–1716“
+        body = y[1:].strip()
+        h, d, t = body.partition("–")
+        if not (d and "†" in t):
+            return "* " + ("≈" if re.match(r"^(asi|≈)", body) else "") + ys[0]
+        y = (h + "–" + t.replace("†", "")).strip()
     approx = "≈" if re.match(r"^(asi|≈)", y) else ""
     head, dash, tail = y.partition("–")
     if y.startswith(("?", "†")) or (dash and not re.search(r"\d", head)) or re.match(r"po\b", y):
@@ -55,8 +63,6 @@ def years(y):
         if re.search(r"\bpo\b", tail or y):
             return "žil " + ys[-1]
         return "† " + ("před " if "před" in y else "") + ys[-1]
-    if y.startswith("*"):
-        return "* " + ys[0]
     if len(ys) == 1:
         return approx + ys[0] + ("–?" if dash else "")
     second = "?" if "před" in tail else ("po " if re.search(r"\bpo\b", tail) else "") + \
