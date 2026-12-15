@@ -291,6 +291,9 @@ def main():
     ochrana = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--ochrana=")), None)
     if "--ochrana" in sys.argv:   # „--ochrana plna“ s medzerou by sa potichu ignorovalo a platilo by nastavenie z web.json
         sys.exit("CHYBA: režim ochrany píš s rovná sa: --ochrana=plna | --ochrana=vyberova | --ochrana=vypnuta")
+    otvoreny = zijuci.otvoreny_bez_ochrany(cfg, ochrana)
+    if otvoreny and "--nasazeni" in sys.argv:
+        sys.exit(f"CHYBA: {otvoreny}")
     try:
         P, SIDE, docs_cfg, recs, ochr = zijuci.ocisti_web(P, SIDE, docs_cfg, recs, ns["HYPOTEZY"], cfg, SAME, ochrana)
     except ValueError as e:

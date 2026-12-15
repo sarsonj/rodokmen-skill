@@ -583,6 +583,12 @@ zväzok, výstup JavaScriptu bez parametrov v Claude in Chrome).
   v nemeckom a latinskom tvare.
 
 ## FamilySearch (cez prihlásený prehliadač používateľa)
+- **Tempo (jediné miesto, kde je určené):** FamilySearch je archív s vlastným tempom, nie platená služba – ale ide cez účet
+  používateľa, preto opatrne. Brzda tu neplatí (prehliadač), strážiš sa sám:
+  - **snímky** (otvorenie v prehliadači, `$dist` aj panel Image Index): po jednej, aspoň 5 s medzi nimi, pri listovaní 10 s;
+  - **hľadanie v indexe** (stránka aj JSON API): dopyty jeden po druhom, aspoň 2 s medzi nimi;
+  - žiadne súbežné dopyty (`Promise.all`), žiadne sťahovanie celých kníh; pri HTTP 429 alebo 403 hneď skonči
+    a zapíš `python3 -I tools/slusne.py zastav www.familysearch.org "HTTP 429 v prehliadači"`.
 - Prihlásenie je potrebné aj na hľadanie v indexoch. České matriky tam takmer zindexované nie sú (Slovensko áno, hlavne krsty).
 - Len keď ho má používateľ otvorený a sám ponúkne. Z kontextu stránky sa dá volať JSON API
   `https://www.familysearch.org/service/search/hr/v2/personas?q.surname=…&q.givenName=…&q.fatherGivenName=…&count=20`
@@ -593,7 +599,7 @@ zväzok, výstup JavaScriptu bez parametrov v Claude in Chrome).
 - Snímky filmu (DGS): zoznam cez `POST /search/filmdatainfo/image-data` s `{"type":"film-data","args":{"dgsNum":"00…","state":{"i":"0"},"locale":"cs"}}`
   (`images[]` = ARK). Snímka: `https://www.familysearch.org/service/records/storage/deepzoomcloud/dz/v1/<ARK 3:1:…>/$dist`
   (plné rozlíšenie), malé náhľady `…/image_files/8/0_0.jpg`. **Po ~1000 rýchlych požiadavkách príde HTTP 429** a blokácia
-  na desiatky minút – sťahuj len konkrétne snímky, nanajvýš pár za sekundu, hromadné prechádzanie kníh nerob.
+  na desiatky minút – sťahuj len konkrétne snímky, tempom vyššie.
 - **Slovensko** (zbierka „Slovakia Church and Synagogue Books 1592–1935“; bez účtu FamilySearch to nejde):
   1. **Fara:** katalóg `https://www.familysearch.org/search/catalog/results?q.keywords=Farský úrad <obec>` (tiež
      „Grécko-katolícka …“, „Evanjelická …“). Nájde aj fary celého okolia – v zátvorke za farou je obec, pod ktorou ich
@@ -644,7 +650,7 @@ zväzok, výstup JavaScriptu bez parametrov v Claude in Chrome).
   Staršie knihy fary môžu byť v **inom waypointe** (ark ukáže iný film) – pred záverom „staršie nie sú“ hľadaj v indexe
   záznamy fary z rokov pred začiatkom známej knihy. FS má aj knihy, ktoré archívny portál nemá online (nespracované fondy).
 - **Panel „Image Index“ ako text:** `[...document.querySelectorAll('table tr')].map(r => r.innerText)` vypíše indexované
-  zápisy snímky (~10 s na snímku, desiatky snímok za pár minút; filter regexom na priezviská, zhody potom zväčši).
+  zápisy snímky (~10 s na snímku; filter regexom na priezviská, zhody potom zväčši).
   Len knihy s indexom; sobáše pred ~1830 a úmrtia často indexované nie sú. Po zatvorení „X“ ostáva panel zatvorený aj na
   ďalších snímkach a skript vráti prázdno (vyzerá to ako „bez indexu“) – otvor snímku priamo cez ark URL a skontroluj počet
   `table tr`. Snímky „Correction“ / „Intentionally refilmed / Soiled document“ sú duplikáty bez indexu – pohľadom ich
@@ -656,7 +662,7 @@ zväzok, výstup JavaScriptu bez parametrov v Claude in Chrome).
   `q.spouseGivenName`, `q.fatherGivenName`, `q.motherGivenName`, `q.anyPlace`, `q.anyDate.from/to`,
   `q.deathLikeDate.from/to`, `count`. Sumárne `results` (10000) je nespoľahlivé – filtruj lokálne. Najstaršie výskyty rodu
   v celej zbierke: presné priezvisko s hviezdičkou (`q.surname=Nov*&q.surname.exact=on`) a rozsah rokov. 2–4 dopyty na jedno
-  volanie JS (inak timeout 45 s). Výsledok s `?`, `&`, `=` rozšírenie blokuje („BLOCKED: Cookie/query string data“) –
+  volanie JS, po jednom s pauzou 2 s (inak timeout 45 s). Výsledok s `?`, `&`, `=` rozšírenie blokuje („BLOCKED: Cookie/query string data“) –
   v návratovom texte ich nahraď medzerou. Výsledok obsahuje ark snímky (`3:1:…`): otvor a prečítaj zápis.
 - **Sobáš** má dátum v `gedcomx.relationships[].facts`, nie v `persons[].facts` – filter podľa faktov osoby ho nezobrazí
   (vyzerá, že sobáše nie sú indexované). Miesto býva historické alebo len „Slovensko, Czechoslovakia“ (tak ho `q.anyPlace`
@@ -734,9 +740,8 @@ Nástroje pre ne hotové nie sú. Postupuj takto a výsledok zapíš do `STAV.md
 - Akcia `zoom` s `save_to_disk` ukladá **zmenšený** súbor, ak zadáš `scale` – na výrez vždy bez `scale`; myš odsuň mimo obraz.
   Prehliadač neukladá do projektu (súbory idú do `~/Downloads`, kam Claude Code nemusí mať prístup – na macOS ochrana
   súkromia) – exporty nech používateľ ukladá rovno do priečinka projektu.
-- Pomocníci s prehliadačom: platí SKILL.md – na jeden archív najviac jeden (na MZA a archívoch s ostrými limitmi radšej
-  žiadny). Keď v jednom prehliadači pracuje viac pomocníkov na rôznych portáloch, každý nech si vytvorí vlastnú kartu
-  a vo všetkých volaniach uvádza jej `tabId` – inak si karty prepisujú. Po stovkách požiadaviek portál zablokuje (HTTP 503).
+- Pomocníci s prehliadačom: kedy smú a koľkí, určuje tabuľka v SKILL.md → Pomocníci. Pomocník s prehliadačom nech si vytvorí
+  vlastnú kartu a vo všetkých volaniach uvádza jej `tabId` – inak si ju s tebou alebo s používateľom prepisujete. Po stovkách požiadaviek portál zablokuje (HTTP 503).
 - Dlhý beh s prehliadačom: záznam relácie narastá (snímky obrazovky) a môže zhodiť počítač. Každý nález zapíš hneď do
   denníka (a do gitu) a beh delí na kratšie relácie (napr. nová každé 2–3 h).
 - **Nominatim** (cez `slusne.py curl`) nájde všetky malé osady rovnakého mena v kraji – pomôže určiť obec z neúplného čítania

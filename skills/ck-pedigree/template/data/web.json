@@ -3,6 +3,7 @@
  "popis": "",
  "zapati": "Vytvorené pomocou ck-pedigree z rodinných dokumentov a digitalizovaných matrík štátnych archívov",
  "kontakt": {"jmeno": "", "email": ""},
+ "ochrana_zijucich": "plna",
  "prihlaseni": {
   "uvod": "Tento web je len pre rodinu a príbuzných.",
   "otazka": "",

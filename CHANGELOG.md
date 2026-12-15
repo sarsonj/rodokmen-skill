@@ -6,6 +6,22 @@ dá v repozitári **Watch → Custom → Releases**.
 
 Projekt založený staršou verziou Claude sám ponúkne aktualizovať (pozná to podľa súboru `VERZE`).
 
+## 0.18.5 – 15. 12. 2026
+
+Opravy z auditu: otvorený web len s plnou ochranou žijúcich, jasné pravidlá pre nočný beh, pomocníkov a FamilySearch.
+
+- **Samostatný (nočný) beh:** kroky 1–5 zápisu nálezu sa robia hneď, krok 6 (`osoby.py`) je len návrh. Do gitu sa v behu
+  ukladá bez pýtania, len na počítači používateľa; návrhy a priebeh cez `git add -f`, lebo `pracovni/` git vynecháva.
+- **Pomocníci:** jedna tabuľka v SKILL.md, koľko ich smie byť a kde. Na archívoch s vlastným obmedzením v prehliadači žiadny,
+  inde najviac jeden s prehliadačom naraz.
+- **FamilySearch:** jedno tempo (`portaly.md`): snímky po jednej, aspoň 5 s (pri listovaní 10 s), hľadanie v indexe aspoň 2 s,
+  nič súbežne. Doteraz tam bolo aj „pár za sekundu“.
+- **Ochrana žijúcich – otvorený web:** web bez rodinnej otázky (`prihlaseni.otevreny`) sa dá nasadiť len s
+  `"ochrana_zijucich": "plna"`. Inak `npm run data -- --nasazeni` aj `nasadit_ftp.py` skončia chybou a `kontrola.py` upozorní;
+  `nasadit_ftp.py` pri otvorenom webe odmietne aj build starší než údaje.
+- **Ochrana žijúcich – nový projekt** má v `web.json` `"plna"`. Existujúcim projektom sa nič nemení (chýbajúce nastavenie =
+  `vypnuta`). Návody hovoria jednotne, kto o miernejšej ochrane rozhoduje, a upozorňujú, že prihlasovacia odpoveď je v gite.
+
 ## 0.18.4 – 15. 12. 2026
 
 Opravy z auditu: ochrana žijúcich v roku výročia, bezpečnejšie SFTP, jasné pravidlá, čo je doložené a prečítané.

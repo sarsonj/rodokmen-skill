@@ -163,7 +163,13 @@ def kontrola_pred(dist):
         koniec(f"V {dist} nie je hotový web – najprv: cd web && npm run data -- --nasazeni && npm run build")
     web = json.load(open(os.path.join(ROOT, "data", "web.json"), encoding="utf-8-sig"))
     otvoreny = bool((web.get("prihlaseni") or {}).get("otevreny"))
-    if not otvoreny:
+    if otvoreny:   # otvorený web len s plnou ochranou žijúcich (tools/zijuci.py)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import zijuci
+        chyba = zijuci.otvoreny_bez_ochrany(web)
+        if chyba:
+            koniec("CHYBA: " + chyba)
+    else:
         ht = os.path.join(dist, ".htaccess")
         if not os.path.isfile(ht) or "rodokmen=" not in open(ht, encoding="utf-8").read():
             koniec("CHYBA: v priečinku webu chýba .htaccess s rodinnou otázkou – na serveri by bol web verejný.\n"
@@ -173,6 +179,9 @@ def kontrola_pred(dist):
     data = os.path.join(ROOT, "data")
     zmeny = [os.path.getmtime(os.path.join(data, f)) for f in os.listdir(data) if f.endswith((".py", ".json"))]
     if zmeny and max(zmeny) > os.path.getmtime(os.path.join(dist, "index.html")):
+        if otvoreny:   # starší web mohol vzniknúť ešte bez ochrany žijúcich
+            koniec("CHYBA: údaje alebo nastavenie v data/ sú novšie než hotový web a web je otvorený komukoľvek. "
+                   "Najprv: cd web && npm run data -- --nasazeni && npm run build")
         print("POZOR: údaje v data/ sú novšie než hotový web – nahrávam starší stav. Aktuálny web: "
               "cd web && npm run data -- --nasazeni && npm run build")
     return otvoreny

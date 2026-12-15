@@ -106,9 +106,10 @@ Základná slučka pre každú osobu:
 4. **Stiahni snímku** do `pracovni/<svazek>/` a nechaj ju tam – pred ďalším sťahovaním sa pozri, či ju už nemáš.
    Nájdi zápis, **prečítaj ho sám zo snímky** (priblíž si výrez v plnom rozlíšení). Kde `portaly.md` ukladanie zakazuje
    (SOA Třeboň), nič nesťahuj ani neukladaj – čítaj priamo v prehliadači.
-5. **Zapíš nález** (vždy všetkých 6 krokov, aj keď to zdržuje; **jediná výnimka:** kde `portaly.md` ukladanie snímok
-   zakazuje – SOA Třeboň – je zápis zatiaľ bez výrezu a rámčeka, teda bez krokov 3 a 4: snímku pridaj do zoznamu pre
-   používateľa cez `tools/trebon_rucne.py pridaj` a kroky 3 a 4 doplň, keď ju stiahne):
+5. **Zapíš nález** (vždy všetkých 6 krokov, aj keď to zdržuje). **Výnimky sú len dve:** (a) kde `portaly.md` ukladanie
+   snímok zakazuje – SOA Třeboň – je zápis zatiaľ bez výrezu a rámčeka, teda bez krokov 3 a 4: snímku pridaj do zoznamu pre
+   používateľa cez `tools/trebon_rucne.py pridaj` a kroky 3 a 4 doplň, keď ju stiahne; (b) v samostatnom (nočnom) behu je
+   krok 6 len návrh (Organizácia práce → Samostatný beh):
    1. zväzok do `data/svazky.json` (ARON: `python3 -I tools/aron_img.py <apu> svazek`, inak `tools/zapis.py svazky`),
    2. zápis do `data/zaznamy.json` (kľúč = popisný názov, napr. `holice_krest_jan_novak_1890`; odkaz na snímku) cez `tools/zapis.py`,
    3. výrez: `python3 -I tools/vyrez.py pracovni/<stránka>.jpg <kľúč> x0,y0,x1,y1` (zlomky 0–1 strany; veľkoryso – celý zápis s hlavičkou stĺpcov a okrajovými poznámkami;
@@ -199,14 +200,14 @@ pre každý web pre všetky procesy na počítači.
   spojeniach za sebou web zastaví (počíta ich spoločne pre nástroje, `slusne.py curl` aj skripty). Prepni na iný archív alebo prácu. Kontrolu certifikátu nikdy nevypínaj, pri uplynutom len počkaj.
 - **V prehliadači brzda neplatí, strážiš sa sám:** pri cielenom hľadaní (konkrétna snímka, register) aspoň 5 s medzi
   stránkami, pri listovaní stránku po stránke 10 s; ak má archív v `portaly.md` vlastné tempo, platí to. Na jednom
-  archíve len jeden prehliadač, žiadni pomocníci, žiadne súbežné dopyty (`Promise.all`) ani slučky cez celé zväzky.
+  archíve len jeden prehliadač (pomocníci: tabuľka v časti Pomocníci), žiadne súbežné dopyty (`Promise.all`) ani slučky cez celé zväzky.
   Postupnú slučku `fetch` len pre snímky, ktoré naozaj čítaš, a len tam, kde ju `portaly.md` pri archíve uvádza.
 - **Archív môže zablokovať aj prehliadač** (403 po stovkách snímok za deň). Keď sa snímka nenačíta alebo stránka hlási
   chybu, pozri sa do sieťových požiadaviek prehliadača. Pri 403, 429 alebo 503 hneď skonči, zapíš to brzde
   (`python3 -I tools/slusne.py zastav <web> "HTTP 403 v prohlížeči"` – zastaví aj skripty a pomocníkov), povedz to
   používateľovi a na tom archíve v ten deň už nepokračuj. Keď nejde ani prehliadač, nech používateľ snímku uloží sám do
   `pracovni/` a pošle adresu stránky (z nej je kniha a číslo snímky pre `odkaz`).
-- **Na jeden archív najviac jeden pomocník.** Viac projektov na jednom počítači má jednu IP adresu.
+- **Viac projektov na jednom počítači má jednu IP adresu** – na jednom archíve nech pracuje naraz len jeden.
 - **Vyrovnávacia pamäť obrázkov:** čo sa stiahne cez brzdu, uloží sa a nabudúce sa vezme z disku (`tools/cache.py`, spoločná pre
   všetky projekty; `cache.py stav` ukáže úsporu). Snímky eBadatelny ukladaj z prehliadača (`portaly.md`).
 
@@ -217,6 +218,15 @@ inú vetvu alebo archív (jedno kolo ≈ 15–25 nových predkov). Stojí veľa 
 **nikdy lacnejší** (Sonnet, Haiku) – ani na čítanie, ani na iné úlohy. V jednom projekte mal lacnejší model pri prvom
 čítaní chybu v kľúčovom údaji asi dvakrát častejšie (23 % proti 11 % zápisov) a zápisy čítané len lacnejším pomocníkom
 v 46 %. **Najdrahší model (Fable) len s výslovným súhlasom používateľa.** Overenie na snímke a zápis do dát robíš ty.
+- **Koľko pomocníkov a kde (jediné miesto, kde je to určené):**
+
+  | Ako sa pramene čítajú | Pomocníci |
+  |---|---|
+  | nástrojom bez prehliadača (ARON, Porta fontium, Matricula, ANNO…) alebo zo snímok, ktoré už sú na disku | spolu 2–4; na jeden archív najviac jeden, snímky z disku bez tohto obmedzenia |
+  | v prehliadači na archíve s vlastným obmedzením: SOA Třeboň, SOA Praha, MZA Brno, ZA Opava, AHMP (nový katalóg) a každý, pri ktorom to píše `portaly.md`; platené služby (MyHeritage…) | **žiadny** – čítaš sám |
+  | v prehliadači inde (napr. FamilySearch) | najviac **jeden** s prehliadačom naraz, vo vlastnej karte; ty vtedy na tom istom portáli nepracuješ |
+
+  Dávaj prednosť prvému riadku. Keď nevieš, kam portál patrí, platí druhý.
 - Presné zadanie: zväzok, snímky, koho hľadať, formát výsledku (kľúč, snímka, súradnice zápisu, prepis), technické
   pasce z `reference/matriky.md` a pravidlá brzdy (sieť len cez `tools/slusne.py`, pri hláške „zastavený“ skončiť
   a ohlásiť). Nech pri každej prejdenej snímke napíše, čo na nej skutočne prečítal (rok, prvé meno), a spomenie aj zjavne
@@ -239,8 +249,7 @@ v 46 %. **Najdrahší model (Fable) len s výslovným súhlasom používateľa.*
   pozorne; rozhodnutia o dátach, čítanie ťažkého písma a denník nedeleguj. Na jednotlivé príkazy pomocníka nespúšťaj
   (réžia je desaťtisíce tokenov) – na to sú skripty (`po_zmene.py`, `vyrez_davka.py`).
 - Na zle čitateľné knihy (kurent 1. polovice 19. storočia, vyblednuté snímky) pomocníkov nepúšťaj, alebo im daj presnú
-  snímku; ARON a Porta fontium zvládajú dobre. Prehliadač môže mať naraz len jeden pomocník, preto dávaj prednosť
-  nástrojom bez prehliadača.
+  snímku; ARON a Porta fontium zvládajú dobre.
 
 ### Kedy prestať
 Línia končí, keď matriky mlčia (nemanželské dieťa bez otca, zhorené knihy, chýbajúce zväzky) alebo keď si
@@ -258,13 +267,18 @@ Pri dlhom projekte (stovky osôb, desiatky relácií) sa ľahko stratí, čo pla
   vyriešené ani to, čo používateľ odložil.
 - **`STAV.md` → Rozpracované** drž krátke (posledných 3–5 krokov); staršie presuň do `data/STAV_archiv.md`.
 - **Samostatný (nočný) beh** – keď používateľ povie „pracuj do rána“ alebo „bez otázok“: pracuj do určeného času bez
-  otázok; otázky a sporné miesta zapisuj do `pracovni/otazky.md` (nie do chatu) a ráno ich predlož. Dáta osôb
-  (`osoby.py`) počas behu nemeň – nálezy zapíš ako návrhy. Pri blokácii archívu (403/429/503) na ňom skonči a pokračuj
+  otázok; otázky a sporné miesta zapisuj do `pracovni/otazky.md` (nie do chatu) a ráno ich predlož. **Nález
+  počas behu:** kroky 1–5 (zväzok, zápis, výrez, rámček, prepis) zapíš hneď ako inokedy, krok 6 nie – `osoby.py`
+  (osoby, `SIDE`, `LINES`, odkazy `r`, `istota`) počas behu nemeň a zmenu napíš ako návrh s kľúčom zápisu. Upozornenie
+  `kontrola.py` „necituje ho žiadna osoba“ je dovtedy v poriadku. Pri blokácii archívu (403/429/503) na ňom skonči a pokračuj
   inou prácou zo zadania. Ak používateľ chce pokračovať, kým je čo čítať, neskonči, kým zostáva čitateľný prameň
   (aj bez indexu, aj s malou šancou); pri úplnom vyčerpaní vymenuj, čo presne je prečítané.
 - **Priebežný záznam dlhého behu:** po každej dokončenej snímke (najneskôr po ~5) pridaj riadok do
   `pracovni/<beh>/priebeh.md`: čas · kniha · snímka · čo je prečítané (strana, stĺpce) · nálezy · ďalšia snímka.
-  Denník a `tools/rozsah.py` po úsekoch, uloženie do gitu aspoň raz za hodinu. Po prerušení (pád počítača, koniec
+  Denník a `tools/rozsah.py` po úsekoch, uloženie do gitu aspoň raz za hodinu **bez pýtania** –
+  povedz to používateľovi pred behom; ukladáš len do gitu na jeho počítači, nikdy `git push`. Pridávaj len súbory behu:
+  `git add data/ vyrezy/<kľúč>.jpg zdroje/<kľúč>.jpg` a zvlášť `git add -f pracovni/otazky.md pracovni/<beh>/priebeh.md`
+  (priečinok `pracovni/` git vynecháva, bez `-f` by sa návrhy ani priebeh neuložili; snímky z neho nepridávaj). Po prerušení (pád počítača, koniec
   relácie) pokračuj od posledného riadku a prvou vetou povedz, odkiaľ.
 - **Limit používania:** dlhé behy a pomocníci míňajú limit predplatného. Pred veľkým kolom sa opýtaj, či a do akej
   hranice smieš pokračovať; ak má používateľ stavový riadok, ktorý čerpanie ukladá do súboru, priebežne ho sleduj.
@@ -290,8 +304,9 @@ Podrobne `reference/web.md`. V skratke:
    http://localhost:4321 – ukáž používateľovi. Ak si potom web púšťa sám (`npm run nahled`), svoj náhľad predtým ukonči. V cloudovom
    prostredí (claude.ai) localhost neuvidí – pošli mu snímky stránok alebo nasaď náhľad.
 2. Nastav `data/web.json`: názov, úvod, kontakt, **prihlasovaciu otázku a odpoveď** (web je len pre rodinu) a **ochranu
-   žijúcich** – opýtaj sa používateľa: vypnutá (web ukáže všetko), plná alebo výberová (`ochrana_zijucich`,
-   `reference/soukromi.md`); deti do 18 rokov web skryje vždy.
+   žijúcich** (`ochrana_zijucich`, `reference/soukromi.md`): nový projekt má plnú. Miernejšiu (výberová, vypnutá = web
+   ukáže všetko) nastav, len keď si ju používateľ výslovne zvolí a web má rodinnú otázku; web otvorený komukoľvek
+   smie mať len plnú (inak nasadenie skončí chybou). Deti do 18 rokov web skryje vždy.
 3. Po každej zmene dát: `npm run data && npm run build` (alebo `python3 -I tools/po_zmene.py` – aj kontroly). Hlášky `POZOR: nefunkčný odkaz` oprav hneď. Po väčšom kole
    skontroluj aj texty úvodu vo `web.json` (`uvod`, `zajimavosti_na_uvodu`) – zastarávajú.
    **Historické udalosti (ck-pedigree):** stránka osoby má zbalenú sekciu s udalosťami sveta a strednej Európy počas
@@ -327,8 +342,10 @@ pripomeň používateľovi, že ich môže poslať správcovi skillu:
   automatické prechádzanie stoviek záznamov vedie k **zablokovaniu účtu**. Čítaj len to, čo používateľ otvorí, alebo čo potrebuješ jednotlivo.
 - Nezadávaj za používateľa heslá, platobné údaje, nerieš CAPTCHA, nekupuj predplatné.
 - Neobchádzaj brzdu `tools/slusne.py` ani blokáciu archívu.
-- Nedávaj na web podrobnosti o žijúcich ľuďoch bez ich súhlasu.
-- Neprepisuj dáta bez zálohy v gite; po väčšom kroku navrhni uloženie – **konkrétne súbory kroku**
+- Nedávaj na web podrobnosti o žijúcich ľuďoch nad rámec ochrany, ktorú zvolil majiteľ projektu; pri miernejšej než plnej
+  mu pripomeň, nech sa žijúcich opýta. Na web otvorený komukoľvek podrobnosti nepatria bez súhlasu samotných ľudí.
+- Neprepisuj dáta bez zálohy v gite; po väčšom kroku navrhni uloženie (v samostatnom behu ukladaj sám, pozri Organizácia
+  práce) – **konkrétne súbory kroku**
   (`git add data/ vyrezy/<kľúč>.jpg zdroje/<kľúč>.jpg … && git commit -m "…"`), nie `git add -A` ani `git add .`:
   v projekte môžu ležať osobné exporty, `.env` s heslami a pracovné súbory (ck-pedigree).
 

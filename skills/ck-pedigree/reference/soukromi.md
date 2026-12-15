@@ -13,8 +13,13 @@
 - Matričné údaje staršie ako lehoty sú verejné, ale ohľaduplnosť platí aj pre ne (zbytočne nezosmiešňovať).
 
 ## Ochrana žijúcich na webe
-Rozhoduje majiteľ projektu – pri nastavení webu sa ho opýtaj a odpoveď zapíš do `data/web.json` → `ochrana_zijucich`:
-- `"vypnuta"` (predvolené, aj keď nastavenie chýba) – web ukáže všetko, čo je v dátach.
+Rozhoduje majiteľ projektu, nastavenie je v `data/web.json` → `ochrana_zijucich`. **Nový projekt má `"plna"`**; staršiemu
+projektu, kde nastavenie chýba, platí `"vypnuta"` ako doteraz – opýtaj sa ho. Miernejší režim nastav len na jeho výslovné
+želanie a pripomeň mu, nech sa žijúcich opýta, či s tým súhlasia.
+**Web otvorený komukoľvek** (`prihlaseni.otevreny`) sa dá nasadiť len s `"plna"`: `npm run data -- --nasazeni` (teda každé
+nasadenie) aj `nasadit_ftp.py` inak skončia chybou a `kontrola.py` na to upozorní. Podrobnosti o žijúcom tam smú byť len
+s jeho vlastným súhlasom (výnimka nižšie). Ochrana neprepisuje voľný text – pred otvorením prejdi `kontrola.py --zijuci`.
+- `"vypnuta"` – web ukáže všetko, čo je v dátach.
 - `"plna"` – chránená je osoba so značkou „Žijúci…“ a osoba narodená pred menej ako 100 rokmi bez známeho úmrtia.
   Výnimka so súhlasom: poznámka (text bočnej osoby) začína „Celé údaje – súhlas <kto, dátum>“.
 - `"vyberova"` – chránené len osoby so značkou „Žijúci…“.
@@ -50,17 +55,21 @@ v zaujímavostiach, v príbehu, v archívnych dotazoch a v denníku (`research_l
 4. Kontakt na webe – chce tam používateľ svoj e-mail?
 Až potom zverejni (`npm run nasadit-cloudflare`, kto má web na Netlify, `npm run nasadit` – pozri `web.md`).
 
-## Platené a cudzie služby (MyHeritage, Ancestry, Geni, FamilySearch)
+## Platené a cudzie služby (MyHeritage, Ancestry, Geni)
 - Prihlásenie, platby a predplatné rieši **len používateľ**. Skúšobná verzia sa po skončení automaticky platí – pripomeň,
   kedy končí a kde ju zrušiť.
 - **Žiadne hromadné prechádzanie ani sťahovanie.** Skutočná skúsenosť: automatické stiahnutie ~180 záznamov z MyHeritage
   viedlo k zablokovaniu účtu „kvůli možnému zneužití“ – uprostred platenej skúšobnej doby. Čítaj len jednotlivé záznamy,
   ktoré sú potrebné, tempom človeka; radšej požiadaj používateľa o export (GEDCOM) alebo o konkrétne stránky.
-- Údaje odtiaľto majú stav `mh` a vždy sa overujú v matrikách.
+- Údaje odtiaľto majú stav `mh` a vždy sa overujú v matrikách. To platí aj pre rodinné stromy na FamilySearch.
+- **FamilySearch** je inak archív s vlastným tempom (účet je zadarmo, prihlasuje sa len používateľ): tempo aj postup určuje
+  `portaly.md` → FamilySearch.
 
 ## Archívne portály
-Sú zadarmo a verejné, ale servery majú obmedzené sily: sťahuj len snímky, ktoré naozaj čítaš, žiadne celé zväzky naraz,
-paralelne maximálne pár požiadaviek. Citácia vždy až na úroveň snímky (aby sa to dalo skontrolovať).
+Sú zadarmo a verejné, ale servery majú obmedzené sily: sťahuj len snímky, ktoré naozaj čítaš, žiadne celé zväzky.
+V prehliadači nikdy súbežné dopyty, tempo podľa SKILL.md → Šetrne k archívom; nástrojom ho stráži brzda. Citácia vždy až na úroveň snímky (aby sa to dalo skontrolovať).
 
 ## Dáta v gite a zdieľanie
 Projekt obsahuje osobné údaje rodiny. Keď ho používateľ chce mať na GitHube, tak **len ako súkromné (private) repo**.
+V `data/web.json` je aj odpoveď na prihlasovaciu otázku v čitateľnej podobe a zostáva v histórii gitu: kto vidí projekt,
+dostane sa na web. Keď sa projekt dostal k niekomu, kto na web nemá, zmeň otázku aj odpoveď a web nasaď znova.

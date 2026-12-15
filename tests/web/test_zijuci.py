@@ -176,6 +176,8 @@ try:
                            encoding="utf-8")
         return r, (json.load(open(site_path, encoding="utf-8")) if r.returncode == 0 else None)
 
+    ma("nový projekt má v šablóne plnú ochranu", cfg.pop("ochrana_zijucich", None) == "plna")
+    json.dump(cfg, open(web_json, "w", encoding="utf-8"), ensure_ascii=False)
     r, bez = export()
     ma("ukážka bez nastavenia: export prebehne", r.returncode == 0, r.stdout + r.stderr)
     json.dump(dict(cfg, ochrana_zijucich="vypnuta"), open(web_json, "w", encoding="utf-8"), ensure_ascii=False)
@@ -210,6 +212,23 @@ try:
     r, vyp = export()
     ema = [s for p in vyp["people"].values() for s in p["side"] if s["name"].startswith("Ema")]
     ma("vypnuta: dieťa do 18 rokov len „Meno (* rok)“", ema == [dict(name="Ema Nováková (* 2015)", text="", records=[])], ema)
+    # otvorený web (audit 008, N11): nasadiť sa dá len s plnou ochranou
+    otv = dict(cfg, prihlaseni=dict(otevreny=True))
+    for rez, args, smie in ((None, (), False), ("vypnuta", (), False), ("vyberova", (), False), ("plna", (), True),
+                            ("plna", ("--ochrana=vypnuta",), False), (None, ("--ochrana=plna",), True)):
+        json.dump(dict(otv, **({"ochrana_zijucich": rez} if rez else {})), open(web_json, "w", encoding="utf-8"),
+                  ensure_ascii=False)
+        r, _ = export("--nasazeni", *args)
+        ma(f"otvorený web, ochrana {rez} {args}: nasadenie {'prejde' if smie else 'skončí chybou'}",
+           (r.returncode == 0) is smie and (smie or "otvorený komukoľvek" in r.stderr), r.stdout + r.stderr)
+    json.dump(otv, open(web_json, "w", encoding="utf-8"), ensure_ascii=False)
+    r, _ = export()
+    ma("otvorený web bez ochrany: miestny náhľad ide", r.returncode == 0, r.stdout + r.stderr)
+    r = subprocess.run(PY + [os.path.join(d, "tools", "kontrola.py")], capture_output=True, text=True, encoding="utf-8")
+    ma("kontrola upozorní na otvorený web bez ochrany", "otvorený komukoľvek" in r.stdout, r.stdout[-800:])
+    json.dump(cfg, open(web_json, "w", encoding="utf-8"), ensure_ascii=False)
+    r, _ = export("--nasazeni")
+    ma("web s rodinnou otázkou a vypnutou ochranou sa dá nasadiť", r.returncode == 0, r.stdout + r.stderr)
     json.dump(dict(cfg, ochrana_zijucich="plnaa"), open(web_json, "w", encoding="utf-8"), ensure_ascii=False)
     r, _ = export()
     ma("preklep v nastavení: export sa zastaví", r.returncode != 0 and "ochrana_zijucich" in (r.stdout + r.stderr),

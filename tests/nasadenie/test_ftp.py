@@ -99,6 +99,19 @@ try:
     for zly in ("--skusobné", "--skusobne=1", "nahraj"):
         r = spust(tmp, zly)
         ma(f"neznámy prepínač „{zly}“ → stop, nič sa nespustí", r.returncode == 2 and "Neznámy prepínač" in r.vystup, r.vystup)
+    # otvorený web (audit 008, N11): len s plnou ochranou žijúcich a nie zo staršieho buildu
+    shutil.copy(os.path.join(TOOLS, "zijuci.py"), os.path.join(tmp, "tools"))
+    wj = os.path.join(tmp, "data", "web.json")
+    for rezim, smie in ((None, False), ("vypnuta", False), ("vyberova", False), ("plna", True)):
+        json.dump(dict(prihlaseni=dict(otevreny=True), **({"ochrana_zijucich": rezim} if rezim else {})),
+                  open(wj, "w", encoding="utf-8"))
+        os.utime(wj, (time.time() - 3600, time.time() - 3600))
+        r = spust(tmp, "--skusobne")
+        ma(f"otvorený web, ochrana {rezim}: {'prejde' if smie else 'stop'}", (r.returncode == 0) is smie
+           and (smie or "otvorený komukoľvek" in r.vystup), r.vystup)
+    os.utime(wj, (time.time() + 60, time.time() + 60))
+    r = spust(tmp, "--skusobne")
+    ma("otvorený web: nastavenie novšie než build → stop", r.returncode != 0 and "novšie než hotový web" in r.vystup, r.vystup)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

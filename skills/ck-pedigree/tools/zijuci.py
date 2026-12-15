@@ -20,6 +20,8 @@ Nastavenie v data/web.json:  "ochrana_zijucich": "vypnuta" | "plna" | "vyberova"
               (vylúči to potomok v línii narodený dosť dávno, vlastný sobáš alebo iný rok v poli y)
   vyberova  – chránené len osoby so značkou „Žijúci…“ (poznámka osoby, začiatok textu bočnej osoby)
 GEDCOM sa týmto nastavením neriadi (ged_export.py má vlastné voľby).
+Nový projekt má v šablóne „plna“. Web otvorený komukoľvek (prihlaseni.otevreny) sa dá nasadiť len s „plna“
+(otvoreny_bez_ochrany – volá export_web.py --nasazeni, nasadit_ftp.py a kontrola.py).
 
 Rok narodenia sa berie len za „*“ (pri „* asi 1700–1715“ neskorší rok) alebo ako prvý rok rozpätia „A–B“ v poli y
 a v zátvorke za menom bočnej osoby; roky za ×, ∞, „svedok“ a iné sa neberú. Vo fakte narodenia („* Chrudim,
@@ -72,6 +74,23 @@ def nastavenie(cfg):
         return None, (f"web.json „ochrana_zijucich“: {json.dumps(r, ensure_ascii=False)} – povolené je len "
                       + ", ".join(f"„{x}“" for x in REZIMY))
     return r.strip(), None
+
+
+def otvoreny_bez_ochrany(cfg, rezim=None):
+    """Text chyby, keď je web otvorený komukoľvek (prihlaseni.otevreny) a ochrana žijúcich nie je plná; inak None.
+
+    rezim = jednorazové prepísanie nastavenia (export_web.py --ochrana=…)."""
+    if not isinstance(cfg, dict):
+        return None
+    login = cfg.get("prihlaseni")
+    if not (isinstance(login, dict) and login.get("otevreny")):
+        return None
+    r, chyba = nastavenie(dict(cfg, ochrana_zijucich=rezim) if rezim is not None else cfg)
+    if chyba or r == "plna":
+        return None     # zlé nastavenie hlási nastavenie()
+    return (f"web je otvorený komukoľvek (web.json prihlaseni.otevreny), ale ochrana žijúcich je „{r}“ – údaje žijúcich "
+            "by videl celý internet. Nastav \"ochrana_zijucich\": \"plna\", alebo web zavri rodinnou otázkou "
+            "(prihlaseni.otazka a odpoved, bez otevreny).")
 
 
 def _text(note):

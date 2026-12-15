@@ -527,6 +527,9 @@ def main():
         err += _e
         warn += _w
         info += _i
+        _o = zijuci.otvoreny_bez_ochrany(jload("web.json", {}))
+        if _o:
+            warn.append(f"ŽIJÚCI: {_o} Nasadenie dovtedy skončí chybou.")
 
     # Strážca siete (hook v .claude/settings.json) sa nespustí, keď Python v hooku na tomto počítači nie je – typicky po
     # prenose projektu z macOS na Windows („python3“ je tam len zástupca z Microsoft Store) alebo na iný počítač.

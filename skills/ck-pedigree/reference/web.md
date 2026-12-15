@@ -30,6 +30,7 @@ Náhľad spúšťaj na pozadí a používateľovi pošli odkaz. Vzhľad si over 
  "popis": "Popis pre vyhľadávače a zdieľanie (web je ale noindex).",
  "zapati": "Vytvorené pomocou ck-pedigree z digitalizovaných matrík SOA Zámrsk (portál ARON)",
  "kontakt": {"jmeno": "Petrovi", "email": "petr@example.cz"},
+ "ochrana_zijucich": "plna",
  "prihlaseni": {"uvod": "Tento web je len pre rodinu.", "otazka": "Ako sa volal pes u babky v Holiciach?", "odpoved": "Alík"},
  "uvod": {"nadtitul": "Rodina Novákovcov · Rodokmeň a rodinný archív", "nadpis": "Kováči z Holíc.\nJedenásť generácií.",
           "odstavce": ["2–3 vety, ktoré zaujmú"], "foto": "klic_obrazku_vo_vyrezoch", "foto_popis": "…"},
@@ -62,7 +63,8 @@ Náhľad spúšťaj na pozadí a používateľovi pošli odkaz. Vzhľad si over 
   a samotné symboly nejdú). Na serveri aj v cookie prehliadača je len jej odtlačok (SHA-256),
   samotná odpoveď sa nikam neukladá. Krátku alebo bežnú odpoveď (meno, obec) však ide z odtlačku uhádnuť skúšaním,
   preto nech ju používateľ nepoužíva ako heslo inde. Bez odpovede nasadenie (`npm run nasadit-cloudflare`, `nasadit`, `deploy-caprover`)
-  skončí chybou; otvorený web len výslovne cez `"otevreny": true` v `prihlaseni`.
+  skončí chybou; otvorený web len výslovne cez `"otevreny": true` v `prihlaseni`
+  a len s `"ochrana_zijucich": "plna"` (inak nasadenie tiež skončí chybou).
   Je to ľahká ochrana proti náhodným návštevníkom, nie bankové zabezpečenie – citlivé veci na web nepatria.
 - `uvod.foto` = kľúč obrázka vo `vyrezy/` (ulož cez `vyrez.py`).
 - `pribeh`: `menu` a `tlacitko` pomenuj podľa hlavného rodu („Príbeh Novákovcov“), `rod` = číslo rodu (8–15).
@@ -70,7 +72,7 @@ Náhľad spúšťaj na pozadí a používateľovi pošli odkaz. Vzhľad si over 
 - Šablóna `web.json` je prázdna – názov nastav hneď, ako poznáš priezvisko východiskovej osoby (`kontrola.py` hlási zvyšky ukážky).
 - `citlive_schvaleno`: zoznam úryvkov textu, ktoré používateľ na webe schválil (napr. `["oběsil se ve stodole"]`) –
   `kontrola.py` ich potom nehlási ako `CITLIVÉ`. Úryvok musí obsahovať hlásené slovo; keď sa text zmení, hlási sa znova.
-- `ochrana_zijucich`: `"vypnuta"` (predvolené, aj keď kľúč chýba), `"plna"` alebo `"vyberova"` – čo web ukáže o žijúcich
+- `ochrana_zijucich`: `"plna"` (v novom projekte), `"vyberova"` alebo `"vypnuta"` (aj keď kľúč chýba – staršie projekty) – čo web ukáže o žijúcich
   (`soukromi.md` → Ochrana žijúcich na webe). Iná hodnota je chyba a export sa zastaví. Na skúšku bez zmeny nastavenia:
   `python3 -I tools/export_web.py --ochrana=plna`; čo sa skryje a kde je meno chránenej osoby vo voľnom texte:
   `python3 -I tools/kontrola.py --zijuci`.
