@@ -6,6 +6,25 @@ dá v repozitári **Watch → Custom → Releases**.
 
 Projekt založený staršou verziou Claude sám ponúkne aktualizovať (pozná to podľa súboru `VERZE`).
 
+## 0.18.6 – 15. 12. 2026
+
+Opravy z auditu: AHMP len v prehliadači, preklepy v príkazoch sa už neignorujú potichu, presnejší zápis pri menovcoch a farnostiach.
+
+- **AHMP (Praha) len v prehliadači:** starý katalóg skončil 30. 11. 2026, návody už nástroje `ahmp_*` neponúkajú (zostávajú
+  len s hláškou). `mapa_knihy.py ahmp` hneď povie, že mapu treba zložiť zo snímok obrazovky (`soubory`). Doplnený tvar odkazu
+  na snímku v novom katalógu a postup pri starých odkazoch v dátach (nemazať, prepísať až po overení presmerovania).
+- **Preklepy sa už neignorujú potichu:** `kontrola.py` odmietne neznámy prepínač (`--zijici` berie ako `--zijuci`),
+  `mista.py` prijme aj `pridaj` a neznámy príkaz odmietne, `rozsah.py zostava` odmietne obrátený alebo nečíselný rozsah
+  (doteraz „NEPREČÍTANÉ –“, teda ako by bolo všetko prečítané).
+- **`zapis.py odkaz` pri menovcoch v `SIDE`:** presná zhoda mena (aj bez diakritiky) má prednosť; menovcov zacieliš
+  tvarom `<k>:<meno>` alebo `id:<id>`, hláška vypíše `k` a `id` kandidátov.
+- **`zapis.py farnosti` a `smaz farnosti`:** pri obci s viacerými obdobiami bez zadaného obdobia odmietnu a obdobia vypíšu
+  (doteraz zmenili či zmazali prvú položku).
+- **`ged_import.py --osoby`:** východisková žena dostane `sex="F"`; žena zapísaná v strome ako manžel (`HUSB`) sa stane
+  matkou a nástroj na to upozorní.
+- **Poznámky pre správcu a príspevky:** presnejšie, čo odstrániť (mená a obce predkov, cesty v počítači, adresa webu…);
+  issue ani pull request Claude neodosiela sám, bez pokynu nezakladá vzdialený repozitár ani nerobí `git push`.
+
 ## 0.18.5 – 15. 12. 2026
 
 Opravy z auditu: otvorený web len s plnou ochranou žijúcich, jasné pravidlá pre nočný beh, pomocníkov a FamilySearch.

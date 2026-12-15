@@ -4,7 +4,7 @@ Knihy zoradené po dedinách).
 
 Použitie (z koreňa projektu):
   mapa_knihy.py <archiv> <kniha> <od> <do> [krok] [voľby]
-    archiv  = aron (kniha = apu_id), pf (Porta fontium, kniha ako pri portafontium.py), ahmp (kniha = XID)
+    archiv  = aron (kniha = apu_id), pf (Porta fontium, kniha ako pri portafontium.py); AHMP len v prehliadači → soubory
     od, do  = rozsah snímok, krok = každá koľká snímka (predvolene 10)
   mapa_knihy.py soubory <obrázok> [<obrázok> …] [voľby]   -> to isté zo snímok, ktoré už máš (aj snímky obrazovky)
 
@@ -62,6 +62,10 @@ def pismo():
 PISMO = pismo()
 
 
+AHMP_KONIEC = ("AHMP: starý katalóg skončil 30. 11. 2026, nový je len v prehliadači – mapu zlož zo snímok obrazovky: "
+               "mapa_knihy.py soubory pracovni/x_*.png (reference/portaly.md, AHMP)")
+
+
 def _pocet(n, jeden, dva, vela):
     """„1 snímka“, „3 snímky“, „5 snímok“ – slovenský tvar podľa počtu (1 / 2–4 / 5+)."""
     return f"{n} " + (jeden if n == 1 else dva if 2 <= n <= 4 else vela)
@@ -74,10 +78,8 @@ def stahni(archiv, kniha, n, vyrez, ostre, out):
         cmd = ["aron_img.py", kniha, str(n), "1" if ostre else "2", out, v]
     elif archiv == "pf":
         cmd = ["portafontium.py", "snimek", kniha, str(n), out, v] + ([] if ostre else ["nahled"])
-    elif archiv == "ahmp":
-        cmd = ["ahmp_scan.py", kniha, str(n), out, "1" if ostre else "2", v]
     else:
-        sys.exit(f"neznámy archív „{archiv}“ – aron, pf, ahmp alebo soubory")
+        sys.exit(f"neznámy archív „{archiv}“ – aron, pf alebo soubory")
     r = subprocess.run([sys.executable, "-I", "-X", "utf8", os.path.join(TOOLS, cmd[0]), *cmd[1:]],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode == 3:   # brzda: archiv nás zastavil – nic dalšího nestahovat
@@ -191,6 +193,8 @@ def main(a):
             rest.append(a[i]); i += 1
     if not rest:
         sys.exit(__doc__)
+    if rest[0] == "ahmp":   # pred hľadaním ImageMagicku – hláška má platiť aj bez neho
+        sys.exit(AHMP_KONIEC)
     M = magick()
     if sloupce:
         return main_sloupce(M, rest, vyrez, sloupce, out)

@@ -11,7 +11,7 @@ do `.venv-obrazky` v projekte (jednorazovo, potrebuje internet). Ručne: `python
   .venv-obrazky/bin/python -m pip install pillow`. Inštaláciu ImageMagicku potom už neskúšaj znova. Bez ImageMagicku
 ide aj `aron_img.py` (snímky z ARONu: zmenšenie, výrez aj skladanie dlaždíc cez Pillow; plné rozlíšenie bez výrezu
 uloží sken bez úprav a nepotrebuje nič) a výrezy z medzipamäte (`cache.py`, napr. Portafontium). Niektoré ďalšie
-nástroje (mapa knihy, eBadatelna, AHMP, SOA Litoměřice) ImageMagick zatiaľ potrebujú.
+nástroje (mapa knihy, eBadatelna, SOA Litoměřice) ImageMagick zatiaľ potrebujú.
 Čo chýba, pomôž nainštalovať. Inštaláciu systémových vecí nechaj používateľa potvrdiť; interaktívne príkazy mu daj
 s predponou `!`, nech ich spustí sám.
 - **macOS:** Homebrew `brew install python node imagemagick git`.

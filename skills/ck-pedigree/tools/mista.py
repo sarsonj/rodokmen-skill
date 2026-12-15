@@ -116,6 +116,12 @@ def nejblizsi(name, cache):
 
 def main():
     cache = json.load(open(OUT, encoding="utf-8-sig")) if os.path.exists(OUT) else {}
+    if sys.argv[1:2] == ["pridaj"]:   # slovenský tvar ako v rozsah.py a trebon_rucne.py
+        sys.argv[1] = "pridej"
+    if len(sys.argv) > 1 and sys.argv[1] != "pridej" and not sys.argv[1].startswith("--"):
+        sys.exit(f"mista.py: neznámy príkaz „{sys.argv[1]}“ – pridať obec: mista.py pridej \"Obec\" (--help)")
+    if sys.argv[1:2] == ["pridej"] and len(sys.argv) < 3:
+        sys.exit('mista.py pridej potrebuje názov obce: mista.py pridej "Obec"')
     argv = sys.argv
     souradnice = None
     if "--souradnice" in argv:

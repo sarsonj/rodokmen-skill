@@ -407,10 +407,18 @@ def main():
         pridaj(sys.argv[2:])
     elif cmd == "vypis":
         vypis(sys.argv[2] if len(sys.argv) > 2 else None)
-    elif cmd == "zostava" and len(sys.argv) == 7 and sys.argv[5] == "--stlpec":
-        zostava_stlpec(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[6])
-    elif cmd == "zostava" and len(sys.argv) == 5:
-        zostava(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]))
+    elif cmd == "zostava" and (len(sys.argv) == 5 or len(sys.argv) == 7 and sys.argv[5] == "--stlpec"):
+        try:
+            od, do = int(sys.argv[3]), int(sys.argv[4])
+        except ValueError:
+            sys.exit(f"zostava: OD a DO musia byť čísla snímok, nie „{sys.argv[3]}“ a „{sys.argv[4]}“ "
+                     "(rozsah.py zostava svazok OD DO)")
+        if od > do:
+            sys.exit(f"zostava: OD ({od}) je väčšie ako DO ({do}) – zadaj rozsah od menšieho čísla, napr. {do} {od}")
+        if len(sys.argv) == 7:
+            zostava_stlpec(sys.argv[2], od, do, sys.argv[6])
+        else:
+            zostava(sys.argv[2], od, do)
     else:
         sys.exit(__doc__)
 

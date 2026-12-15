@@ -100,7 +100,7 @@ Základná slučka pre každú osobu:
    sobáše 75, úmrtia 30; `matriky.md` → Lehoty). Mladšie údaje sú na matričnom úrade – zápis starší ako lehota tam
    dostane ktokoľvek, mladší len rodina (`matriky.md` → Lehoty); zapíš do `data/archivni_dotazy.md`.
 3. **Nájdi zväzok**: podľa obce → farnosť → archív. ARON: `python3 -I tools/aron_search.py "Obec"`, SOA Plzeň:
-   `python3 -I tools/portafontium.py obec "Obec"`, Praha: `tools/ahmp_search.sh` (do 30. 11. 2026, potom prehliadač); SOA Praha, MZA Brno a SOA Třeboň
+   `python3 -I tools/portafontium.py obec "Obec"`; AHMP (Praha), SOA Praha, MZA Brno, SOA Třeboň a ZA Opava
    len v prehliadači, ostatné v `reference/portaly.md`. Sobáš hľadaj najskôr vo farnosti nevesty. Ak je k zväzku
    register, začni ním.
 4. **Stiahni snímku** do `pracovni/<svazek>/` a nechaj ju tam – pred ďalším sťahovaním sa pozri, či ju už nemáš.
@@ -258,7 +258,7 @@ vetvu. Priebežne aktualizuj `data/STAV.md` („Rozpracované“), aby sa dalo k
 
 ### Organizácia práce (ck-pedigree)
 Pri dlhom projekte (stovky osôb, desiatky relácií) sa ľahko stratí, čo platí a čo je otvorené. Preto:
-- **Trvalé pokyny používateľa sú len v `data/STAV.md` → Pravidla** (s dátumom a jeho slovami). Nový alebo zmenený pokyn
+- **Trvalé pokyny používateľa sú len v `data/STAV.md` → Pravidlá** (v starších projektoch „Pravidla“) (s dátumom a jeho slovami). Nový alebo zmenený pokyn
   zapíš hneď tam; pamäť Claude Code ich neopakuje, len odkazuje. Ak sa pokyn týka správania nástroja, poznač ho aj do
   `poznamky_pro_skill.md`.
 - **Jeden plán – `data/plan.md`.** Každú odloženú alebo navrhnutú úlohu zapíš hneď do správnej časti (krátke kroky, dlhé
@@ -330,11 +330,15 @@ fungovali, miesta, kde návod mlčal alebo radil zle, a čo používateľ chcel,
 technický postup, nie údaje o rodine.
 **Vo vhodnej chvíli** (po zverejnení webu, na konci veľkého kola, keď je v poznámkach niečo podstatné; nie stále)
 pripomeň používateľovi, že ich môže poslať správcovi skillu:
-1. Prejdi poznámky a odstráň alebo zovšeobecni osobné údaje.
+1. Prejdi poznámky a odstráň všetko, podľa čoho by sa dala rodina spoznať – nielen údaje o žijúcich: mená predkov aj
+   s obcami a rokmi, čísla domov, signatúry a odkazy na konkrétne zápisy, cesty v počítači (`/Users/<meno>/…`,
+   `C:\Users\<meno>\…`), adresu webu, hosting, e-maily a mená príbuzných. Nechaj len postup („v knihe N 1784–1820
+   sa poradie snímok…“).
 2. Vypíš ich do chatu celé, ako jeden blok na skopírovanie.
 3. Požiadaj používateľa, nech ich založí ako issue na **https://github.com/peter-pfeifer/ck-pedigree/issues/new** (stačí bezplatný účet; issues sú verejné,
    preto bez údajov o žijúcich ľuďoch) – správca užitočné zmeny rád zapracuje, aby ich mali aj ostatní; môže pripísať aj vlastné postrehy.
-**Nič sám neposielaj** (žiadny e-mail, formulár ani issue). Keď používateľ povie, že poslal, zapíš do
+**Nič sám neposielaj** (žiadny e-mail, formulár, issue ani pull request) a bez výslovného pokynu nezakladaj vzdialený
+repozitár ani nerob `git push`. Príspevok (issue, pull request do matriky-index) pripravíš ty, odošle ho používateľ. Keď používateľ povie, že poslal, zapíš do
 `poznamky_pro_skill.md` „odoslané <dátum>“ a ďalšie poznámky píš pod túto čiaru.
 
 ## Čo nikdy
@@ -363,7 +367,6 @@ a `zdroje/` (výrezy pre web / plné rozlíšenie), `dokumenty/` (originály od 
 | `aron_search.py`, `aron_img.py` | ARON (SOA Zámrsk): hľadanie zväzkov; snímka, trvalý odkaz, zápis zväzku |
 | `portafontium.py` | SOA Plzeň (Porta fontium) bez prehliadača |
 | `ebadatelna.py` | SOA Praha: trvalý odkaz, náhľad a výrez zo snímky uloženej z prehliadača (sťahovať nesmie) |
-| `ahmp_search.sh`, `ahmp_scan.py` | matriky Prahy (AHMP) – len do 30. 11. 2026, potom prehliadač (`portaly.md`) |
 | `policie_prihlasky.py` | pražské policajné prihlášky 1850–1914 |
 | `soal_zoomify.py` | snímka SOA Litoměřice (knihu nájdi v prehliadači); ZA Opava len v prehliadači (`portaly.md`) |
 | `matricula_dl.sh`, `matricula_batch.sh` | snímky z Matriculy (Rakúsko, Bavorsko, Poľsko…) |

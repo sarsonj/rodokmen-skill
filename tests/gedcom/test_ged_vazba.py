@@ -95,6 +95,29 @@ def test_kostra():
     ok("--osoby: kostra je platný Python", P, r.stdout + r.stderr)
     ok("--osoby: ged a uid u každé osoby", P and all(P[k].get("ged") == f"@I{i}@" and P[k].get("uid") == f"U{i}"
                                                      for k, i in ((1, 1), (2, 2), (3, 3), (4, 4), (5, 5))), P)
+    ok("--osoby: osoba 1 muž má sex='M'", P and P[1].get("sex") in (None, "M"), P.get(1))
+    shutil.rmtree(os.path.dirname(d), ignore_errors=True)
+
+
+def test_zena_a_poradie():
+    """Audit 008, E12: východisková žena dostane sex='F'; žena zapísaná ako HUSB sa stane matkou s upozornením."""
+    d = projekt(False)
+    strom = (STROM.replace("1 NAME Petr /Novák/", "1 NAME Petra /Nováková/\n1 SEX F")
+             .replace("1 NAME Josef Karel /Novák/", "1 NAME Josef Karel /Novák/\n1 SEX M")
+             .replace("1 NAME Eva /Nováková/", "1 NAME Eva /Nováková/\n1 SEX F")
+             .replace("0 @F1@ FAM\n1 HUSB @I2@\n1 WIFE @I3@", "0 @F1@ FAM\n1 HUSB @I3@\n1 WIFE @I2@"))
+    open(os.path.join(d, "dokumenty", "strom.ged"), "w", encoding="utf-8").write(strom)
+    r = spust(d, "ged_import.py", "dokumenty/strom.ged", "Petra Nováková", "--osoby")
+    ns = {}
+    try:
+        exec(r.stdout, ns)
+    except Exception as e:  # noqa: BLE001
+        ns = {"P": {}}
+    P = ns.get("P", {})
+    ok("E12: východisková žena má sex='F'", P.get(1, {}).get("sex") == "F", r.stdout[:400])
+    ok("E12: žena ako HUSB → matka (3), muž → otec (2)", P.get(2, {}).get("n", "").startswith("Josef")
+       and P.get(3, {}).get("n", "").startswith("Eva"), (P.get(2), P.get(3)))
+    ok("E12: upozornenie na prehodené pohlavie", "POZOR" in r.stderr and "HUSB" in r.stderr, r.stderr)
     shutil.rmtree(os.path.dirname(d), ignore_errors=True)
 
 
@@ -222,6 +245,7 @@ def test_rozdil():
 
 if __name__ == "__main__":
     test_kostra()
+    test_zena_a_poradie()
     test_ged_id_ukazka()
     test_ged_id_vyd()
     test_ged_id_dict()

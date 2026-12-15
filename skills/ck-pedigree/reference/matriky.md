@@ -84,8 +84,8 @@ dediny a sobáš bol v oddiele mestečka; dedina mala oddiel až na snímkach 38
    snímky). Dobrovoľnícke registre nie sú úplné – pri neúspechu čítaj oddiel dediny priamo.
    Kľúč písmeno/tom → dedina zistíš zo záhlaví strán; zostav si tabuľku do denníka.
 3. **Mapa knihy:** z každej 5.–30. snímky len horný pruh (názov dediny, rok) v malom rozlíšení, zlepiť pod seba s číslom
-   snímky → stavba celej knihy na jednom obrázku: `python3 -I tools/mapa_knihy.py aron|pf|ahmp <kniha> <od> <do> [krok]`
-   (pri archívoch len v prehliadači z uložených snímok obrazovky: `mapa_knihy.py soubory pracovni/x_*.png`). Potom v plnom
+   snímky → stavba celej knihy na jednom obrázku: `python3 -I tools/mapa_knihy.py aron|pf <kniha> <od> <do> [krok]`
+   (pri archívoch len v prehliadači – aj AHMP – z uložených snímok obrazovky: `mapa_knihy.py soubory pracovni/x_*.png`). Potom v plnom
    rozlíšení len oddiel hľadanej dediny. Mapu oddielov zapíš do denníka.
 4. **Montáž stĺpcov:** vnútri oddielu vyrež stĺpec s menami (ženích/nevesta, dieťa, dedina na okraji – aspoň 35 % šírky
    strany, užší odsekne mená) zo 4–8 snímok a zlep vedľa seba (`mapa_knihy.py … <od> <do> 1 --vedle --ostre --vyrez

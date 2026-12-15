@@ -9,7 +9,7 @@ Matriky sú online v ôsmich štátnych archívoch – podľa toho, **kde predko
 | SOA Plzeň | západné Čechy | Porta fontium – portafontium.eu | **áno – nástroj `portafontium.py`** |
 | SOA Třeboň | južné Čechy | digi.ceskearchivy.cz | **len čítať v prehliadači** – snímky sťahuje len používateľ (podmienky 11/2026, postup nižšie) |
 | SOA Litoměřice | severné Čechy | Digitální badatelna – digi.soalitomerice.cz | **čiastočne – `soal_zoomify.py`** (knihu nájdi v prehliadači) |
-| AHMP | hl. m. Praha | do 30. 11. 2026 katalog.ahmp.cz, potom Archivní katalog digi.ahmp.cz/pragapublica | **do 30. 11. 2026 `ahmp_search.sh`, `ahmp_scan.py`**, potom len v prehliadači (Claude in Chrome, postup ako ZA Opava) |
+| AHMP | hl. m. Praha | Archivní katalog digi.ahmp.cz/pragapublica (od 30. 11. 2026) | len v prehliadači (Claude in Chrome, postup ako ZA Opava); nástroje `ahmp_*` sú ukončené |
 | MZA Brno | južná Morava, sčasti Vysočina | Acta Publica – www.mza.cz/actapublica | **len v prehliadači** – snímka obrazovky priblíženého zápisu (postup nižšie) |
 | ZA Opava | severná Morava a Sliezsko, Olomoucko a Litovelsko | Digitální badatelna – digi.archives.cz/da/ | **len v prehliadači, Claude in Chrome** – snímka obrazovky priblíženého zápisu, celá snímka z medzipamäte prehliadača (postup nižšie; CAPTCHU rieši používateľ) |
 | Národní archiv | židovské matriky (HBMa), súpisy; pražské policajné prihlášky 1850–1914 | HBMa: VadeMeCum NA – vademecum.nacr.cz (Digitální badatelna → Matriky židovských náboženských obcí; stará adresa badatelna.eu už nepatrí archívu); digi.nacr.cz/prihlasky2 | prihlášky **áno – `policie_prihlasky.py`** |
@@ -236,13 +236,12 @@ Adresy pri nevyskúšaných portáloch over pri prvom použití (portály sa men
   nájsť, zapíš ako otvorený.
 - **Biely snímok 1728×1152 s čiernym rámom** je zástupný obrázok (chýba sken / prázdna strana), nie chyba servera.
 
-## AHMP Praha – do 30. 11. 2026 nástroje, potom len v prehliadači (Claude in Chrome)
-**Starý katalóg katalog.ahmp.cz archív 30. 11. 2026 ukončuje** (oznámenie na katalógu a na www.ahmp.cz, novinka
-z 25. 8. 2026); nástroje potom skončia hlásením. Dovtedy:
-- `bash tools/ahmp_search.sh "Smíchov"` → zväzky Sbírky matrik: popis | farnosť | (XID, id, počet snímok).
-- `python3 -I tools/ahmp_scan.py <XID> <snímka> pracovni/x.jpg [1] [x0,y0,x1,y1]` → snímka (1 = polovičné rozlíšenie).
-- Trvalý odkaz `https://katalog.ahmp.cz/pragapublica/permalink?xid=<XID>&scan=<N>` – archív sľubuje, že staré odkazy
-  presmeruje do nového katalógu (zatiaľ neoverené, či aj na rovnakú snímku).
+## AHMP Praha – len v prehliadači (Claude in Chrome)
+**Starý katalóg katalog.ahmp.cz archív 30. 11. 2026 ukončil.** Nástroje `ahmp_search.sh` a `ahmp_scan.py` (a `mapa_knihy.py`
+s archívom `ahmp`) preto len vypíšu hlásenie a odkážu sem – nespúšťaj ich. **Staré odkazy** `https://katalog.ahmp.cz/pragapublica/permalink?xid=<XID>&scan=<N>`
+v dátach nechaj, nemaž ani hromadne neprepisuj: archív sľúbil presmerovanie do nového katalógu. Keď sa k takému zápisu
+vrátiš, otvor odkaz v prehliadači; ak ukáže tú istú knihu a snímku (over signatúru a stranu), zapíš nový odkaz
+(`zapis.py zaznamy <kľúč> pracovni/x.json --sloucit` len s poľom `odkaz`), inak nechaj starý a do denníka zapíš, že nefunguje.
 
 **Nový Archivní katalog `https://digi.ahmp.cz/pragapublica/`** – rovnaký softvér ako ZA Opava (platí tamojší postup
 a pasce: `vysledekDetail` priamou adresou, `showZoomifySeparate`, tlačidlo „Uložit obrázek“ nefunguje). Nástroje
@@ -251,7 +250,13 @@ prehliadanie ako ZA Opava – platí tamojší odsek **Podmienky archívu** (vys
 inak číta používateľ sám a posiela snímky obrazovky). Pracuj v **Claude in Chrome** tempom človeka, len snímky, ktoré
 čítaš, žiadne dávky ani pomocníci; overenie v Chrome používateľa obvykle prebehne bez CAPTCHY (24. 11. 2026).
 Hľadanie: dlaždica **Matriky** (alebo „Sbírka matrik“ na úvodnej stránke) a obec
-v poli „Místo / Lokalita“; ID snímok a entitu zistíš ako pri ZA Opava. Čítaj zo **snímky obrazovky priblíženého
+v poli „Místo / Lokalita“; ID snímok a entitu zistíš ako pri ZA Opava.
+- **Zápis do dát:** zväzok cez `zapis.py svazky` (kľúč ako pri iných archívoch, napr. `ahmp_smichov_n_1890_1898`; do
+  `svazek` signatúra a názov z katalógu, do `url` trvalý odkaz zväzku). Do `odkaz` zápisu daj adresu snímky
+  `https://digi.ahmp.cz/pragapublica/showZoomifySeparate?imageNumberSeparate=N&myEntityUuid=<entita>&myImageUuid=<uuid>`
+  (jediná adresa, ktorá nezávisí od relácie – ako pri ZA Opava). Ak katalóg pri zväzku ukazuje tlačidlo trvalého odkazu,
+  daj do `url` ten. Tvar adries nového katalógu je odvodený od ZA Opava: pri prvom zápise ho over (otvor odkaz
+  v novej karte, ukáže tú istú snímku?) a poznatok zapíš do `poznamky_pro_skill.md`. Čítaj zo **snímky obrazovky priblíženého
 zápisu**; celú snímku poskladá `cache.py z-chromu` (dlaždice z `digi-images.ahmp.cz` drží Chrome len **1 hodinu** –
 skladaj hneď po prejdení stránky). Správnu farnosť nájdeš podľa zoznamov na https://www.ahmp.cz/index.html?mid=75
 (vnútorná Praha podľa čísla domu, vonkajšie obvody podľa obce); odkazy v nich vedú priamo na zväzky.
@@ -567,8 +572,9 @@ zväzok, výstup JavaScriptu bez parametrov v Claude in Chrome).
   prečítané okom či modelom, opravy OCR, výklady chýb pisára; web s hľadaním a JSON po obciach
   (`pe-pan.github.io/matriky-index/data/obce/<obec>.json`). Pokrýva len časť kníh.
 - **Pred čítaním knihy** sa pozri do súboru obce (ak existuje) – ušetrí to čítanie. Nález ber ako vodidlo a over na snímke.
-- Prečítané zápisy staršie než lehoty (100/75 rokov) môžeš používateľovi **ponúknuť na príspevok** do indexu; pull request
-  len s jeho výslovným súhlasom, formát podľa README repozitára.
+- Prečítané zápisy staršie než lehoty (100/75 rokov) môžeš používateľovi **ponúknuť na príspevok** do indexu (formát podľa
+  README repozitára). Súbory pripravíš ty; pull request odošle používateľ sám (alebo ty na jeho výslovný pokyn pre tento
+  príspevok). Ide verejne pod jeho účtom: žiadne údaje o žijúcich a nič mladšie než lehoty.
 
 ## FONTES – edície stredovekých prameňov (sources.cms.flu.cas.cz) (ck-pedigree)
 - Edície prameňov Filozofického ústavu AV ČR vrátane urbárov (napr. Urbář zboží rožmberského 1379). Hodí sa na „obce predkov

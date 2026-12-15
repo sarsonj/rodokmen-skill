@@ -28,6 +28,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 
 
+# Prepínače: preklep sa nesmie potichu ignorovať (napr. --zijici z ged_export.py = --zijuci tu)
+_ALIAS = {"--zijici": "--zijuci", "--zivi": "--zijuci", "--obrázky": "--obrazky"}
+sys.argv = [sys.argv[0]] + [_ALIAS.get(a, a) for a in sys.argv[1:]]
+_nezname = [a for a in sys.argv[1:] if a not in ("--obrazky", "--zijuci")]
+if _nezname:
+    sys.exit(f"kontrola.py: neznámy prepínač {' '.join(_nezname)} – povolené sú --zijuci, --obrazky (--help)")
 OBRAZKY = "--obrazky" in sys.argv
 # Kde a jak výřez udělat – podle archivu zápisu (podmínky archivů viz reference/portaly.md)
 RADA_ARCHIV = {

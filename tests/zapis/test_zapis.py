@@ -99,6 +99,14 @@ try:
     ma("farnosti: obec v dvoch obdobiach = dve položky, --sloucit zmení správnu",
        len(fa) == 2 and fa[0]["overene"] is True and fa[0]["fara"] == "Holice" and fa[1]["overene"] is False, (out, fa))
 
+    # audit 008, D12: bez obdobia pri dvoch položkách obce → odmietne, nič nezmení
+    pred = citaj(tmp, "farnosti.json")
+    kod, out = spust(tmp, "farnosti", "Holice", vstup(tmp, {"overene": False}), "--sloucit")
+    ma("D12: farnosti bez obdobia, obec 2× → odmietne a vypíše obdobia", kod != 0 and "do 1784" in out
+       and "1785–1900" in out and citaj(tmp, "farnosti.json") == pred, out)
+    kod, out = spust(tmp, "smaz", "farnosti", "Holice")
+    ma("D12: smaz farnosti bez obdobia, obec 2× → odmietne", kod != 0 and citaj(tmp, "farnosti.json") == pred, out)
+
     # smaz – odkazy
     pred = citaj(tmp, "zaznamy.json")
     kod, out = spust(tmp, "smaz", "zaznamy", "z1")
@@ -175,6 +183,29 @@ try:
     ma("dennik-oprava: neexistujúci riadok", kod != 0 and "0×" in out, out)
     kod, out = spust(tmp, "dennik-oprava", "1", "sn. 1–9", "sn. 1–10")
     ma("dennik-oprava: dvakrát rovnaký text v súbore, ale v riadku raz → OK", kod == 0 and "| sn. 1–10 |" in citaj(tmp, "research_log.md"), out)
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+
+# audit 008, D11: menovci v SIDE
+tmp = projekt()
+try:
+    open(os.path.join(tmp, "data", "osoby.py"), "w", encoding="utf-8").write(
+        "P = {1: dict(n='Jan Novák', st='doc', r=['z1']), 2: dict(n='Josef Novák', r=[])}\n"
+        "SIDE = [dict(k=1, n='Václav Novák', t='brat', r=[]),\n"
+        "        dict(k=1, n='Václav Novák (1896–1916)', t='brat', r=[]),\n"
+        "        dict(k=2, n='Anna Nováková', id='s_anna2', t='sestra', r=[]),\n"
+        "        dict(k=1, n='Anna Nováková', t='sestra', r=[])]\n")
+    osoby = lambda: open(os.path.join(tmp, "data", "osoby.py"), encoding="utf-8").read().splitlines()
+    kod, out = spust(tmp, "odkaz", "Vaclav Novak", "z2")
+    ma("D11: presná zhoda (bez diakritiky) má prednosť pred „(1896–1916)“", kod == 0 and "'z2'" in osoby()[1]
+       and "'z2'" not in osoby()[2], out)
+    kod, out = spust(tmp, "odkaz", "Anna", "z3")
+    ma("D11: menovci → hláška s k a id, nič nezapíše", kod != 0 and "k=2, id=s_anna2" in out and "k=1]" in out
+       and "z3" not in "".join(osoby()), out)
+    kod, out = spust(tmp, "odkaz", "2:Anna", "z3")
+    ma("D11: tvar „k:meno“ zacieli bočného príbuzného pri osobe 2", kod == 0 and "'z3'" in osoby()[3], out)
+    kod, out = spust(tmp, "odkaz", "id:s_anna2", "z4")
+    ma("D11: tvar „id:…“", kod == 0 and "'z4'" in osoby()[3] and "z4" not in osoby()[4], out)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

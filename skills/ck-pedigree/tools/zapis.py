@@ -16,7 +16,8 @@ v zaznamy.json alebo dokumenty.json (preklep by nechal skutočný zápis bez pre
 
   zapis.py odkaz <osoba> <kľúč zápisu> [<kľúč> …]
     Pridá kľúč(e) do zoznamu `r` v data/osoby.py: osoba = Kekulého číslo (P), alebo časť mena bočného príbuzného
-    (SIDE, musí sedieť na jediného). Zvyšok súboru ostane doslova, kľúč musí byť v zaznamy.json.
+    (SIDE, musí sedieť na jediného; bez diakritiky, presná zhoda mena má prednosť; menovcov zacieliš tvarom
+    „<k>:<meno>“ – k = číslo osoby, pri ktorej je – alebo „id:<id>“). Zvyšok súboru ostane doslova, kľúč musí byť v zaznamy.json.
 
   zapis.py ged <číslo osoby> <@I…@> [<uid>]
     Väzba osoby na pôvodný strom (GEDCOM z MyHeritage…): nastaví v data/osoby.py pole ged (a uid = _UID).
@@ -39,7 +40,7 @@ Doplnky ck-pedigree:
     Oprava v jednom riadku data/research_log.md (riadok „| <číslo> | …“): starý text musí byť v riadku práve raz,
     nový nesmie obsahovať „|“ (rozbil by tabuľku). Zvyšok súboru ostane doslova.
 """
-import ast, json, os, re, sys
+import ast, json, os, re, sys, unicodedata
 for _s in (sys.stdout, sys.stderr):   # UTF-8 výstup i na Windows bez -X utf8 (cp1250 neumí třeba „→“)
     if hasattr(_s, "reconfigure"):
         _s.reconfigure(encoding="utf-8", errors="replace")
@@ -128,14 +129,31 @@ def odkaz(osoba, klice):
         popis, stare = f"osoba {k} ({pred['P'][k].get('n')})", pred["P"][k]
     else:
         side = hodnota("SIDE")
+        # tvar „id:s_marta“ (pole id) alebo „12:Václav Novák“ (k = číslo osoby, pri ktorej je bočný príbuzný)
+        m = re.fullmatch(r"\s*(?:id\s*:\s*(\S+)|(\d+)\s*:\s*(.+?))\s*", osoba)
+        hl_id, hl_k, hladane = (m.group(1), m.group(2), m.group(3) or "") if m else (None, None, osoba)
+        def bez_diak(s):
+            return "".join(c for c in unicodedata.normalize("NFKD", str(s)) if not unicodedata.combining(c)).lower().strip()
+        def kw(v, nazov):
+            return next((x.value.value for x in getattr(v, "keywords", []) if x.arg == nazov and isinstance(x.value, ast.Constant)), None)
         kandidati = []
         for i, v in enumerate(side.elts if isinstance(side, ast.List) else []):
-            n = next((kw.value.value for kw in getattr(v, "keywords", []) if kw.arg == "n" and isinstance(kw.value, ast.Constant)), "")
-            if osoba.lower() in str(n).lower():
+            n = kw(v, "n") or ""
+            if hl_id is not None:
+                if kw(v, "id") == hl_id:
+                    kandidati.append((i, v, n))
+            elif (hl_k is None or str(kw(v, "k")) == hl_k) and bez_diak(hladane) in bez_diak(n):
                 kandidati.append((i, v, n))
+        if len(kandidati) > 1 and hl_id is None:   # presná zhoda (aj bez zátvorky s rokmi) má prednosť
+            presne = [c for c in kandidati if bez_diak(c[2]) == bez_diak(hladane)]
+            if len(presne) == 1:
+                kandidati = presne
         if len(kandidati) != 1:
+            def popis_k(v, n):
+                return f"{n} [k={kw(v, 'k')}" + (f", id={kw(v, 'id')}" if kw(v, "id") else "") + "]"
             sys.exit(f"Bočný príbuzný „{osoba}“ " + ("v SIDE nie je." if not kandidati else
-                     "je viackrát: " + "; ".join(n for _, _, n in kandidati) + " – napíš dlhšiu časť mena."))
+                     "je viackrát: " + "; ".join(popis_k(v, n) for _, v, n in kandidati)
+                     + " – napíš dlhšiu časť mena, alebo zacieľ tvarom „<k>:<meno>“ či „id:<id>“."))
         i, volani, n = kandidati[0]
         popis, stare = f"bočný príbuzný {n}", pred["SIDE"][i]
     jako_dict = isinstance(volani, ast.Call) and getattr(volani.func, "id", "") == "dict" and not volani.args
@@ -303,10 +321,13 @@ def najdi(nazev, data, poz, klic, obj=None):
                 hodnota2 = obj.get(dalsi)
             elif "|" in klic:
                 klic, hodnota2 = klic.split("|", 1)
-        for n, x in enumerate(data):
-            if isinstance(x, dict) and x.get(pole) == klic and (not dalsi or hodnota2 is None or x.get(dalsi) == hodnota2):
-                return n
-        return None
+        zhody = [n for n, x in enumerate(data)
+                 if isinstance(x, dict) and x.get(pole) == klic and (not dalsi or hodnota2 is None or x.get(dalsi) == hodnota2)]
+        if len(zhody) > 1 and dalsi and hodnota2 is None:   # dve obdobia jednej obce – bez obdobia nevieme, ktoré
+            raise ValueError(f"„{klic}“ je v data/{nazev}.json viackrát ({dalsi}: "
+                             + ", ".join(f"„{data[n].get(dalsi)}“" for n in zhody)
+                             + f") – zadaj aj {dalsi}: vo vstupe pole „{dalsi}“, pri mazaní kľúč „{klic}|<{dalsi}>“.")
+        return zhody[0] if zhody else None
     return next((n for n, (k, _, _) in enumerate(poz) if k == klic), None)
 
 

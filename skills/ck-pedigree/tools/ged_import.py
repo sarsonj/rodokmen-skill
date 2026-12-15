@@ -141,8 +141,16 @@ def parents(ind, recs):
     for n in sub(ind, "FAMC"):
         fam = recs.get(n["val"].strip())
         if fam:
-            h, w = first(fam, "HUSB"), first(fam, "WIFE")
-            return recs.get(h), recs.get(w)
+            h, w = recs.get(first(fam, "HUSB")), recs.get(first(fam, "WIFE"))
+            sh, sw = (first(h, "SEX").strip().upper()[:1] if h else ""), (first(w, "SEX").strip().upper()[:1] if w else "")
+            if sh == "F" and sw in ("M", ""):   # strom má ženu ako HUSB – otec je ten s pohlavím M
+                print(f"POZOR: v rodine {n['val'].strip()} je ako manžel (HUSB) žena {name(h)} – beriem ju ako matku "
+                      "(skontroluj strom).", file=sys.stderr)
+                return w, h
+            if sh == "M" and sw == "M" or sw == "F" and sh == "F":
+                print(f"POZOR: v rodine {n['val'].strip()} majú obaja rodičia rovnaké pohlavie ({sh}) – poradie otec/matka "
+                      "podľa stromu, skontroluj.", file=sys.stderr)
+            return h, w
     return None, None
 
 
@@ -304,6 +312,8 @@ def main():
         if as_py:
             note = " ".join(notes)   # !r = platný Python i pro uvozovky a „\“ ve jménech a poznámkách (osoby.py se spouští přes exec)
             ids = f", ged={ind['_id']!r}" + (f", uid={first(ind, '_UID').strip()!r}" if first(ind, "_UID").strip() else "")
+            sex = first(ind, "SEX").strip().upper()[:1] if k == 1 else ""   # pri ostatných určuje pohlavie číslo
+            ids += f", sex={sex!r}" if sex in ("M", "F") else ""
             print(f' {k}: dict(n={name(ind)!r}, y={y!r}, st="fam", f={facts!r}, r=[]' + ids
                   + (f', note={note[:300]!r}' if note else "") + "),")
         else:
