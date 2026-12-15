@@ -6,6 +6,19 @@ dá v repozitári **Watch → Custom → Releases**.
 
 Projekt založený staršou verziou Claude sám ponúkne aktualizovať (pozná to podľa súboru `VERZE`).
 
+## 0.18.7 – 15. 12. 2026
+
+Opravy z auditu: bezpečnejšie založenie a aktualizácia projektu.
+
+- **Cudzie hooky ostanú:** aktualizácia a `--bez-hlidace` menia v `.claude/settings.json` len strážcu siete. Doteraz zmazali celú
+  položku, v ktorej sa `hlidac_site.py` spomínal, aj s vlastnými hookmi používateľa.
+- **`.gitignore` a `.gitattributes` sa dopĺňajú:** staršie projekty dostanú riadky, ktoré v šablóne pribudli (napr. `.env`, `export/`);
+  vlastné riadky majú prednosť a zmazaný riadok sa nevráti. Zmenu šablóny `CLAUDE.md` a `.claude/launch.json` skript raz ohlási.
+- **`--ukazka` len do nového priečinka:** v existujúcom projekte by vymyslená rodina prepísala alebo doplnila skutočné dáta.
+- **Kontrola cieľa a prepínačov:** preklep v prepínači skončí chybou; projekt sa nezaloží v priečinku skillu ani v cudzom neprázdnom
+  priečinku (ak tam má byť, `--do-existujuceho`).
+- Nový test `tests/aktualizace/test_zalozenie.py`.
+
 ## 0.18.6 – 15. 12. 2026
 
 Opravy z auditu: AHMP len v prehliadači, preklepy v príkazoch sa už neignorujú potichu, presnejší zápis pri menovcoch a farnostiach.

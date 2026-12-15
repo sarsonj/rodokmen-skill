@@ -65,6 +65,8 @@ Bez prehliadača nech používateľ posiela snímky obrazovky.
 1. Opýtaj sa, kde má projekt byť (navrhni `~/Rodokmen`), a založ ho: `python3 -I SKILL_DIR/tools/novy_projekt.py <priečinok>`.
    Ak chce používateľ najprv vidieť, ako web vyzerá, založ vedľa ukážku: `… novy_projekt.py ~/Rodokmen-ukazka --ukazka`,
    potom `cd web && npm install && npm run nahled` (na pozadí) a pošli mu odkaz http://localhost:4321.
+   Ukážka patrí len do nového priečinka, do existujúceho projektu ju skript nedá. Priečinok, v ktorom už je niečo iné než
+   `dokumenty/` a git, odmietne; ak tam projekt naozaj má byť, pridaj `--do-existujuceho`.
 2. Opýtaj sa, či zapnúť **strážcu siete** (`… novy_projekt.py <priečinok> --hlidac`, vypnutie `--bez-hlidace`).
    Vysvetli jednou vetou: archívy blokujú IP adresu po sérii rýchlych dopytov. Strážca je malý skript v projekte
    (`tools/hlidac_site.py`), ktorý pred každým príkazom skontroluje, že sťahovanie ide cez brzdu, a inak ho zamietne.

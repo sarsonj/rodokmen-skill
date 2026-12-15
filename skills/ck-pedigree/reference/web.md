@@ -345,6 +345,11 @@ alebo priečinok na mieste zálohy skript odmietne s hláškou POZOR a súbory z
 
 `web/package-lock.json` (mení ho `npm install`) sa nezlučuje: ak ho zmenila šablóna, vezme sa nový a starý ide do zálohy.
 
+**Súbory v koreni projektu:** do `.gitignore` a `.gitattributes` skript doplní na začiatok riadky, ktoré v šablóne pribudli,
+a vypíše ich (vlastné riadky ostanú pod nimi a majú prednosť; riadok, ktorý používateľ zmazal, sa nevráti). `CLAUDE.md`
+a `.claude/launch.json` nemení – keď sa ich šablóna zmenila, raz to ohlási; pozri rozdiel a ponúkni prevzatie. V `.claude/settings.json`
+obnoví len strážcu siete, cudzie hooky nechá.
+
 **Po aktualizácii prejdi výpis s používateľom** (skript rieši len mechanické prípady):
 1. **Na kontrolu:** porovnaj, čo zmenila šablóna (`.skill_sablona/<súbor>` proti `nova_sablona/<súbor>` v zálohe)
    a čo projekt (`.skill_sablona/<súbor>` proti súboru v projekte). Používateľovi povedz jednou-dvoma vetami, čo je nové

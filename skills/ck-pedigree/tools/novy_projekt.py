@@ -2,7 +2,9 @@
 """Založí nový projekt rodokmeňa zo šablóny skillu.
 
 Použitie: python3 <skill>/tools/novy_projekt.py <cieľový priečinok> [--ukazka] [--hlidac | --bez-hlidace]
-  --ukazka        skopíruje aj vymyslené ukážkové dáta (rodina Novákových), aby sa dal web hneď vyskúšať
+  --ukazka        skopíruje aj vymyslené ukážkové dáta (rodina Novákových), aby sa dal web hneď vyskúšať;
+                  len do nového priečinka – k skutočným dátam sa vymyslené nepridávajú
+  --do-existujuceho  založí projekt aj v priečinku, kde už sú iné súbory (bez toho skončí a nič nezmení)
   --hlidac        zapne strážcu siete (hook v .claude/settings.json, tools/hlidac_site.py): zamietne príkazy,
                   ktoré idú na web archívu mimo brzdy tools/slusne.py; --bez-hlidace ho vypne
        python3 <skill>/tools/novy_projekt.py <priečinok projektu> --vyreseno <súbor> [--vyreseno <súbor> …]
@@ -13,7 +15,9 @@ Vytvorí: data/ (prázdne kostry alebo ukážka), web/ (Astro web), tools/ (kóp
 vyrezy/, zdroje/, dokumenty/, pracovni/, CLAUDE.md, .gitignore, .gitattributes (konce riadkov LF aj na Windows)
 a .claude/launch.json (náhľad v Claude desktop). Do .claude/settings.json doplní zákaz priameho curl/wget
 (sťahovanie z archívov ide cez brzdu tools/slusne.py); ostatné nastavenia v súbore nechá bez zmeny.
-Existujúce dáta neprepisuje.
+Existujúce dáta neprepisuje. Pri aktualizácii doplní do .gitignore a .gitattributes chýbajúce riadky šablóny (nad vlastné,
+aby vlastné mali prednosť; riadok, ktorý používateľ po doplnení zmaže, už nevráti) a pri CLAUDE.md a .claude/launch.json
+len ohlási, že sa šablóna zmenila.
 Do .skill_sablona/ uloží kópiu šablóny web/ a tools/, z ktorej projekt vznikol (patrí do gitu s projektom).
 Aktualizácia staršieho projektu (znova spustiť na ten istý priečinok) rozhodne o každom súbore web/ a tools/ podľa
 troch verzií (uložená šablóna, projekt, nová šablóna): neupravený súbor prepíše, vlastnú úpravu nechá, keď sa šablóna
@@ -337,6 +341,76 @@ def hook_hlidace():
     return {"type": "command", "command": HLIDAC, "timeout": 10}
 
 
+def je_hlidac(hook):
+    """Je to hook, ktorý spúšťa strážcu siete (aj staršie tvary)? Samotná zmienka o hlidac_site.py nestačí."""
+    if not isinstance(hook, dict):
+        return False
+    prikaz = " ".join([str(hook.get("command", ""))] + [str(a) for a in hook.get("args") or []])
+    if "hlidac_site.py" not in prikaz:
+        return False
+    return "runpy.run_path" in prikaz or bool(
+        re.match(r'\s*"?[^"\s]*(?:python[\w.]*|py)(?:\.exe)?"?\s+(?:-\S+\s+(?:utf8\s+)?)*"?[^"\s]*hlidac_site\.py', prikaz))
+
+
+KOREN = "koren"   # v .skill_sablona/: texty súborov z koreňa šablóny (s príponou .txt, aby ich git ani Claude nebrali ako platné)
+
+
+def _vzor(riadok, jmeno):
+    """Riadok .gitignore / .gitattributes na porovnanie: „/pracovni/*“ = „pracovni/“; pri .gitattributes len vzor súborov."""
+    r = riadok.strip()
+    if not r or r.startswith("#"):
+        return ""
+    if jmeno == ".gitattributes":
+        return r.split()[0]
+    return re.sub(r"/\**$", "", r.lstrip("/"))
+
+
+def dopln_riadky(dst, jmeno):
+    """Do .gitignore / .gitattributes doplní riadky šablóny, ktoré v projekte chýbajú. Vracia zoznam doplnených.
+
+    Idú na začiatok: pri gite platí posledný zodpovedajúci riadok, vlastné pravidlá tak majú prednosť. Nedoplní riadok, ktorý
+    bol už v predošlej šablóne (používateľ ho zmazal) ani ten, z ktorého má používateľ výnimku („!pracovni/otazky.md“)."""
+    out, zaklad = os.path.join(dst, jmeno), os.path.join(dst, SABLONA, KOREN, jmeno + ".txt")
+    if mimo(dst, out, zaklad) or os.path.islink(out) or kolize(dst, out) or kolize(dst, zaklad):
+        print(f"POZOR: {jmeno} sa nedá bezpečne upraviť (odkaz alebo kolízia názvov) – riadky šablóny som nedoplnil.")
+        return []
+    sablona = cti(os.path.join(SKILL, "template", jmeno))
+    nove = lf(sablona).decode("utf-8").splitlines()
+    text = cti(out)
+    try:
+        moje = lf(text).decode("utf-8-sig").splitlines()
+    except UnicodeDecodeError:
+        print(f"POZOR: {jmeno} nie je v UTF-8 – riadky šablóny som nedoplnil.")
+        return []
+    stare = {_vzor(x, jmeno) for x in lf(cti(zaklad)).decode("utf-8").splitlines()} if os.path.isfile(zaklad) else set()
+    mam = {_vzor(x, jmeno) for x in moje}
+    vynimky = [_vzor(x.strip()[1:], jmeno) for x in moje if x.strip().startswith("!")]
+    chyba = []
+    for x in nove:
+        v = _vzor(x, jmeno)
+        if v and v not in mam and v not in stare and not any(y == v or y.startswith(v + "/") for y in vynimky):
+            chyba.append(x.strip())
+    if chyba:
+        nl = b"\r\n" if b"\r\n" in text else b"\n"
+        bom = b"\xef\xbb\xbf" if text.startswith(b"\xef\xbb\xbf") else b""
+        blok = ["# doplnené zo šablóny ck-pedigree pri aktualizácii (vlastné riadky nižšie majú prednosť)"] + chyba + [""]
+        zapis(out, bom + nl.join(x.encode("utf-8") for x in blok) + nl + text[len(bom):], out)
+    zapis(zaklad, lf(sablona))
+    return chyba
+
+
+def ohlas_zmenu(dst, jmeno):
+    """CLAUDE.md a launch.json sa neprepisujú; True, keď sa šablóna od poslednej aktualizácie zmenila a projekt ju nemá."""
+    out, zaklad = os.path.join(dst, jmeno), os.path.join(dst, SABLONA, KOREN, os.path.basename(jmeno) + ".txt")
+    if mimo(dst, out, zaklad) or kolize(dst, zaklad):
+        return False
+    sablona = lf(cti(os.path.join(SKILL, "template", jmeno)))
+    predtym = lf(cti(zaklad)) if os.path.isfile(zaklad) else None
+    if predtym != sablona:
+        zapis(zaklad, sablona)
+    return predtym != sablona and os.path.isfile(out) and lf(cti(out)) != sablona
+
+
 def nastaveni(dst, hlidac):
     """Doplní do .claude/settings.json zákaz curl/wget; hlidac=True/False zapne/vypne hook, None nechá, ako je."""
     path = os.path.join(dst, ".claude", "settings.json")
@@ -354,21 +428,29 @@ def nastaveni(dst, hlidac):
     deny = data.setdefault("permissions", {}).setdefault("deny", [])
     deny += [r for r in SIT_ZAKAZ if r not in deny]
     pre = data.setdefault("hooks", {}).setdefault("PreToolUse", [])
-    nase = [h for h in pre if "hlidac_site.py" in json.dumps(h)]
-    for h in nase:   # aktualizace projektu: hook obnovit (cesta k Pythonu i tvar se mohly změnit)
-        h["matcher"] = MATCHER
-        h["hooks"] = [hook_hlidace()]
-    if hlidac is True and not nase:
-        pre.append({"matcher": MATCHER, "hooks": [hook_hlidace()]})
-    elif hlidac is False:
-        pre[:] = [h for h in pre if h not in nase]
+    # Aktualizácia hook obnoví (cesta k Pythonu aj tvar sa mohli zmeniť): náš hook vyberie a zapíše znova ako vlastnú
+    # položku na tom istom mieste. Cudzie hooky – aj v tej istej položke alebo s názvom strážcu v texte – nechá.
+    miesto, nove = None, []
+    for h in pre:
+        hooky = h.get("hooks") if isinstance(h, dict) else None
+        cudzie = [x for x in hooky if not je_hlidac(x)] if isinstance(hooky, list) else None
+        if cudzie is None or len(cudzie) == len(hooky):
+            nove.append(h)
+            continue
+        if miesto is None:
+            miesto = len(nove)
+        if cudzie:
+            nove.append(dict(h, hooks=cudzie))
+    if hlidac is not False and (miesto is not None or hlidac is True):
+        nove.insert(len(nove) if miesto is None else miesto, {"matcher": MATCHER, "hooks": [hook_hlidace()]})
+    pre[:] = nove
     if not pre:
         del data["hooks"]["PreToolUse"]
     if not data["hooks"]:
         del data["hooks"]
     if json.dumps(data, sort_keys=True) != puvodni or os.path.islink(path):
         zapis(path, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))   # odkaz nahradí, nepíše přes něj
-    zapnuty = any("hlidac_site.py" in json.dumps(h) for h in data.get("hooks", {}).get("PreToolUse", []))
+    zapnuty = any(je_hlidac(x) for h in nove if isinstance(h, dict) and isinstance(h.get("hooks"), list) for x in h["hooks"])
     print("Strážca siete:", "zapnutý" if zapnuty else "vypnutý (zapnúť: --hlidac)")
 
 
@@ -392,17 +474,69 @@ def zkontroluj_verzi(dst):
                  "k staršej verzii, preto nič nemením. Najprv aktualizuj skill (README, časť Inštalácia) a potom to skús znova.")
 
 
+PREPINACE = ("--ukazka", "--hlidac", "--bez-hlidace", "--do-existujuceho")
+# čo smie byť v priečinku pred založením projektu (git init, súbory systému, dokumenty od rodiny)
+NEVADI = {".git", ".gitignore", ".gitattributes", ".ds_store", "thumbs.db", "desktop.ini", ".claude", "dokumenty"}
+
+
+def over_argumenty(args):
+    """Neznámy prepínač alebo druhý priečinok (cesta s medzerou bez úvodzoviek) = chyba, skôr než sa čokoľvek zmení."""
+    i, zle = 0, []
+    while i < len(args):
+        if args[i] == "--vyreseno":
+            if i + 1 >= len(args) or args[i + 1].startswith("--"):
+                sys.exit("CHYBA: za --vyreseno chýba súbor (napr. --vyreseno web/src/pages/index.astro).")
+            i += 2
+            continue
+        if args[i] not in PREPINACE:
+            zle.append(args[i])
+        i += 1
+    if zle:
+        sys.exit("CHYBA: neznámy argument " + ", ".join(f"„{z}“" for z in zle) + " – nič som nezmenil. Povolené: "
+                 + ", ".join(PREPINACE) + ", --vyreseno <súbor>. Cestu s medzerou daj do úvodzoviek.")
+    if "--hlidac" in args and "--bez-hlidace" in args:
+        sys.exit("CHYBA: --hlidac a --bez-hlidace naraz – vyber jedno. Nič som nezmenil.")
+
+
+def over_ciel(dst, demo, existujuci):
+    """Cieľ nesmie byť skill; ukážka len do nového priečinka; cudzí neprázdny priečinok len s --do-existujuceho."""
+    d, s = os.path.realpath(dst), os.path.realpath(SKILL)
+    if NEROZLISUJE:
+        d, s = d.lower(), s.lower()
+    if d == s or (d + os.sep).startswith(s + os.sep) or (s + os.sep).startswith(d.rstrip(os.sep) + os.sep):
+        sys.exit(f"CHYBA: {dst} je priečinok skillu (alebo ho obsahuje, alebo leží v ňom) – projekt založ inde, napr. ~/Rodokmen.")
+    if all(os.path.isfile(os.path.join(dst, *c)) for c in (("SKILL.md",), ("tools", "novy_projekt.py"))):
+        sys.exit(f"CHYBA: {dst} je kópia skillu, nie projekt – nič som nezmenil. Projekt založ inde, napr. ~/Rodokmen.")
+    if not os.path.isdir(dst):
+        if os.path.lexists(dst):
+            sys.exit(f"CHYBA: {dst} nie je priečinok.")
+        return
+    projekt = any(os.path.lexists(os.path.join(dst, *c)) for c in
+                  ((".skill_verze",), (SABLONA,), ("data", "STAV.md"), ("data", "osoby.py")))
+    if projekt and demo:
+        sys.exit("CHYBA: v priečinku už je projekt – --ukazka by k jeho dátam pridala vymyslenú rodinu (príbeh, obrázky) aj na "
+                 "web. Nič som nezmenil. Ukážku založ vedľa (napr. ~/Rodokmen-ukazka), projekt aktualizuj bez --ukazka.")
+    if not projekt and not existujuci:
+        cudzie = sorted(f for f in os.listdir(dst) if f.lower() not in NEVADI and not f.startswith("._"))
+        if cudzie:
+            sys.exit(f"CHYBA: {dst} nie je projekt rodokmeňa a už v ňom sú súbory ({', '.join(cudzie[:5])}"
+                     + ("…" if len(cudzie) > 5 else "") + ") – nič som nezmenil. Zvoľ prázdny priečinok; ak má byť projekt "
+                     "naozaj tu, pridaj --do-existujuceho.")
+
+
 def main():
     if len(sys.argv) < 2 or sys.argv[1].startswith("-"):
         sys.exit(__doc__)
+    over_argumenty(sys.argv[2:])
     dst = os.path.abspath(os.path.expanduser(sys.argv[1]))
     if "--vyreseno" in sys.argv:   # jen označit ručně vyřešené soubory, nic dalšího
         cesty = [sys.argv[i + 1] for i, a in enumerate(sys.argv[:-1]) if a == "--vyreseno"]
         if not cesty:
             sys.exit(__doc__)
         sys.exit(0 if all([vyresit(dst, c) for c in cesty]) else 1)
-    zkontroluj_verzi(dst)
     demo = "--ukazka" in sys.argv
+    over_ciel(dst, demo, "--do-existujuceho" in sys.argv)
+    zkontroluj_verzi(dst)
     os.makedirs(dst, exist_ok=True)
     copy_tree(os.path.join(SKILL, "template", "ukazka" if demo else "data"), os.path.join(dst, "data"))
     if demo:
@@ -435,6 +569,8 @@ def main():
         out = os.path.join(dst, name)
         if not os.path.lexists(out) and not mimo(dst, out) and not kolize(dst, out):   # ne přes odkaz mimo projekt
             copy(os.path.join(SKILL, "template", name), out)
+    doplnene = {n: dopln_riadky(dst, n) for n in (".gitignore", ".gitattributes") if os.path.isfile(os.path.join(dst, n))}
+    ohlasit = [n for n in ("CLAUDE.md", os.path.join(".claude", "launch.json")) if ohlas_zmenu(dst, n)]
     nastaveni(dst, True if "--hlidac" in sys.argv else False if "--bez-hlidace" in sys.argv else None)
     if not kolize(dst, os.path.join(dst, ".skill_verze")):   # SKILL.md podle něj nabídne aktualizaci; odkaz nahradí
         zapis(os.path.join(dst, ".skill_verze"), cti(os.path.join(SKILL, "VERZE")))
@@ -453,6 +589,14 @@ def main():
             print(f"{popis}, {len(vysl[k])}:")
             for f in vysl[k]:
                 print("  " + f)
+    for n, riadky in doplnene.items():
+        if riadky:
+            print(f"Doplnené do {n} (chýbajúce riadky šablóny), {len(riadky)}:")
+            for x in riadky:
+                print("  " + x)
+    for n in ohlasit:
+        print(f"{n}: šablóna je iná než súbor v projekte – nezmenil som ho. Porovnaj s {os.path.join(SKILL, 'template', n)} a "
+              "prevezmi, čo chýba (hlási sa raz).")
     if vysl["konflikt"] or vysl["odstraneno"]:
         print("Hlásia sa pri každej aktualizácii, kým ich nevyriešiš. Po ručnom prevzatí zmien spusti:\n"
               f"  python3 -I {os.path.abspath(__file__)} {dst} --vyreseno <súbor> [--vyreseno <súbor> …]")
