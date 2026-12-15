@@ -164,4 +164,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:   # nápoveda namiesto behu (alebo pádu)
+        sys.exit(__doc__.strip())
     sys.exit(main())

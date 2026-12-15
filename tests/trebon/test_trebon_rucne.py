@@ -121,6 +121,16 @@ try:
     stranka = open(os.path.join(tmp, "pracovni", "trebon_stiahnut.html"), encoding="utf-8").read()
     ma("starší projekt: číta oddiel 3b v pláne (a nič za ním)", kod == 0 and "čaká 1 snímka, stiahnuté: 0" in out and "id=1234" in stranka
        and "5555" not in stranka, out)
+    # audit 008, S3: pridaj v staršom projekte nesmie skryť tabuľku v pláne
+    kod, out = spust(tmp, "pridaj", "--kniha", "4321", "--snimka", "8", "--zapis", "sobáš")
+    ma("starší projekt: pridaj čísluje za riadkami plánu (č. 8) a povie, že zoznam je na dvoch miestach",
+       kod == 0 and "ako č. 8" in out and "na dvoch miestach" in out, out)
+    kod, out = spust(tmp, "zoznam")
+    stranka = open(os.path.join(tmp, "pracovni", "trebon_stiahnut.html"), encoding="utf-8").read()
+    ma("starší projekt: po pridaj stránka ukazuje riadok z plánu aj nový", kod == 0 and "čakajú 2 snímky" in out
+       and "id=1234" in stranka and "id=4321" in stranka and "5555" not in stranka, out)
+    kod, out = spust(tmp, "pridaj", "--kniha", "1234", "--snimka", "12", "--zapis", "znova")
+    ma("starší projekt: duplicita so snímkou z plánu sa ohlási", "už je v zozname (č. 7)" in out, out)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

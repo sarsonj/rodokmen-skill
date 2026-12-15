@@ -3,7 +3,9 @@
 
 Rozpozná, kto je chránený, kto je dieťa do 18 rokov a o kom sa nedá rozhodnúť (kontrola.py, --zijuci), a pripraví
 dáta pre web: chránená osoba len s menom a rokom narodenia, bez faktov, poznámok, zhrnutia, textu a zápisov
-(export_web.py, ocisti_web). Zápis, ktorý cituje len chránená osoba, a fotka len s chránenými osobami na web nejdú.
+(export_web.py, ocisti_web). Na web nejde zápis, ktorý cituje len chránená osoba, ani zápis z posledných 100 rokov
+(alebo bez roku), ktorý chránená osoba cituje spolu s inými (krst dieťaťa citovaný aj pri rodičoch); fotka len
+s chránenými osobami tiež nie.
 Voľný text (denník, dotazy, príbeh, zaujímavosti, ISSUES, hypotézy, texty iných osôb) sa NEPREPISUJE – kontrola
 --zijuci vypíše, kde sa v ňom meno chránenej osoby objavuje. GEDCOM sa týmto nastavením neriadi.
 
@@ -12,14 +14,20 @@ Deti do 18 rokov sa chránia vždy, aj s výnimkou.
 
 Nastavenie v data/web.json:  "ochrana_zijucich": "vypnuta" | "plna" | "vyberova"
   vypnuta   – web ukáže všetko (chýbajúce nastavenie = vypnuta); deti do 18 rokov sa chránia vždy
-  plna      – chránená osoba so značkou „Žijúci…“ alebo narodená pred menej ako 100 rokmi bez známeho úmrtia
+  plna      – chránená osoba so značkou „Žijúci…“ alebo narodená pred menej ako 100 rokmi bez známeho úmrtia;
+              bočná osoba bez roku narodenia a bez úmrtia pri osobe narodenej pred menej ako 150 rokmi tiež;
+              priamy predok bez rozpoznaného roku narodenia a bez úmrtia je chránený tiež, ak sa nedá vylúčiť, že žije
+              (vylúči to potomok v línii narodený dosť dávno, vlastný sobáš alebo iný rok v poli y)
   vyberova  – chránené len osoby so značkou „Žijúci…“ (poznámka osoby, začiatok textu bočnej osoby)
 GEDCOM sa týmto nastavením neriadi (ged_export.py má vlastné voľby).
 
 Rok narodenia sa berie len za „*“ (pri „* asi 1700–1715“ neskorší rok) alebo ako prvý rok rozpätia „A–B“ v poli y
-a v zátvorke za menom bočnej osoby; roky za ×, ∞, „svedok“ a iné sa neberú. „†“ kdekoľvek = zomrel. Záznam s viacerými
-osobami („X (* 1766) a Y (* 1770)“) sa chráni, ak vyhovie ktorákoľvek. Rok bez znaku („(1926)“) = nejasné.
-Slová v texte („žije“, „býva“) sa nepoužívajú.
+a v zátvorke za menom bočnej osoby; roky za ×, ∞, „svedok“ a iné sa neberú. Vo fakte narodenia („* Chrudim,
+12. 3. 1955“, „narodená …“, „* (krst) …“) sa berie prvý rok, keď ho bežné pravidlo nenájde.
+„†“ = zomrel, len keď patrí tej istej osobe: v zátvorke s jej rokom, hneď za jej „*“, na začiatku textu alebo faktu.
+„†“ za bodkočiarkou alebo za slovom o inej osobe („manžel † 2019“, fakt „† manžel Karel 1999“) úmrtie osoby
+neznamená. Záznam s viacerými osobami („X (* 1985) a Y (* 1950, † 2010)“) sa chráni, ak vyhovie ktorákoľvek z nich –
+každá sa posudzuje zvlášť. Rok bez znaku („(1926)“) = nejasné. Slová v texte („žije“, „býva“) sa nepoužívajú.
 
 Samostatne: python3 -I tools/zijuci.py  – vypíše celý rozbor (to isté ako kontrola.py --zijuci).
 """
@@ -28,10 +36,28 @@ import datetime, json, os, re, sys, unicodedata
 REZIMY = ("vypnuta", "plna", "vyberova")
 ZNACKA = ("žijúci", "žijúca", "žijúce", "žijící", "žijíci")
 LIVING_YEARS, CHILD_YEARS = 100, 18
+PRIBUZNY_YEARS = 150         # bočná osoba bez roku pri osobe narodenej pred menej ako 150 rokmi môže žiť (jej dieťa, vnúča)
 VYNIMKA = ("celé údaje",)   # poznámka „Celé údaje – súhlas <kto, dátum>“ = výnimka v režime plna
 DIETA_BEZ_ROKU_OD = 1960     # bočná osoba bez roku pri osobe narodenej po tomto roku môže byť dieťa
 ROK = r"(1[0-9]\d\d|20\d\d)"
 POMLCKA = r"\s*[–—-]\s*"
+GENERACIA_MIN = 13           # najmenší vek rodiča pri narodení dieťaťa – odhad najneskoršieho roku narodenia predka
+# slová, ktoré medzi rokom narodenia a „†“ (alebo hneď za „†“) znamenajú, že kríž patrí inej osobe
+INA_OSOBA = re.compile(r"\b(?:manžel|manzel|muž|muz|žen[aeuy]|otec|otc|matk|mam[aeiu]|syn|dcér|dcer|brat|sestr|"
+                       r"dieť|diet|dět|det[ií]|vnu[kč]|svok|švag|svag|partner|druh|družk|rodič|rodic|ded|dědeč|star[ýáí]|"
+                       r"bab[kič]|strýk|strýc|ujo|ujec|tet[aeuy]|krstn|kmot|vdov|jeho|jej)", re.I)
+
+
+def _vlastny_kriz(usek):
+    """Text pred „†“ (od roku narodenia alebo od začiatku) nehovorí o inej osobe: bez bodkočiarky a príbuzenského slova."""
+    return ";" not in usek and not INA_OSOBA.search(usek)
+
+
+def _vlastny_kriz_faktu(f):
+    """Fakt začínajúci „†“ je úmrtie tejto osoby, ak hneď za krížom nie je slovo o inej osobe („† manžel Karel 1999“)."""
+    zvysok = f.lstrip()[1:].lstrip()
+    m = re.match(r"[^\W\d_]+", zvysok)
+    return not (m and INA_OSOBA.match(m.group()))
 
 
 def nastavenie(cfg):
@@ -89,20 +115,26 @@ def osoba_P(k, p):
     """Údaje priameho predka: (značka, roky narodenia, zomrel, rok bez znaku)."""
     y = (p.get("y") or "").strip()
     ys = []
-    m = re.match(r"^(?:asi\s*|cca\s*|~)?" + ROK + r"(?:" + POMLCKA + r"|\s*$|\s*†)", y)
+    # rok na začiatku poľa y je narodenie: „1890–1944“, „1955“, „1955 Chrudim“, „nar. 1955“ (nie „× 1890“, „† 1990“)
+    m = re.match(r"^(?:asi\s*|cca\s*|~\s*|nar\.\s*|narod\w*\s*)?" + ROK + r"(?!\d)", y)
     if m:
         ys.append(int(m.group(1)))
     ys += roky_narodenia(y)
     fakty = [f for f in p.get("f", []) if isinstance(f, str)]
     for f in fakty:
-        if f.lstrip().startswith(("*", "pokrst", "pokřt", "nar.")):
-            ys += roky_narodenia("* " + f.lstrip().lstrip("*"))
+        if f.lstrip().lower().startswith(("*", "pokrst", "pokřt", "nar.", "narod", "naroz")):
+            nasiel = roky_narodenia("* " + f.lstrip().lstrip("*"))
+            if not nasiel:   # „* Chrudim, 12. 3. 1955“, „* (krst) 5. 6. 1955“, „narodená 12. marca 1955“: prvý rok faktu
+                prvy = re.search(r"(?<!\d)" + ROK + r"(?!\d)", f.split(";")[0])
+                nasiel = [int(prvy.group(1))] if prvy else []
+            ys += nasiel
+    fakty_umrtia = [f for f in fakty if f.lstrip().startswith("†") and _vlastny_kriz_faktu(f)]
     died = "†" in y or bool(re.match(r"^(?:asi\s*)?" + ROK + POMLCKA + r"(?:asi\s*|pred\s*|po\s*)?" + ROK, y)) \
-        or any(f.lstrip().startswith("†") for f in fakty)
+        or bool(fakty_umrtia)
     # „† ?“ – zomrel, rok úmrtia neznámy: pri mladom roku narodenia ide do nejasných
     rok_smrti_y = re.search(ROK, y.split("†", 1)[1]) if "†" in y else re.match(
         r"^(?:asi\s*)?" + ROK + POMLCKA + r"(?:asi\s*|pred\s*|po\s*)?" + ROK, y)
-    rok_smrti_f = any(re.search(ROK, f) for f in fakty if f.lstrip().startswith("†"))
+    rok_smrti_f = any(re.search(ROK, f) for f in fakty_umrtia)
     smrt_bez_roku = died and not rok_smrti_y and not rok_smrti_f
     return ma_znacku(p.get("note")), ys, died, smrt_bez_roku
 
@@ -111,13 +143,76 @@ def osoba_SIDE(s):
     """Bočná osoba: meno + začiatok textu (rok narodenia býva v zátvorke za menom alebo na začiatku textu)."""
     n, t = s.get("n") or "", s.get("t") or ""
     zac = t[:60]
-    text = n + " " + zac
-    return ma_znacku(t), roky_narodenia(text), zomrel(n) or "†" in zac, rok_bez_znaku(n)
+    rozpatie = r"\(\s*(?:asi\s*)?" + ROK + POMLCKA + r"(?:asi\s*)?" + ROK + r"\s*\)"
+    pary = {}   # rok narodenia → zomrel (každá osoba záznamu zvlášť)
+
+    def pridaj(rok_nar, mrtvy):
+        pary[rok_nar] = pary.get(rok_nar, False) or mrtvy
+
+    for g in re.findall(r"\([^)]*\)", n):   # zátvorky za menami: „(* 1985)“, „(* 1950, † 2010)“, „(1869–1941)“
+        ys = roky_narodenia(g)
+        if ys:
+            pridaj(max(ys), "†" in g or bool(re.fullmatch(rozpatie, g.strip())))
+    hviezdy = [m.start() for m in re.finditer(r"\*", zac)]
+    for i, od in enumerate(hviezdy):   # začiatok textu: „* 1956 Holice, † 2019“ áno; „* 1956 Holice; manžel † 2019“ nie
+        usek = zac[od:hviezdy[i + 1] if i + 1 < len(hviezdy) else len(zac)]
+        ys = roky_narodenia(usek)
+        if ys:
+            kriz = usek.find("†")
+            pridaj(max(ys), kriz >= 0 and _vlastny_kriz(usek[:kriz]))
+    for m in re.finditer(rozpatie, zac):
+        pridaj(int(m.group(1)), True)
+    mimo = re.sub(r"\([^)]*\)", " ", n)   # „†“ pri mene mimo zátvoriek alebo na začiatku textu pred inou osobou
+    kriz_t = zac.find("†")
+    kriz_spolocny = "†" in mimo or (kriz_t >= 0 and not hviezdy and _vlastny_kriz(zac[:kriz_t]))
+    if len(pary) == 1 and kriz_spolocny:
+        pary = {r: True for r in pary}
+    zive = [r for r, mrtvy in pary.items() if not mrtvy]
+    if pary:
+        return ma_znacku(t), zive or list(pary), not zive, rok_bez_znaku(n)
+    return ma_znacku(t), [], zomrel(n) or kriz_spolocny, rok_bez_znaku(n)
 
 
-def rozbor(P, SIDE, cfg, rok=None):
-    """Výsledok pre kontrolu: dict so zoznamami (popis, dôvod)."""
+def horna_hranica(k, p, rok_P, same):
+    """Najneskorší možný rok narodenia priameho predka bez známeho roku, alebo None (nedá sa odhadnúť).
+
+    Potomok v línii (k//2, k//4 …) so známym rokom narodenia mínus GENERACIA_MIN na generáciu; vlastný sobáš
+    (fakt „× 1890“, „∞ 1890“) mínus GENERACIA_MIN; akýkoľvek rok v poli y alebo vo fakte úmrtia (osoba vtedy už žila)."""
+    hranice = []
+    for start in [k] + [a for a, c in same.items() if c == k]:
+        if not isinstance(start, int):
+            continue
+        c, g = start // 2, 1
+        while c >= 1:
+            r = rok_P.get(c, rok_P.get(same.get(c)))
+            if r:
+                hranice.append(r - GENERACIA_MIN * g)
+            c, g = c // 2, g + 1
+    hranice += [int(r) for r in re.findall(r"(?<!\d)" + ROK + r"(?!\d)", p.get("y") or "")]
+    for f in p.get("f", []):
+        if isinstance(f, str) and f.lstrip().startswith(("×", "∞", "†")):
+            m = re.search(r"(?<!\d)" + ROK + r"(?!\d)", f)
+            if m and (not f.lstrip().startswith("†") or _vlastny_kriz_faktu(f)):
+                hranice.append(int(m.group(1)) - (0 if f.lstrip().startswith("†") else GENERACIA_MIN))
+    return min(hranice) if hranice else None
+
+
+def pribuzny_moze_zit(k, P, rok_P, same, rok):
+    """Bočná osoba bez roku narodenia a bez úmrtia pri osobe k: môže ešte žiť? (súrodenec, partner, dieťa osoby k)"""
+    r = rok_P.get(k, rok_P.get(same.get(k)))
+    if r:
+        return rok - r < PRIBUZNY_YEARS
+    p = P.get(k, P.get(same.get(k)))
+    if not isinstance(p, dict):
+        return True
+    h = horna_hranica(k, p, rok_P, same)
+    return h is None or rok - h < PRIBUZNY_YEARS
+
+
+def rozbor(P, SIDE, cfg, rok=None, same=None):
+    """Výsledok pre kontrolu: dict so zoznamami (popis, dôvod). same = aliasy SAME (odhad pri osobe bez roku)."""
     rok = rok or datetime.date.today().year
+    same = same or {}
     rezim, chyba = nastavenie(cfg)
     res = dict(rezim=rezim, chyba=chyba, chranene=[], deti=[], nejasne=[], deti_bez_roku=[], znacka_klame=[],
                web=set())   # web: ("P", číslo) / ("S", poradie v SIDE) – na webe len meno a rok
@@ -157,12 +252,27 @@ def rozbor(P, SIDE, cfg, rok=None):
             res["web"].add(ident)
         if z and rezim == "vypnuta" and re.search(r"základn|jen základní|len základn", _text(note), re.I):
             res["znacka_klame"].append((popis, "poznámka sľubuje „len základné údaje“, ale ochrana je vypnutá"))
+        if k_pri is None and rezim == "plna" and not ys and not died and not z and not vynimka:
+            # priamy predok bez rozpoznaného roku narodenia a bez úmrtia: chrániť, kým sa nedá vylúčiť, že žije
+            horna = horna_hranica(ident[1], P[ident[1]], rok_P, same)
+            if horna is None or rok - horna < LIVING_YEARS:
+                res["chranene"].append((popis, "bez rozpoznaného roku narodenia a bez úmrtia"))
+                res["web"].add(ident)
+                res["nejasne"].append((popis, "bez rozpoznaného roku narodenia a bez úmrtia – na webe len meno; "
+                                              "doplň „* rok“ alebo „† rok“ (alebo „Celé údaje – súhlas …“)"))
         if k_pri is None and bez and mlady and not z:
             res["nejasne"].append((popis, f"nar. {max(mlady)}, „†“ bez roku – nevieme, kedy zomrel"))
         if k_pri is not None and bez and not z:
             res["nejasne"].append((popis, "rok v zátvorke bez * a † – nevieme, či je to narodenie"))
         if k_pri is not None and not ys and not died and not z:
-            if bez:
+            if rezim == "plna" and not vynimka and pribuzny_moze_zit(k_pri, P, rok_P, same, rok):
+                # bez roku narodenia a úmrtia pri osobe, ktorej príbuzní môžu žiť: chrániť, kým sa to nevyjasní
+                res["chranene"].append((popis, "bez roku narodenia a bez úmrtia pri osobe, ktorej príbuzní môžu žiť"))
+                res["web"].add(ident)
+                if not bez:
+                    res["nejasne"].append((popis, "bez roku narodenia a bez úmrtia – na webe len meno; doplň „(* rok)“ "
+                                                  "alebo „†“ (alebo „Celé údaje – súhlas …“)"))
+            elif bez:
                 pass
             elif rezim == "plna":
                 res["nejasne"].append((popis, "bez roku narodenia"))
@@ -217,14 +327,15 @@ def ocisti_web(P, SIDE, docs, recs, hypotezy, cfg, same=None, rezim=None, rok=No
     rezim = prepísanie nastavenia (export_web.py --ochrana=…)."""
     if rezim is not None:
         cfg = dict(cfg or {}, ochrana_zijucich=rezim)
-    res = rozbor(P, SIDE, cfg, rok)
+    rok = rok or datetime.date.today().year
+    same = same or {}
+    res = rozbor(P, SIDE, cfg, rok, same)
     if res["chyba"]:
         raise ValueError(res["chyba"])
-    same = same or {}
     chr_P = {k for t, k in res["web"] if t == "P"}
     chr_P |= {a for a, c in same.items() if c in chr_P}
     chr_S = {i for t, i in res["web"] if t == "S"}
-    sprava = dict(rezim=res["rezim"], osoby=[], zapisy=[], fotky=[], vyskyty=[])
+    sprava = dict(rezim=res["rezim"], osoby=[], zapisy=[], zapisy_spolocne=[], fotky=[], vyskyty=[])
     if not chr_P and not chr_S:
         return P, SIDE, docs, recs, sprava
     P2 = {}
@@ -250,7 +361,8 @@ def ocisti_web(P, SIDE, docs, recs, hypotezy, cfg, same=None, rezim=None, rok=No
         s2.update(n=f"{meno} (* {r})" if r else meno, t="", r=[])
         S2.append(s2)
         sprava["osoby"].append(f"pri {s.get('k')}: {meno}")
-    # zápisy: vyradiť tie, ktoré cituje len chránená osoba
+    # zápisy: vyradiť tie, ktoré cituje len chránená osoba, a tie z posledných LIVING_YEARS rokov (alebo bez roku),
+    # ktoré chránená osoba cituje spolu s inými – krst žijúceho býva citovaný aj pri rodičoch, sobáš pri partnerovi
     ostatne, chranene = set(), set()
     for k, p in P.items():
         (chranene if k in chr_P else ostatne).update(p.get("r", []) if isinstance(p, dict) else [])
@@ -260,6 +372,12 @@ def ocisti_web(P, SIDE, docs, recs, hypotezy, cfg, same=None, rezim=None, rok=No
         if isinstance(h, dict):
             ostatne.update(h.get("zaznamy", []))
     vyradit = (chranene - ostatne) & set(recs)
+    for key in (chranene & ostatne) & set(recs):
+        roky = [int(r) for r in re.findall(r"(?<!\d)" + ROK + r"(?!\d)", str(recs[key].get("date", "")))]
+        if not roky or rok - max(roky) < LIVING_YEARS:
+            vyradit.add(key)
+            sprava["zapisy_spolocne"].append(key)
+    sprava["zapisy_spolocne"].sort()
     recs2 = {k: v for k, v in recs.items() if k not in vyradit}
     sprava["zapisy"] = sorted(vyradit)
     docs2 = []
@@ -284,7 +402,7 @@ def vyskyty_mien(root, P, SIDE, web_ids, issues=(), hypotezy=()):
     if not mena:
         return []
     zdroje = {}
-    for f in ("research_log.md", "archivni_dotazy.md", "zajimavosti.md", "pribeh.md"):
+    for f in ("research_log.md", "archivni_dotazy.md", "zajimavosti.md", "pribeh.md", "zaznamy.json", "prepisy.json"):
         cesta = os.path.join(root, "data", f)
         if os.path.exists(cesta):
             zdroje[f"data/{f}"] = open(cesta, encoding="utf-8-sig").read()
@@ -322,10 +440,10 @@ if __name__ == "__main__":
         sys.exit(__doc__.strip())
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     P, SIDE, cfg = nacitaj(root)
-    res = rozbor(P, SIDE, cfg)
+    ns = {}
+    exec(open(os.path.join(root, "data", "osoby.py"), encoding="utf-8-sig").read(), ns)
+    res = rozbor(P, SIDE, cfg, same=ns.get("SAME", {}))
     if not res["chyba"]:
-        ns = {}
-        exec(open(os.path.join(root, "data", "osoby.py"), encoding="utf-8-sig").read(), ns)
         res["vyskyty"] = vyskyty_mien(root, P, SIDE, res["web"], ns.get("ISSUES", []), ns.get("HYPOTEZY", []))
     e, w, i = riadky(res, podrobne=True)
     for x in e:

@@ -87,8 +87,19 @@ try:
        kod == 0 and "#2 (2026-01-02)" in out and "osoba 1 (Jan Rotbart) · note" in out
        and "data/rozsahy.jsonl" in out and "pracovni/otazky.md" in out, out + err)
     ma("obrátené poradie slov (Rothbart Andreas) aj th = t", "Rothbart" in out and "«Rothbart»" in out, out)
-    ma("okno neprekročí hranicu poľa (Andreas v shrnuti, Rotbart v pozn – nie je výskyt)",
-       "lhota_sobas_x_1730" not in out, out)
+    hlavna, _, druha = out.partition("Slová v rôznych poliach tej istej položky")
+    ma("okno neprekročí hranicu poľa (Andreas v shrnuti, Rotbart v pozn – nie je výskyt v hlavnej časti)",
+       "lhota_sobas_x_1730" not in hlavna, out)
+    ma("slová v rôznych poliach zápisu sa vypíšu zvlášť s poľami",
+       "lhota_sobas_x_1730" in druha and "[pozn] «Rotbart»" in druha and "[shrnuti] ženích «Andreas»" in druha, out)
+    kod, out, err = spust(tmp, "rotbart 1701", "--len-data")
+    ma("meno v n, rok vo f tej istej osoby → nájde osobu 1 (audit 008, D4)",
+       kod == 0 and "osoba 1 (Jan Rotbart)" in out and "«1701»" in out and "«Rotbart»" in out, out + err)
+    kod, out, err = spust(tmp, "zeiffer svagor", "--len-data")
+    ma("SIDE: meno v n, text v t → nájde", kod == 0 and "SIDE[0] k=1" in out, out + err)
+    kod, out, err = spust(tmp, "mlynarova 1701", "--len-data")
+    ma("slová u dvoch rôznych osôb → nenájde (kód 1)", kod == 1 and "nevyskytuje" in out, out + err)
+    kod, out, err = spust(tmp, "andre rotbart")
     ma("kópia projektu v pracovni/ preskočená a vypísaná",
        "pracovni/kopia/data" not in out.split("Preskočené kópie")[0] and "pracovni/kopia" in out, out)
     ma("zvýraznenie «…»", "«Andreas»" in out and "«Rotbart»" in out, out)

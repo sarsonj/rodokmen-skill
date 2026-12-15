@@ -62,7 +62,8 @@ Adresy pri nevyskúšaných portáloch over pri prvom použití (portály sa men
   4. Keď snímku potrebuješ (výrez, overenie ťažkého čítania), zapíš ju do zoznamu:
      `python3 -I tools/trebon_rucne.py pridaj --kniha 1234 --snimka 56 --zapis "krst Jána Nováka 12. 3. 1790, ľavá
      strana" --klic holice_krest_jan_novak_1790 --popis "Holice 2"` (`--klic` = kľúč zápisu, ku ktorému výrez patrí;
-     `--preco` vlastný dôvod, predvolene „výrez“). Používateľovi daj stránku
+     `--preco` vlastný dôvod, predvolene „výrez“; v staršom projekte so zoznamom v pláne – oddiel „### 3b.“ – sa
+     čítajú obe miesta naraz a nové riadky číslujú za plánom). Používateľovi daj stránku
      **„Snímky z DigiArchivu na stiahnutie“** (`tools/trebon_rucne.py zoznam --otvor` → `pracovni/trebon_stiahnut.html`):
      pri každej snímke odkaz do DigiArchivu, čo na nej je, postup exportu a čo je už stiahnuté. Exporty uloží do
      `pracovni/digiarchiv_export/` (alebo nechá v Stiahnutých súboroch); potom `tools/trebon_rucne.py prevezmi`

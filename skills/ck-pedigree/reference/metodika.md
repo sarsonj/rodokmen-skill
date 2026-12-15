@@ -101,8 +101,10 @@ natrvalo. Preto štyri pomôcky a tri pravidlá.
 hladane="krst Jána Nováka (8)" vysledok=nenajdene dennik=40`. Typy: `cele` (celé zápisy), `mena` (len stĺpec mien,
 alebo s `stlpce=kmotri` vybrané stĺpce), `index`, `nahlad`, `neuplne` (nečitateľná strana); `cast="ľavá strana"` pri
 čiastočnej snímke. Pred ďalším hľadaním v tej istej knihe: `rozsah.py zostava ZVÄZOK OD DO` ukáže po snímkach najlepšie
-pokrytie a **NEPREČÍTANÉ** medzery (celé čítanie pomocníka, v polovičnom rozlíšení alebo len časti snímky nepočíta ako
-„cele“); pri hľadaní kmotra alebo svedka `… --stlpec kmotri`. Číslo osoby v zátvorke v `hladane` prepojí záznam s osobou.
+pokrytie a **NEPREČÍTANÉ** medzery (celé čítanie pomocníka, v polovičnom alebo nižšom rozlíšení – „50%“, „25%“,
+„1/2“, „náhľad“ – alebo len časti snímky nepočíta ako „cele“; `kto` iné než „ja“ je pomocník). Neznámy kľúč
+(`stlpec=` namiesto `stlpce=`) `pridaj` odmietne. Poznámka v zátvorke pri snímke smie byť len strana alebo fólio
+(„19 (pag. 28)“); čokoľvek iné („17 (s. 33, len ľavá strana)“) dá snímku medzi neurčené, nie prečítané. Pri hľadaní kmotra alebo svedka `… --stlpec kmotri`. Číslo osoby v zátvorke v `hladane` prepojí záznam s osobou.
 Snímky zapisuj číslami z prehliadača; ak sa líšia od adresy URL, `snimky="URL 26-99 (Snímek 27-100)"` – nástroj berie
 čísla prehliadača („Snímek“, „Snímka“, „Image“). Čo sa nedá strojovo prečítať (len čísla z URL, „146 (pravá)“, „20-36 (párne)“,
 voľný text), zostava vypíše ako **NEURČENÉ** – nepočíta sa ako prečítané; časť snímky patrí do `cast`, nie do `snimky`.
@@ -110,14 +112,18 @@ voľný text), zostava vypíše ako **NEURČENÉ** – nepočíta sa ako prečí
 **`tools/uloha.py` – je to ešte otvorené?** Pred každým hľadaním a pred návrhom ďalšej práce:
 `python3 -I tools/uloha.py 8 krst` (`krst | sobas | umrtie | rodicia`). Vypíše fakty, zápisy, istotu, karty kandidátov,
 prečítané rozsahy, posledné zmienky v denníku a farnosti a navrhne stav OTVORENÁ / ČIASTOČNE HOTOVÁ / OVERIŤ /
-VYRIEŠENÁ. VYRIEŠENÁ len pri istote `doc` s dokladom (pri rodičoch osobitne otec aj matka); zhoda mena bez istoty dá
-najviac OVERIŤ (pozrieť zápis, nie navrhovať ako hotové). Vyriešené úlohy používateľovi nenavrhuj.
+VYRIEŠENÁ. VYRIEŠENÁ len pri istote `doc` s dokladom (pri rodičoch osobitne otec aj matka, a zápis, ktorý väzbu
+dokladá: vlastný krst, sobáš či úmrtie osoby v `r`, alebo zápis citovaný osobou aj rodičom – inak OVERIŤ); zhoda mena
+bez istoty dá najviac OVERIŤ (pozrieť zápis, nie navrhovať ako hotové). Kartu kandidátov berie ako uzavretú, len keď
+jej Stav **začína** „VYRIEŠENÉ“ alebo „doc“ – „nevyriešené“, „čiastočne vyriešené“ či „doc?“ je otvorená karta. Vyriešené úlohy používateľovi nenavrhuj.
 
 **`tools/hladaj.py` – je to v dátach už zapísané?** Pred ohlásením nálezu (SKILL.md → Povinný krok pred každým
 ohlásením nálezu): `python3 -I tools/hladaj.py "andre mayer|meyer"`. Slová dotazu sú korene (začiatok slova, aspoň
 3 znaky; kratšie slovo, napr. `sn.`, len popri dlhšom), alternatívy cez `|`; interpunkcia na okraji slova sa ignoruje
 a čísla sa hľadajú celé (266 nenájde 2661). Pri viacerých slovách musia byť všetky v okne ±220 znakov (`--okno N`)
-v ľubovoľnom poradí a v jednej položke – riadku denníka, poli osoby alebo zápisu, odseku. Text aj dotaz sa porovnávajú
+v ľubovoľnom poradí a v jednej položke – riadku denníka, poli osoby alebo zápisu, odseku. Slová v rôznych poliach
+tej istej osoby, bočnej osoby alebo zápisu (meno v `n`, rok vo faktoch – dotaz „priezvisko rok“) vypíše druhá časť
+výsledku „Slová v rôznych poliach tej istej položky“. Text aj dotaz sa porovnávajú
 bez diakritiky (aj samostatné ˇ ´) a veľkosti písmen, æ = ae, œ = oe, ø = o, ł = l, azbukové písmená podobné
 latinským ako latinské, a so zjednoteným pravopisom: ß = ss, y = i, w = v, th = t, ph = f, ei/ej = i, zdvojené
 písmená ako jedno (Meyer = Meier = Mejer, Seyffert = Seifert, Wolf = Volf, Matthias = Mathias; koreň končiaci na e/p

@@ -221,17 +221,33 @@ def zdroj_zoznamu():
     return ZOZNAM
 
 
+def zdroje_zoznamu():
+    """Všetky miesta, kde zoznam je: oddiel „### 3b.“ v pláne (starší projekt) aj data/digiarchiv_na_stiahnutie.md.
+
+    Čítajú sa obe naraz: prvé `pridaj` v staršom projekte založí nový súbor a tabuľka v pláne nesmie zmiznúť zo
+    stránky na stiahnutie ani zo `stav`."""
+    zdroje = []
+    if PLAN.exists() and '\n### 3b.' in PLAN.read_text(encoding='utf-8'):
+        zdroje.append(PLAN)
+    if ZOZNAM.exists():
+        zdroje.append(ZOZNAM)
+    return zdroje
+
+
 def nacitaj_zoznam():
-    """Snímky na stiahnutie: ([{cislo, kniha_text, kniha, snimky, zapis, preco, stav}], chyby)."""
-    zdroj = zdroj_zoznamu()
-    if not zdroj.exists():
-        return [], []
-    text = zdroj.read_text(encoding='utf-8').splitlines()
-    if zdroj == PLAN:   # len oddiel 3b
-        i = next(i for i, ln in enumerate(text) if ln.startswith('### 3b.'))
-        koniec = next((j for j in range(i + 1, len(text)) if text[j].startswith('#')), len(text))
-        text = text[i + 1:koniec]
-    return _riadky_tabulky(text)
+    """Snímky na stiahnutie: ([{cislo, kniha_text, kniha, snimky, zapis, preco, stav}], chyby) zo všetkých zdrojov."""
+    riadky, chyby = [], []
+    for zdroj in zdroje_zoznamu():
+        text = zdroj.read_text(encoding='utf-8').splitlines()
+        if zdroj == PLAN:   # len oddiel 3b
+            i = next(i for i, ln in enumerate(text) if ln.startswith('### 3b.'))
+            koniec = next((j for j in range(i + 1, len(text)) if text[j].startswith('#')), len(text))
+            text = text[i + 1:koniec]
+        r, ch = _riadky_tabulky(text)
+        riadky += r
+        chyby += ch
+    riadky.sort(key=lambda r: (int(r['cislo']) if r['cislo'].isdigit() else 9999, r['cislo']))
+    return riadky, chyby
 
 
 nacitaj_3b = nacitaj_zoznam   # starší názov (projekty so zoznamom v pláne)
@@ -244,7 +260,10 @@ def pridaj(kniha, snimky, zapis, preco, popis, klic=''):
     if not ZOZNAM.exists():
         ZOZNAM.parent.mkdir(parents=True, exist_ok=True)
         ZOZNAM.write_text(HLAVICKA_ZOZNAMU, encoding='utf-8')
-    riadky, _ = _riadky_tabulky(ZOZNAM.read_text(encoding='utf-8').splitlines())
+    riadky, _ = nacitaj_zoznam()     # aj riadky z plánu (### 3b.): číslo pokračuje za nimi, duplicity sa hlásia
+    if PLAN in zdroje_zoznamu():
+        print(f'Zoznam je na dvoch miestach: staršie riadky v {kratko(PLAN)} (### 3b.), nové v {kratko(ZOZNAM)}. '
+              'Čítajú sa oba.')
     for r in riadky:
         spolocne = set(r['snimky']) & set(snimky)
         if r['kniha'] == kniha and spolocne:
@@ -495,7 +514,7 @@ details summary {{ cursor:pointer; font-weight:600; margin:24px 0 8px; }}
 </style></head><body><main>
 <h1>Snímky z DigiArchivu na stiahnutie</h1>
 <p class="suhrn">{caka_text(pocet_caka, tucne=True)}, stiahnuté: <b>{pocet_mame}</b> · dnes stiahnuté podľa denníka: <b>{dnes_stiahnute()}</b>
-(denný limit ukazuje dialóg Export) · zoznam {html.escape(kratko(zdroj_zoznamu()))}, vytvorené {datetime.datetime.now().strftime('%d. %m. %Y %H:%M')}</p>
+(denný limit ukazuje dialóg Export) · zoznam {html.escape(" + ".join(kratko(z) for z in zdroje_zoznamu()) or kratko(ZOZNAM))}, vytvorené {datetime.datetime.now().strftime('%d. %m. %Y %H:%M')}</p>
 <ol class="postup">
 <li>V DigiArchive sa prihlás pod svojím menom (stačí raz – všetky odkazy sa otvárajú v tej istej záložke).
 Podmienky archívu zakazujú sťahovanie nástrojom umelej inteligencie – preto snímky exportuješ ty, Claude len pripraví zoznam.</li>
@@ -553,7 +572,7 @@ def main():
         pridaj(a.kniha, a.snimka, a.zapis, a.preco, a.popis, a.klic)
         vytvor_stranku()
     elif a.prikaz == 'zoznam':
-        if a.ak_je and not zdroj_zoznamu().exists():
+        if a.ak_je and not zdroje_zoznamu():
             print('Zoznam snímok na stiahnutie nie je – stránku nerobím.')
             return 0
         cesta, caka, mame, chyby = vytvor_stranku()

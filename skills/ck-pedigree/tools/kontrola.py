@@ -472,10 +472,26 @@ def main():
         roky = [int(y) for y in re.findall(r"\b1[5-9]\d\d|20\d\d\b", p.get("y", "") + " " + text)]
         texty.append((f"osoba {k}", text + (f" {hranice}" if roky and min(roky) >= 1870 or k < 8 else "")))
     texty += [(f"bočný príbuzný {s.get('n')}", s.get("n", "") + " " + s.get("t", "")) for s in SIDE]
-    for f in ("zajimavosti.md", "pribeh.md"):
+    for f in ("zajimavosti.md", "pribeh.md", "archivni_dotazy.md"):   # aj archívne dotazy idú na web („Čo hľadáme“)
         if os.path.exists(os.path.join(DATA, f)):
             obsah = open(os.path.join(DATA, f), encoding="utf-8-sig").read()
             texty += [(f, odst) for odst in re.split(r"\n\s*\n|\n(?=#)", obsah)]   # odstavce i oddíly „## …“
+    # Denník ide na web celý. Každý riadok má dátum práce (2026 …), preto sa roky 2020–2039 pri posudzovaní „posledných
+    # 100 rokov“ neberú; riadky s citlivým slovom pri roku 1926–2019 sa hlásia súhrnne s číslami záznamov.
+    dennik = os.path.join(DATA, "research_log.md")
+    if os.path.exists(dennik):
+        cisla = []
+        for riadok in open(dennik, encoding="utf-8-sig").read().split("\n"):
+            bez_prace = re.sub(r"\b20[23]\d-\d\d-\d\d\b|\b\d{1,2}\.\s?\d{1,2}\.\s?20[23]\d\b|\b20[23]\d\b", "", riadok)
+            if recent(bez_prace) and any(not schvalene(riadok, m) and not popreno(riadok, m) for m in citlive.finditer(riadok)):
+                c = re.match(r"\s*\|\s*#?(\d+)\s*\|", riadok)
+                cisla.append("#" + c.group(1) if c else "„" + riadok.strip()[:40] + "…“")
+        if cisla:
+            warn.append(f"CITLIVÉ (denník data/research_log.md): {len(cisla)} "
+                        f"{'záznam' if len(cisla) == 1 else 'záznamy' if len(cisla) < 5 else 'záznamov'} s citlivým slovom pri "
+                        f"roku z posledných 100 rokov – denník ide na web celý: {', '.join(cisla[:20])}"
+                        + (f" a ďalších {len(cisla) - 20}" if len(cisla) > 20 else "") + ". Prejdi ich s používateľom "
+                        "(reference/soukromi.md); čo smie ostať, pridaj úryvkom do web.json „citlive_schvaleno“")
     for kde, text in texty:
         if not recent(text):
             continue
@@ -494,7 +510,7 @@ def main():
         zijuci = None
         warn.append("chýba tools/zijuci.py (ochrana žijúcich na webe) – aktualizuj projekt (novy_projekt.py)")
     if zijuci:
-        _res = zijuci.rozbor(P, SIDE, jload("web.json", {}))
+        _res = zijuci.rozbor(P, SIDE, jload("web.json", {}), same=ns.get("SAME", {}))
         if "--zijuci" in sys.argv and not _res["chyba"]:
             _res["vyskyty"] = zijuci.vyskyty_mien(ROOT, P, SIDE, _res["web"], ns.get("ISSUES", []), ns.get("HYPOTEZY", []))
         _e, _w, _i = zijuci.riadky(_res, podrobne="--zijuci" in sys.argv)

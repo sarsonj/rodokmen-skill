@@ -13,8 +13,9 @@ Každý záznam = jeden prechod časťou knihy:
            cele     = prečítané celé zápisy (všetky stĺpce, čitateľné zväčšenie)
            nahlad   = len náhľad (nadpisy, roky, čísla strán)
            neuplne  = nečitateľná / neúplná / orezaná strana
-  rozlisenie  plne | 100% | 50% | polovicne | …
-  kto      ja | pomocnik
+  rozlisenie  plne | 100% | 50% | polovicne | … (voľný text; „polovičné“, 50 % a menej, zlomok „1/2“ alebo „náhľad“
+              znamená, že záznam typu cele sa v zostave neráta ako prečítaný celý)
+  kto      ja | pomocnik (čokoľvek iné než „ja“ sa ráta ako pomocník)
   hladane  koho / čo sme hľadali
   cast     ak sa čítala len časť snímky: „ľavá strana“, „len zápis 4. 7.“ … (zostava ju ukáže ako cele-cast)
   stlpce   ak sa čítali len niektoré stĺpce: zoznam oddelený čiarkou, napr.
@@ -25,6 +26,7 @@ Každý záznam = jeden prechod časťou knihy:
   dennik   číslo riadku denníka (#)
   datum    RRRR-MM-DD
   pozn     voľná poznámka
+Iný kľúč pridaj odmietne (preklep „stlpec=“ namiesto „stlpce=“ by inak čítanie jedného stĺpca zapísal ako celé).
 
 Príkazy (z koreňa projektu):
   python3 -I tools/rozsah.py pridaj svazok=aron_12345 snimky=140-152 roky="I/1777–XII/1779" typ=cele \
@@ -46,6 +48,39 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUBOR = os.path.join(ROOT, "data", "rozsahy.jsonl")
 TYPY = ("cele", "mena", "index", "nahlad", "neuplne")
 PORADIE = {"cele": 5, "cele-cast": 4, "stlpce": 3, "mena": 3, "neuplne": 2, "nahlad": 1, "index": 0}
+KLUCE = ("svazok", "snimky", "roky", "obec", "typ", "rozlisenie", "kto", "hladane", "cast", "stlpce", "vysledok",
+         "dennik", "datum", "pozn")
+# časté preklepy a iné tvary kľúčov → správny kľúč (pridaj ich odmietne s radou; staré záznamy sa čítajú správne)
+PREKLEPY = {"stlpec": "stlpce", "stĺpec": "stlpce", "stĺpce": "stlpce", "sloupce": "stlpce", "sloupec": "stlpce",
+            "časť": "cast", "cast_snimky": "cast", "část": "cast", "svazek": "svazok", "zvazok": "svazok",
+            "zväzok": "svazok", "snimka": "snimky", "snímky": "snimky", "snimek": "snimky", "poznamka": "pozn",
+            "poznámka": "pozn", "vysledek": "vysledok", "výsledok": "vysledok", "hledane": "hladane",
+            "hľadané": "hladane", "denik": "dennik", "denník": "dennik", "log": "dennik", "rozliseni": "rozlisenie",
+            "rozlíšenie": "rozlisenie", "datum_cteni": "datum", "dátum": "datum"}
+
+
+def cita_ja(z):
+    """Čítanie hlavného agenta („ja“, „Ja“); všetko ostatné (pomocník, názov modelu) je čítanie pomocníka."""
+    return str(z.get("kto") or "").strip().lower() == "ja"
+
+
+def znizene_rozlisenie(z):
+    """Rozlíšenie, pri ktorom čítanie neplatí ako „prečítané celé“: polovičné alebo 50 % (aj s dodatkom), a samotné
+    nižšie percento („25%“), zlomok („1/2“) alebo náhľad.
+
+    Pole je voľný text („zoom 2×“, „150 %“, „viewer, zápis priblížený“) – zníži sa len to, čo znižuje jasne. Dvojkrokové
+    čítanie s „+“ („31 % + zoom“, „náhľad + výrez plne“) sa okrem 50 % a „polovičné“ neznižuje: pisateľ ním hovorí,
+    že po prehľade nasledovalo priblíženie."""
+    r = str(z.get("rozlisenie") or "").strip().lower()
+    if r.startswith(("polov", "50")):
+        return True
+    if "+" in r:
+        return False
+    if re.search(r"n[aá]h[ľl][aá]d|n[aá]hled|thumb|miniat", r) or re.match(r"~?\s*1\s*/\s*[2-9]", r):
+        return True
+    m = re.match(r"~?\s*(\d+(?:[.,]\d+)?)\s*%", r)
+    return bool(m and float(m.group(1).replace(",", ".")) <= 50)
+
 
 
 def stlpce_zoznam(z):
@@ -58,11 +93,17 @@ def stlpce_zoznam(z):
     return None
 
 
+
 def nacitaj():
     if not os.path.exists(SUBOR):
         return []
     with open(SUBOR, encoding="utf-8") as f:
-        return [json.loads(l) for l in f if l.strip()]
+        zaznamy = [json.loads(l) for l in f if l.strip()]
+    for z in zaznamy:   # starý záznam s preklepom v kľúči („stlpec“, „časť“) sa nesmie rátať ako čítanie celých zápisov
+        for zly, spravny in PREKLEPY.items():
+            if spravny in ("stlpce", "cast") and zly in z and not z.get(spravny):
+                z[spravny] = z[zly]
+    return zaznamy
 
 
 def snimky_mnozina(t):
@@ -99,7 +140,9 @@ def _cisla(s):
 def _neskodna(zatvorka):
     """Poznámka v zátvorke, ktorá nemení rozsah: strana / fólio, alebo že ide o čísla prehliadača („Image“)."""
     vnutri = zatvorka.strip()[1:-1].strip().lower()
-    return bool(re.match(r"(pag|s|str|fol)\.?\s*\d", vnutri)) or vnutri in ("image", "image v prehliadači")
+    strana = r"\d+[rv]?(?:\s*[-–]\s*\d+[rv]?)?"   # „pag. 28“, „s. 33-34“, „fol. 12v“, „pag. 5–6, 8–9“; nič navyše
+    return bool(re.fullmatch(r"(?:pag|s|str|fol)\.?\s*" + strana + r"(?:\s*,\s*(?:(?:pag|s|str|fol)\.?\s*)?" + strana + r")*",
+                             vnutri)) or vnutri in ("image", "image v prehliadači")
 
 
 def _rozsah_casti(c):
@@ -174,9 +217,9 @@ def pokrytie(svazok, snimky, stlpec=None, dennik=None, zaznamy=None):
             kryje = stlpce_zoznam(z)
             if z.get("typ") not in ("cele", "mena") or (kryje is not None and stlpec.lower() not in kryje):
                 continue
-            if z.get("kto") != "ja":
+            if not cita_ja(z):
                 typ = "pomocnik"
-            elif str(z.get("rozlisenie", "")).startswith(("polov", "50")) or z.get("cast"):
+            elif znizene_rozlisenie(z) or z.get("cast"):
                 typ = "cast"
             else:
                 typ = "ano"
@@ -201,6 +244,10 @@ def pridaj(args):
         if "=" not in a:
             sys.exit(f"Chybný argument „{a}“ – očakávam kluc=hodnota")
         k, v = a.split("=", 1)
+        k = k.strip()
+        if k not in KLUCE:   # neznámy kľúč by sa potichu zahodil – a čítanie jedného stĺpca či časti snímky by platilo ako celé
+            rada = f" – myslíš „{PREKLEPY[k.lower()]}=“?" if k.lower() in PREKLEPY else ""
+            sys.exit(f"Neznámy kľúč „{k}“{rada} Nič som nezapísal. Povolené: {', '.join(KLUCE)}")
         z[k] = v
     if z.get("typ") not in TYPY:
         sys.exit(f"typ musí byť jeden z {', '.join(TYPY)}")
@@ -210,6 +257,8 @@ def pridaj(args):
     if not z.get("snimky") and not z.get("pozn"):
         sys.exit("chýba snimky=… (alebo aspoň pozn=… s presným rozsahom)")
     z.setdefault("kto", "ja")
+    if cita_ja(z):
+        z["kto"] = "ja"
     z.setdefault("datum", datetime.date.today().isoformat())
     if z.get("stlpce") and z.get("typ") == "cele":
         z["typ"] = "mena"   # celé zápisy = všetky stĺpce; vybrané stĺpce sa evidujú ako čiastočné čítanie
@@ -234,9 +283,11 @@ def vypis(svazok=None):
 def typ_zaznamu(z):
     """Typ pre zostavu: celé čítanie pomocníka, v polovičnom rozlíšení alebo len časti snímky nie je „cele“."""
     typ = z.get("typ")
-    if typ == "cele" and z.get("kto") != "ja":
+    if typ == "cele" and z.get("stlpce"):
+        typ = "mena"    # „cele“ s vybranými stĺpcami (starý záznam, ručný zápis) = čítané len tie stĺpce
+    if typ == "cele" and not cita_ja(z):
         typ = "mena"    # celé čítanie pomocníka platí len ako stĺpec mien, kým ho neoverím
-    if typ == "cele" and str(z.get("rozlisenie", "")).startswith(("polov", "50")):
+    if typ == "cele" and znizene_rozlisenie(z):
         typ = "mena"
     if typ == "cele" and z.get("cast"):
         typ = "cele-cast"
@@ -294,9 +345,9 @@ def zostava_stlpec(svazok, od, do, stlpec):
             continue          # index, náhľad ani nečitateľná strana stĺpec nepokrývajú
         if kryje is not None and stlpec not in kryje:
             continue
-        if z.get("kto") != "ja":
+        if not cita_ja(z):
             stav = "pomocnik"
-        elif str(z.get("rozlisenie", "")).startswith(("polov", "50")) or z.get("cast"):
+        elif znizene_rozlisenie(z) or z.get("cast"):
             stav = "cast"
         else:
             stav = "ano"

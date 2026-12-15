@@ -620,6 +620,52 @@ def test_unik_zijucich():
     shutil.rmtree(os.path.dirname(d), ignore_errors=True)
 
 
+BEZ_ROKU_OSOBY = '''
+P = {
+ 1: dict(n="Peter Malý", y="* 1980", st="fam", f=["* 1980 Nitra"]),
+ 2: dict(n="Milan Malý", y="* 1952", st="fam", f=["* 1952 Holice"]),
+ 3: dict(n="Eva Dvorská", y="", st="doc", f=["býva v Chrudimi"], note="Po rozvode 1991 žije sama v Chrudimi."),
+ 4: dict(n="Karol Malý", y="1920–1990", st="doc", f=["* 1920 Holice", "† 1990 Holice"]),
+ 5: dict(n="Anna Stará", y="", st="doc", f=["× 1945 Holice Karol Malý"], note="Poznámka o Anne."),
+ 8: dict(n="Jozef Malý", y="1850–1920", st="doc", f=["* 1850 Holice", "† 1920 Holice"]),
+ 17: dict(n="Barbora Nová", y="", st="doc", f=["sedliačka v Holiciach"], note="Stará poznámka o Barbore."),
+}
+SIDE = [dict(k=2, n="Zdeno Malý, brat (2)", t="býva v Prahe"),
+        dict(k=4, n="Zuzana Malá, dcéra (4)", t="žije v Brne, Kotlářská 12"),
+        dict(k=8, n="Ondrej Malý, brat (8)", t="sedliak v Holiciach")]
+'''
+
+
+def test_bez_roku():
+    """Audit 008, E4: osoba bez roku narodenia a bez úmrtia sa chráni, kým sa nedá vylúčiť, že žije (nielen st="fam")."""
+    d = projekt(False)
+    open(os.path.join(d, "data", "osoby.py"), "w", encoding="utf-8").write(BEZ_ROKU_OSOBY)
+    gp = os.path.join(d, "pracovni", "bezroku.ged")
+    r = spust(d, "--bez-obrazku", "--vystup", gp)
+    ok("bez roku: export prebehne", r.returncode == 0, r.stdout + r.stderr)
+    if r.returncode:
+        shutil.rmtree(os.path.dirname(d), ignore_errors=True)
+        return
+    text = open(gp, encoding="utf-8").read()
+    recs = gi.read(gp)
+    chranene = ("Žijúca osoba", "Chránená osoba")
+    ok("matka bez roku (st=doc) pri dieťati nar. 1980 je chránená, bez poznámky",
+       gi.first(recs["@I3@"], "NAME") in chranene and "Chrudim" not in text, gi.first(recs["@I3@"], "NAME"))
+    ok("stará mama bez roku so sobášom 1945 je chránená (mohla sa narodiť po 1926)",
+       gi.first(recs["@I5@"], "NAME") in chranene and "Poznámka o Anne" not in text)
+    ok("predok bez roku pri potomkovi nar. 1850 ostáva celý", gi.name(recs["@I17@"]) == "Barbora Nová"
+       and "Stará poznámka o Barbore" in text, gi.name(recs["@I17@"]))
+    ok("bočný bez roku pri osobe nar. 1952 a 1920 nejde von (Zdeno, Zuzana)",
+       "Zdeno" not in text and "Zuzana" not in text and "Kotlářská" not in text and "Prahe" not in text)
+    ok("bočný bez roku pri osobe nar. 1850 ostáva", "Ondrej" in text)
+    ok("súhrn menuje osoby chránené len pre chýbajúci rok",
+       "nepoznáme rok narodenia" in r.stdout and "3 Eva Dvorská" in r.stdout, r.stdout)
+    r = spust(d, "--bez-obrazku", "--zijici", "--vystup", gp + "2.ged")
+    text = open(gp + "2.ged", encoding="utf-8").read()
+    ok("--zijici: osoby bez roku celé", "Eva Dvorská" in text.replace("/", "") and "Zdeno" in text, r.stdout)
+    shutil.rmtree(os.path.dirname(d), ignore_errors=True)
+
+
 def test_import_bez_argumentu():
     r = subprocess.run([sys.executable, "-I", "-X", "utf8", "-c",
                         f"import sys; sys.argv=['x']; sys.path.insert(0, {TOOLS!r}); import ged_import; print('ok')"],
@@ -629,6 +675,7 @@ def test_import_bez_argumentu():
 
 if __name__ == "__main__":
     test_data()
+    test_bez_roku()
     test_slovenske_vzory()
     test_unik_zijucich()
     test_import_bez_argumentu()

@@ -174,6 +174,9 @@ def vitalne(p, k=None, P=None):
 
 
 if __name__ == "__main__":
+    import sys
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:   # nápoveda namiesto behu (alebo pádu)
+        sys.exit(__doc__.strip())
     import sys as _sys_utf8
     for _s in (_sys_utf8.stdout, _sys_utf8.stderr):   # UTF-8 výstup aj na Windows (konzola cp1252, -I ignoruje PYTHONUTF8)
         if hasattr(_s, "reconfigure"):

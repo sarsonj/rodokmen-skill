@@ -22,16 +22,24 @@ Rozhoduje majiteľ projektu – pri nastavení webu sa ho opýtaj a odpoveď zap
 
 Chránená osoba má na webe len meno, rok narodenia a väzby v strome; bočná len „Meno (* rok)“. Skryjú sa fakty,
 zhrnutie, poznámka, text a zápisy; zápis, ktorý cituje len chránená osoba, a fotka len s chránenými osobami na web nejdú.
-Rok narodenia sa berie len za „*“ alebo z rozpätia „1920–2005“ – rok bez znaku („(1926)“) a osoba bez roku sú
-**nejasné**: nástroj ich neskryje ani neodkryje, `kontrola.py --zijuci` ich vypíše (aj bočné osoby bez roku pri ľuďoch
-narodených po 1960 – môžu to byť deti). **Voľný text sa neprepisuje** – denník, archívne dotazy, príbeh, zaujímavosti,
+Zápis, ktorý cituje chránená osoba spolu s inými, na web nejde, keď je z posledných 100 rokov alebo nemá rok
+(napr. sobáš 1946, ktorý cituje žijúce dieťa aj zomretí rodičia); starší spoločný zápis ostáva. `npm run data` pri
+každom behu zmaže z `web/public/img` a `web/public/zdroje` obrázky, ktoré už na web nepatria.
+Rok narodenia sa berie za „*“, z rozpätia „1920–2005“ alebo zo začiatku poľa `y`. Úmrtie platí len vlastné: „†“
+pri inej osobe vo fakte („otec † 1980“) osobu neodkryje. **Keď nástroj nevie, či osoba žije, v režime `"plna"`
+ju skryje:** osoba bez roku narodenia a bez úmrtia je chránená, ak ju neodkryje výpočet z potomkov a sobáša
+(najneskorší možný rok narodenia je viac ako 100 rokov späť) – predkovia zo 17.–19. storočia bez dátumov tak
+ostávajú viditeľní. Rovnako bočná osoba bez roku a úmrtia pri človeku, ktorého príbuzní ešte môžu žiť. Tieto
+**nejasné** osoby vypíše `kontrola.py --zijuci`; kto má byť na webe celý, dostane rok, úmrtie alebo výnimku
+„Celé údaje – súhlas …“. **Voľný text sa neprepisuje** – denník, archívne dotazy, príbeh, zaujímavosti,
 „Čo hľadáme“, hypotézy a texty pri iných osobách; `kontrola.py --zijuci` ukáže, kde sa v nich meno chránenej osoby
 objavuje, a upraví ich Claude s používateľom. GEDCOM sa týmto nastavením neriadi (nižšie).
 
 ## Pred zverejnením webu prejdi s používateľom
 `python3 -I tools/kontrola.py` hlási `CITLIVÉ` pri textoch z posledných ~100 rokov (samovražda, choroba, rozvod, dlhy,
 nemanželské dieťa…), ktoré idú na web – v poznámkach osôb, v „Čo hľadáme“ (`ISSUES`), pri bočných príbuzných,
-v zaujímavostiach a v príbehu.
+v zaujímavostiach, v príbehu, v archívnych dotazoch a v denníku (`research_log.md` ide na web celý; hlási sa súhrnne
+číslami záznamov, dátumy práce z rokov 2020–2039 sa pri tom za „posledných 100 rokov“ nerátajú).
 Čo používateľ na webe schváli, zapíš úryvkom do `web.json` → `citlive_schvaleno` (`web.md`).
 Údaje z rodinného stromu (GEDCOM) a od rodiny bývajú práve takéto – pre výskum áno, na web len so súhlasom.
 1. Ochrana žijúcich (`ochrana_zijucich`) – ktorý režim chce, a zoznam žijúcich na webe a čo o nich web hovorí

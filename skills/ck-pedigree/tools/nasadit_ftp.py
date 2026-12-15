@@ -29,20 +29,25 @@ porovná s údajom hostingu a až potom spustí znova s --prijmi-kluc (Claude ho
 web/.sftp_known_hosts a odvtedy sa pri každom spojení overuje; zmenený kľúč = zastavenie, nič sa nepošle.
 
 Čo robí:
-  * nahrá len súbory zmenené od posledného nahratia (porovnáva s web/.ftp_stav.json),
+  * nahrá len súbory zmenené od posledného nahratia (porovnáva s web/.ftp_stav.json); záznam platí len pre server
+    a priečinok, kam sa naposledy nahrávalo – pri inom serveri alebo priečinku nahrá všetko a nič nemaže,
   * súbory, ktoré z webu zmizli, zmaže zo servera – len tie, ktoré tam predtým nahral sám (cudzie nechá),
   * najprv nahrá .htaccess a prihlaseni.html, aby web nebol ani chvíľu bez ochrany,
   * pred nahratím odmietne web bez .htaccess s rodinnou otázkou (okrem webu nastaveného ako otvorený),
   * každý súbor nahrá pod dočasným menom a až potom premenuje (návštevník nedostane polovičný súbor),
   * pri výpadku sa pripojí znova; po prerušení stačí spustiť znova – pokračuje, kde skončil,
-  * nakoniec (s WEB_URL) overí, že úvodná stránka aj obrázok bez prihlásenia vracajú rodinnú otázku (401);
-    ak nie, skončí kódom 2 s varovaním, že web je verejný.
+  * web s rodinnou otázkou potrebuje WEB_URL (alebo --url): hneď po nahratí .htaccess a prihlaseni.html overí, že
+    server rodinnú otázku naozaj vracia, a až potom nahrá zvyšok; ak nie, skončí kódom 2 a zvyšok webu nenahrá,
+  * nakoniec overí, že úvodná stránka aj obrázok bez prihlásenia vracajú rodinnú otázku (401); ak nie, skončí
+    kódom 2 s varovaním, že web je verejný; ak sa kontrola nedala vykonať (sieť), skončí kódom 3.
 
 Prepínače:
   --skusobne       nepripojí sa a nič nenahrá – len vypíše, čo by nahral a zmazal (.env nečíta)
   --vsetko         nahrá všetko znova (napr. keď sa na serveri niečo stratilo)
   --nemazat        súbory, ktoré z webu zmizli, nechá na serveri
-  --bez-overenia   po nahratí nekontroluje ochranu webu
+  --bez-overenia   nekontroluje ochranu webu (ani pred nahratím zvyšku, ani po ňom) – len keď web ešte nemá adresu;
+                   potom ho over v anonymnom okne prehliadača
+  -h, --help       vypíše túto nápovedu a nič nerobí
   --url ADRESA     adresa webu na kontrolu ochrany (namiesto WEB_URL)
   --prijmi-kluc    (SFTP) uloží ešte neznámy kľúč servera – len po porovnaní odtlačku používateľom
   --env CESTA      iný súbor s prístupovými údajmi (testy)
@@ -156,8 +161,8 @@ def nastavenia(env):
 def kontrola_pred(dist):
     if not os.path.isfile(os.path.join(dist, "index.html")):
         koniec(f"V {dist} nie je hotový web – najprv: cd web && npm run data -- --nasazeni && npm run build")
-    web = json.load(open(os.path.join(ROOT, "data", "web.json"), encoding="utf-8"))
-    otvoreny = (web.get("prihlaseni") or {}).get("otevreny")
+    web = json.load(open(os.path.join(ROOT, "data", "web.json"), encoding="utf-8-sig"))
+    otvoreny = bool((web.get("prihlaseni") or {}).get("otevreny"))
     if not otvoreny:
         ht = os.path.join(dist, ".htaccess")
         if not os.path.isfile(ht) or "rodokmen=" not in open(ht, encoding="utf-8").read():
@@ -170,6 +175,7 @@ def kontrola_pred(dist):
     if zmeny and max(zmeny) > os.path.getmtime(os.path.join(dist, "index.html")):
         print("POZOR: údaje v data/ sú novšie než hotový web – nahrávam starší stav. Aktuálny web: "
               "cd web && npm run data -- --nasazeni && npm run build")
+    return otvoreny
 
 
 def lokalne_subory(dist):
@@ -190,12 +196,14 @@ def lokalne_subory(dist):
 
 
 def nacitaj_stav(cesta):
+    """(súbory, server) z posledného nahratia. server = „protokol://host:port/priečinok“, kam sa nahrávalo."""
     if os.path.isfile(cesta):
         try:
-            return json.load(open(cesta, encoding="utf-8")).get("subory", {})
-        except (ValueError, OSError):
+            d = json.load(open(cesta, encoding="utf-8"))
+            return d.get("subory", {}), d.get("server") or ""
+        except (ValueError, OSError, AttributeError):
             print(f"POZOR: {cesta} sa nedá prečítať – nahrám všetko znova.")
-    return {}
+    return {}, ""
 
 
 def uloz_stav(cesta, subory, server):
@@ -480,9 +488,9 @@ def over_ochranu(url, subory):
         try:
             kod, telo = stiahni(adresa)
         except (urllib.error.URLError, OSError) as e:
-            print(f"Kontrola ochrany sa nepodarila ({popis}: {e}).\n"
-                  f"Otvor {url} v anonymnom okne prehliadača – musí sa ukázať rodinná otázka.")
-            return
+            print(f"!!! Kontrola ochrany sa nepodarila ({popis}: {e}) – web je nahratý, ale NEVIEM, či ho chráni rodinná "
+                  f"otázka.\nOtvor {url} v anonymnom okne prehliadača – musí sa ukázať rodinná otázka.")
+            sys.exit(3)
         if kod == 401 and BRANA.search(telo):
             print(f"OK: {popis} bez prihlásenia vracia rodinnú otázku (401).")
         elif BRANA.search(telo):
@@ -496,9 +504,40 @@ def over_ochranu(url, subory):
         sys.exit(2)
 
 
+def over_branu(url):
+    """Pred nahratím zvyšku webu: vracia server na adrese, ktorá na webe nie je, rodinnú otázku? (True / text chyby)"""
+    adresa = url.rstrip("/") + "/rodokmen-skuska-ochrany.jpg"
+    try:
+        kod, telo = stiahni(adresa)
+    except (urllib.error.URLError, OSError) as e:
+        return f"adresa {adresa} neodpovedá ({e})"
+    return True if BRANA.search(telo) else f"{adresa} bez prihlásenia nevracia rodinnú otázku (stav {kod})"
+
+
+PREPINACE = {"--skusobne", "--vsetko", "--nemazat", "--bez-overenia", "--prijmi-kluc"}
+S_HODNOTOU = {"--url", "--env", "--dist"}
+
+
+def over_argumenty(argv):
+    """Neznámy prepínač = stop: preklep (alebo --help) nesmie spustiť ostré nahratie webu."""
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in S_HODNOTOU:
+            i += 1
+        elif a not in PREPINACE:
+            koniec(f"Neznámy prepínač „{a}“ – nič som nenahral. Prepínače: {', '.join(sorted(PREPINACE | S_HODNOTOU))}; "
+                   "nápoveda: --help", 2)
+        i += 1
+
+
 # ---------- hlavný beh ----------
 
 def main():
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
+        print(__doc__.strip())
+        return
+    over_argumenty(sys.argv[1:])
     skusobne = "--skusobne" in sys.argv
     vsetko = "--vsetko" in sys.argv
     nemazat = "--nemazat" in sys.argv
@@ -514,9 +553,30 @@ def main():
         if cfg["protokol"] == "sftp":
             zabezpec_paramiko()             # ak treba, prepne sa do .venv-nasadenie a začne znova
 
-    kontrola_pred(dist)
+    otvoreny = kontrola_pred(dist)
+    overovat = not skusobne and not otvoreny and "--bez-overenia" not in sys.argv
+    if overovat and not cfg["url"]:
+        koniec("CHYBA: chýba adresa webu – bez nej neviem overiť, že web na serveri chráni rodinná otázka "
+               "(server bez .htaccess by ho ukázal komukoľvek). Nič som nenahral.\n"
+               "Doplň do .env riadok WEB_URL=https://… (alebo --url ADRESA). Len keď web ešte adresu nemá: "
+               "--bez-overenia a potom ho over v anonymnom okne prehliadača.", 2)
     lokalne = lokalne_subory(dist)
-    stav = {} if vsetko else nacitaj_stav(stav_cesta)
+    stav, stav_server = nacitaj_stav(stav_cesta)
+    if vsetko:
+        stav = {}
+    spoj = zaklad = server = None
+    if not skusobne:   # najprv spojenie: záznam o nahratí platí len pre ten istý server a priečinok
+        if cfg["protokol"] == "sftp":
+            spoj = SftpSpojenie(cfg, known_hosts, "--prijmi-kluc" in sys.argv)
+        else:
+            spoj = FtpSpojenie(cfg)
+        zaklad = spoj.pripoj()
+        print(f"Pripojené ({spoj.popis()}), priečinok na serveri: {zaklad}")
+        server = f"{cfg['protokol']}://{cfg['host']}:{cfg['port']}{zaklad}"
+        if stav and stav_server != server:
+            print("POZOR: posledné nahratie išlo inam (iný server alebo priečinok) – jeho záznam tu neplatí: nahrám celý "
+                  "web vrátane rodinnej otázky a na serveri nič nemažem.")
+            stav = {}
     nahrat = [r for r in lokalne if stav.get(r, {}).get("sha256") != lokalne[r]["sha256"]]
     nahrat.sort(key=lambda r: (r not in PRVE, PRVE.index(r) if r in PRVE else 0, r))
     zmazat = [] if nemazat else sorted(r for r in stav if r not in lokalne)
@@ -539,16 +599,11 @@ def main():
         print("Skúšobný beh – nič som nenahral ani nezmazal.")
         return
     if not nahrat and not zmazat:
+        spoj.zavri()
         print("Na serveri je aktuálny web – nie je čo nahrať.")
+        if overovat:
+            over_ochranu(cfg["url"], lokalne)
         return
-
-    if cfg["protokol"] == "sftp":
-        spoj = SftpSpojenie(cfg, known_hosts, "--prijmi-kluc" in sys.argv)
-    else:
-        spoj = FtpSpojenie(cfg)
-    zaklad = spoj.pripoj()
-    print(f"Pripojené ({spoj.popis()}), priečinok na serveri: {zaklad}")
-    server = f"{cfg['protokol']}://{cfg['host']}:{cfg['port']}{zaklad}"
     hotove_priecinky = set()
     hotovo_bajtov = 0
     t0 = time.time()
@@ -583,7 +638,21 @@ def main():
         priecinky_pre(rel)
         spoj.nahraj(os.path.join(dist, *rel.split("/")), posixpath.join(zaklad, rel))
 
+    brana_overena = not overovat
     for i, rel in enumerate(nahrat, 1):
+        if not brana_overena and rel not in PRVE:
+            # .htaccess a prihlaseni.html sú na serveri (teraz alebo z minula): skôr než pôjde von čokoľvek ďalšie,
+            # musí server na cudziu adresu odpovedať rodinnou otázkou – inak .htaccess nepoužíva a web by bol verejný
+            vysledok = over_branu(cfg["url"])
+            if vysledok is not True:
+                uloz_stav(stav_cesta, stav, server)
+                spoj.zavri()
+                koniec(f"\n!!! STOP: {vysledok}.\nServer zrejme nepoužíva .htaccess (chýba mod_rewrite alebo povolenie "
+                       "AllowOverride), alebo WEB_URL neukazuje na priečinok, kam nahrávam. Zvyšok webu som NENAHRAL "
+                       f"(na serveri je {i - 1} z {len(nahrat)} súborov tohto nahratia).\n"
+                       "Over adresu WEB_URL a nastavenie hostingu; ak web ešte adresu nemá, --bez-overenia.", 2)
+            print("OK: server vracia rodinnú otázku – nahrávam zvyšok webu.")
+            brana_overena = True
         s_opakovanim(nahraj_jeden, rel)
         stav[rel] = lokalne[rel]
         hotovo_bajtov += lokalne[rel]["velkost"]
@@ -600,13 +669,11 @@ def main():
     spoj.zavri()
     print(f"Hotovo za {time.time() - t0:.0f} s.")
 
-    if "--bez-overenia" in sys.argv:
-        return
-    if cfg["url"]:
+    if overovat:
         over_ochranu(cfg["url"], lokalne)
-    else:
-        print("Ochranu webu som neoveril – chýba adresa. Doplň do .env riadok WEB_URL=https://… (alebo --url),\n"
-              "prípadne otvor web v anonymnom okne prehliadača: musí sa ukázať rodinná otázka.")
+    elif not otvoreny:
+        print("Ochranu webu som neoveril (--bez-overenia). Otvor web v anonymnom okne prehliadača: musí sa ukázať "
+              "rodinná otázka.")
 
 
 if __name__ == "__main__":

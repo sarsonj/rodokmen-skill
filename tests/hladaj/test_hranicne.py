@@ -140,7 +140,9 @@ tmp = projekt({
 try:
     kod, out, err = spust(tmp, "andre rotbart")
     ma("slová v rôznych odsekoch Markdownu sa nespoja", "Prvý odsek" not in out, out)
-    ma("slová v rôznych poliach jedného zápisu sa nespoja", "lhota_x_1700" not in out, out)
+    ma("slová v rôznych poliach jedného zápisu: nie v hlavnej časti, ale zvlášť v druhej",
+       "lhota_x_1700" not in out.partition("Slová v rôznych poliach")[0]
+       and "lhota_x_1700" in out.partition("Slová v rôznych poliach")[2], out)
     ma("slová ďalej než okno v jednom odseku sa nespoja", "data/odseky.md" not in out, out)
     kod, out, err = spust(tmp, "andre rotbart", "--okno", "1000")
     ma("--okno 1000 ich spojí", "data/odseky.md" in out, out)

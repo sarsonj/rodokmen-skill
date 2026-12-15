@@ -6,6 +6,37 @@ dá v repozitári **Watch → Custom → Releases**.
 
 Projekt založený staršou verziou Claude sám ponúkne aktualizovať (pozná to podľa súboru `VERZE`).
 
+## 0.18.2 – 15. 12. 2026
+
+Opravy z auditu skillu: čo mohlo vyniesť údaje o žijúcich alebo natrvalo skryť predka.
+
+- **Ochrana žijúcich (režim „plná“):** osoba bez roku narodenia a bez úmrtia je chránená, ak ju neodkryje výpočet
+  z potomkov a sobáša (doteraz bola na webe celá); rovnako bočná osoba bez roku pri človeku, ktorého príbuzní môžu žiť.
+  „†“ inej osoby vo fakte („otec † 1980“) už osobu neodkryje, rok na začiatku poľa `y` sa berie ako rok narodenia.
+  Zápis citovaný chránenou osobou spolu s inými nejde na web, keď je z posledných 100 rokov alebo nemá rok.
+  `npm run data` maže z webu obrázky, ktoré naň už nepatria. `--ochrana plna` (bez „=“) skončí chybou namiesto toho,
+  aby prepínač potichu ignoroval.
+- **GEDCOM:** osoba bez roku a bez úmrtia sa bez `--zijici` exportuje ako chránená, ak ju neodkryjú potomkovia.
+- **Nahratie cez FTP/SFTP:** `--help` už nenahráva (vypíše návod), neznámy prepínač nástroj odmietne. `WEB_URL` je pri
+  webe s rodinnou otázkou povinné; ochrana sa overí zvonka hneď po nahratí `.htaccess`, pred prvou stránkou s údajmi,
+  a keď nedrží, zvyšok sa nenahrá. Zmena servera alebo priečinka v `.env` = nahrá sa všetko, nič sa nemaže.
+  `--help` majú aj `po_zmene.py`, `kontrola_plus.py`, `vitalne.py` a `cisty_text.py`.
+- **Citlivé údaje:** `kontrola.py` číta aj denník a archívne dotazy (idú na web celé).
+- **Evidencia čítaní (`rozsah.py`):** neznámy kľúč (`stlpec=`) odmietne s radou; „25%“, „1/2“ a „náhľad“ nie sú čítanie
+  celých zápisov; poznámka pri snímke okrem strany či fólia ju dá medzi neurčené; starý záznam so `stlpec` sa neráta
+  ako celé čítanie.
+- **Stav úlohy (`uloha.py`):** karta kandidátov so stavom „NEVYRIEŠENÉ“ alebo „čiastočne vyriešené“ už nie je uzavretá;
+  rodičia sú VYRIEŠENÁ len so zápisom, ktorý väzbu dokladá.
+- **Hľadanie (`hladaj.py`):** nájde aj slová v rôznych poliach tej istej osoby či zápisu („priezvisko rok“).
+- **Brzda (`slusne.py`):** presmerovania pri `curl -L` idú po skokoch cez zákaz, stopku a tempo cieľového webu;
+  stopka platí aj pre proces, ktorý nemôže písať do priečinka stavu (sandbox), s upozornením; tri neúspešné spojenia
+  sa rátajú naprieč procesmi (aj chyby certifikátu a prerušené spojenia).
+- **SOA Třeboň (`trebon_rucne.py`):** `pridaj` v staršom projekte už neskryje zoznam vedený v pláne (### 3b.).
+- **Texty webu (`cisty_text.py`):** dátum udalosti z rokov 2020–2039 („† 12. 3. 2021“) ostáva; maže sa len dátum práce.
+  „vo veku (72) rokov“ ostáva.
+
+Po aktualizácii pozri `kontrola.py --zijuci`: osoby, ktoré web novo skrýva, sú tam vypísané ako nejasné.
+
 ## 0.18.1 – 14. 12. 2026
 
 - **Vejár od inej osoby má rovnakú farebnú škálu** ako vejár od osoby 1 (otcova a matkina strana, osem farieb

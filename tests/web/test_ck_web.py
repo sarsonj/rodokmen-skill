@@ -72,6 +72,20 @@ for cz, sk in (("OVĚŘENO MNOU: Jan byl kovář.", "OVERENÉ MNOU: Jan bol kov�
                ("Jan byl kovář (čteno mnou 3. 4. 2026, deník #1016).", "Jan bol kováč (čítané mnou 3. 4. 2026, denník #1016)."),
                ("Zapsáno na pokyn uživatele 12. 11. 2026. Jan byl kovář.", "Zapísané po schválení používateľom 3. 4. 2026. Jan bol kováč.")):
     ma(f"cisti: {sk[:28]} / {cz[:28]}", cisti(cz) == "Jan byl kovář." and cisti(sk) == "Jan bol kováč.", (cisti(cz), cisti(sk)))
+# audit 008, D9: dátum udalosti z rokov 2020–2039 ostáva, dátum práce mizne
+for vstup, cakam in (("† 12. 3. 2021 Nitra", "† 12. 3. 2021 Nitra"),
+                     ("Zomrela 3. 1. 2024 v nemocnici.", "Zomrela 3. 1. 2024 v nemocnici."),
+                     ("Narodený v Nitre 5. 5. 2020.", "Narodený v Nitre 5. 5. 2020."),
+                     ("* 2. 2. 2022 Bratislava (čítané mnou 5. 12. 2026)", "* 2. 2. 2022 Bratislava"),
+                     ("† 12. 3. 2021 Nitra; zapísané 4. 12. 2026", "† 12. 3. 2021 Nitra;"),
+                     ("Úmrtie doložené 5. 12. 2026.", "Úmrtie doložené."),
+                     ("Krst nájdený 3. 12. 2026 v knihe.", "Krst nájdený v knihe."),
+                     ("Sobáš overený (5. 12. 2026).", "Sobáš overený."),
+                     ("Zomrel vo veku (8) rokov.", "Zomrel vo veku (8) rokov.")):
+    ma(f"cisti: „{vstup}“ → „{cakam}“", cisti(vstup) == cakam, cisti(vstup))
+ma("cisti_prepis: dátum úmrtia ostáva, dátum čítania mizne",
+   cisti_prepis("zomrela 3. 1. 2024 [čítané v zoome 5. 12. 2026]") == "zomrela 3. 1. 2024",
+   cisti_prepis("zomrela 3. 1. 2024 [čítané v zoome 5. 12. 2026]"))
 t = cisti("Jan bol kováč (zapísané po schválení používateľom). Kováčom bol aj jeho otec.")
 ma("cisti: slovenská poznámka o zápise v zátvorke uprostred textu", t == "Jan bol kováč. Kováčom bol aj jeho otec.", t)
 t = cisti("Jan bol kováč – čítané mnou pri zväčšení prehliadača (nočný beh 22.→23. 11. 2026, denník #1328). „Anno 1819“")

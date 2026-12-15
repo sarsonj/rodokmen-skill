@@ -8,10 +8,13 @@ aby sa znova nehľadalo, čo už je doložené alebo prečítané (reference/met
 
 Prísne pravidlá:
 - VYRIEŠENÁ len s výslovnou istotou „doc“ (pole `istota` osoby; pri rodičoch osobitne pre otca aj matku a obaja
-  rodičia st=doc); nástroj vypíše zápis, ktorý to dokladá.
+  rodičia st=doc) A so zápisom, ktorý to dokladá: pri krste, sobáši a úmrtí vlastný zápis daného druhu v `r`; pri
+  rodičoch vlastný zápis osoby (krst, sobáš, úmrtie – menuje rodičov) alebo zápis, ktorý cituje osoba aj daný rodič.
+  Bez takého zápisu je stav OVERIŤ. Nástroj doklad vypíše.
 - Chýbajúca istota nie je „doc“: zhoda mena so zápisom alebo rodič v strome bez istoty väzby dá najviac OVERIŤ.
-- Otvorená karta kandidátov (Stav nie je „VYRIEŠENÉ“; berie aj české „VYŘEŠENO“) k tej istej otázke zmení
-  VYRIEŠENÁ na OVERIŤ.
+- Otvorená karta kandidátov k tej istej otázke zmení VYRIEŠENÁ na OVERIŤ. Uzavretá je len karta, ktorej Stav
+  ZAČÍNA slovom „VYRIEŠENÉ“ (aj české „VYŘEŠENO“) alebo „doc“; „NEVYRIEŠENÉ“, „čiastočne vyriešené“, „doc?“
+  a všetko ostatné je otvorená karta.
 
   python3 -I tools/uloha.py OSOBA UDALOST      UDALOST = krst | sobas | umrtie | rodicia
   python3 -I tools/uloha.py 12 krst
@@ -31,6 +34,14 @@ IST = {"krst": ("krest", "narozeni"), "sobas": ("snatek",), "umrtie": ("umrti",)
 
 def norm(t):
     return "".join(c for c in unicodedata.normalize("NFD", str(t).lower()) if unicodedata.category(c) != "Mn")
+
+
+def karta_uzavreta(kst):
+    """Stav karty kandidátov je uzavretý, len keď ZAČÍNA „VYRIEŠENÉ“ / „VYŘEŠENO“ alebo „doc“ (nie „doc?“).
+
+    Hľadanie slova kdekoľvek v texte by za uzavretú bralo aj „NEVYRIEŠENÉ“ či „čiastočne vyriešené (otec áno, matka nie)“."""
+    kst = kst.strip().lstrip("*_„\"( ")
+    return bool(re.match(r"(?:VYRIEŠEN|VYŘEŠEN)", kst, re.I) or re.match(r"doc\b(?!\s*\?)", kst, re.I))
 
 
 def main():
@@ -70,18 +81,34 @@ def main():
             verdikty.append("doc" if v == "doložený" else ("overit" if v.startswith("overiť") else "neisty"))
             if v != "doložený":
                 dovody.append(f"{kto}: {v.split(' (')[0]}")
+        # doklad väzby: vlastný zápis osoby (krst, sobáš, úmrtie menuje rodičov) alebo zápis citovaný osobou aj rodičom
+        moje = [r for r in (p.get("r") or []) if r in zaz]
+        vlastne = []
+        for r in moje:
+            t = norm(zaz[r].get("nazev", "") + " " + r)
+            if zaz[r].get("druh") in ("N", "O", "Z") and any(k_ in t for k_ in krstne) and any(p_ in t for p_ in priezv):
+                vlastne.append(r)
+        doklady = {}
+        for r, kto in ((2 * k, "otec"), (2 * k + 1, "matka")):
+            spolocne = [x for x in moje if x in ((P.get(r) or {}).get("r") or [])]
+            doklady[kto] = vlastne + [x for x in spolocne if x not in vlastne]
         if all(v == "doc" for v in verdikty):
-            stav = "VYRIEŠENÁ"
+            if all(doklady.values()):
+                stav = "VYRIEŠENÁ"
+            else:
+                stav = "OVERIŤ"
+                for kto, d in doklady.items():
+                    if not d:
+                        dovody.append(f"{kto}: istota = doc, ale žiadny zápis to nedokladá (vlastný krst, sobáš či úmrtie "
+                                      "osoby v r, alebo zápis citovaný osobou aj rodičom) – doplň odkaz na doklad")
         elif all(v in ("doc", "overit") for v in verdikty):
             stav = "OVERIŤ"
         elif any(v != "chyba" for v in verdikty):
             stav = "ČIASTOČNE HOTOVÁ"
         if stav in ("VYRIEŠENÁ", "OVERIŤ"):
-            for r in p.get("r", []):
-                z = zaz.get(r)
-                t = norm((z or {}).get("nazev", "") + " " + r)
-                if z and z.get("druh") == "N" and any(k_ in t for k_ in krstne) and any(p_ in t for p_ in priezv):
-                    print(f"  doklad? krst {r}: {z.get('datum')} – {z.get('nazev')}")
+            for r in dict.fromkeys(doklady["otec"] + doklady["matka"]):
+                z = zaz[r]
+                print(f"  doklad{'' if stav == 'VYRIEŠENÁ' else '?'} {r}: {z.get('datum')} – {z.get('nazev')}")
     else:
         fakty = [f for f in p.get("f", []) if re.search(ZNAK[ud], f.strip(), re.I)]
         for f in fakty:
@@ -144,7 +171,7 @@ def main():
                 print(f"    stav karty: {kst[:160]}")
             vseobecna = not re.search(r"otec|matk|rodi|ktor[áý]|kter[áý]|krst|křest|křt|narod|sobáš|sňat|svadb|svatb|úmrt|"
                                       r"zomr|zemř|pôvod|původ", nadpis, re.I)
-            if (vseobecna or re.search(tema, nadpis, re.I)) and kst and not re.search(r"VYRIEŠEN|VYŘEŠEN|^doc", kst, re.I):
+            if (vseobecna or re.search(tema, nadpis, re.I)) and kst and not karta_uzavreta(kst):
                 if stav == "VYRIEŠENÁ":
                     stav = "OVERIŤ"
                 dovody.append(f"karta k tejto otázke nie je uzavretá ({kst[:60]})")
@@ -152,6 +179,8 @@ def main():
     roz = os.path.join(DATA, "rozsahy.jsonl")
     if os.path.exists(roz):
         for l in open(roz, encoding="utf-8"):
+            if not l.strip():
+                continue
             e = json.loads(l)
             if re.search(rf"\({k}\)", e.get("hladane", "")):
                 print(f"  rozsah: {e.get('svazok')} sn. {e.get('snimky')} [{e.get('roky')}] {e.get('typ')}"

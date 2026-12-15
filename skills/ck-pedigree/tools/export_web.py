@@ -289,19 +289,19 @@ def main():
     # Režim z web.json „ochrana_zijucich“, jednorazovo --ochrana=plna|vyberova|vypnuta. Zlé nastavenie = stop.
     import zijuci
     ochrana = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--ochrana=")), None)
+    if "--ochrana" in sys.argv:   # „--ochrana plna“ s medzerou by sa potichu ignorovalo a platilo by nastavenie z web.json
+        sys.exit("CHYBA: režim ochrany píš s rovná sa: --ochrana=plna | --ochrana=vyberova | --ochrana=vypnuta")
     try:
         P, SIDE, docs_cfg, recs, ochr = zijuci.ocisti_web(P, SIDE, docs_cfg, recs, ns["HYPOTEZY"], cfg, SAME, ochrana)
     except ValueError as e:
         sys.exit(f"CHYBA: {e}")
-    for sub, keys in (("img", ochr["zapisy"] + ochr["fotky"]), ("zdroje", ochr["zapisy"])):   # obrázky zo starších stavieb
-        for key in keys:
-            stary = os.path.join(WEB, "public", sub, key + ".jpg")
-            if os.path.exists(stary):
-                os.remove(stary)
     if ochr["osoby"]:
         print(f"ochrana žijúcich ({ochr['rezim']}): {len(ochr['osoby'])} osôb len s menom a rokom, vyradené zápisy "
               f"{len(ochr['zapisy'])}, fotky {len(ochr['fotky'])} – voľný text (denník, príbeh…) ochrana neprepisuje, "
               f"zoznam výskytov: kontrola.py --zijuci")
+        if ochr["zapisy_spolocne"]:
+            print("  z toho zápisy z posledných 100 rokov (alebo bez roku), ktoré chránená osoba cituje spolu s inými: "
+                  + ", ".join(ochr["zapisy_spolocne"]))
 
     slugs, used = {}, set()
     for k in sorted(P):
@@ -471,6 +471,19 @@ def main():
                     os.path.join(gen_dir, "fan.svg"), "--web", hrefs], check=True, capture_output=True)
 
     gated = login_files(cfg)
+
+    # web/public/img a web/public/zdroje vyrába len tento export: obrázok, ktorý už na web nepatrí (chránená osoba,
+    # zápis alebo fotka zmazaná z dát), sa musí zmazať aj tu – inak ostane v dist/ a na serveri
+    patri = set(recs) | {d["img"] for d in docs_cfg} | ({cfg["uvod"]["foto"]} if cfg.get("uvod", {}).get("foto") else set())
+    zmazane = 0
+    for sub in ("img", "zdroje"):
+        dst_dir = os.path.join(WEB, "public", sub)
+        for f in (os.listdir(dst_dir) if os.path.isdir(dst_dir) else []):
+            if f.lower().endswith(".jpg") and f[:-4] not in patri:
+                os.remove(os.path.join(dst_dir, f))
+                zmazane += 1
+    if zmazane:
+        print(f"zmazané obrázky, ktoré už na web nepatria: {zmazane} (web/public/img, web/public/zdroje)")
 
     copied = 0
     zv = os.path.join(DATA, "zvyrazneni.json")

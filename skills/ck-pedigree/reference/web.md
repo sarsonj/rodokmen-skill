@@ -218,15 +218,20 @@ zastaví a nič nepošle. Knižnicu paramiko (SFTP) si nástroj pri prvom použi
 **Čo nástroj robí:** nahrá len súbory zmenené od posledného nahratia (záznam `web/.ftp_stav.json`), zmaže len súbory,
 ktoré tam predtým nahral sám (cudzie súbory na serveri nechá), `.htaccess` a prihlasovaciu stránku nahrá ako prvé,
 každý súbor pod dočasným menom a potom ho premenuje, pri výpadku sa pripojí znova a po prerušení pokračuje.
-Pred nahratím odmietne web bez `.htaccess` s rodinnou otázkou. Na konci (s `WEB_URL`) overí, že úvodná stránka aj
-obrázok bez prihlásenia vracajú rodinnú otázku (401); ak nie, skončí kódom 2 s varovaním **„web je VEREJNÝ“** –
-vtedy web zo servera zmazať a vyriešiť s hostingom `.htaccess`.
+Pred nahratím odmietne web bez `.htaccess` s rodinnou otázkou. **`WEB_URL` je pri webe s rodinnou otázkou povinné**
+(bez neho nástroj nič nenahrá; vedome bez kontroly len s `--bez-overenia`): hneď po nahratí `.htaccess` a prihlasovacej
+stránky, ešte pred prvou stránkou s údajmi, nástroj zvonka overí, že server otázku naozaj vyžaduje – ak nie (hosting
+`.htaccess` ignoruje, zlá adresa), **zastaví sa a zvyšok nenahrá**. Na konci overí úvodnú stránku aj obrázok bez
+prihlásenia (401); ak ochrana nedrží, skončí kódom 2 s varovaním **„web je VEREJNÝ“** – vtedy web zo servera zmazať
+a vyriešiť s hostingom `.htaccess`; keď sa overenie nedá urobiť (sieť), kódom 3. Keď sa v `.env` zmení server alebo
+priečinok, nástroj to povie, nahrá všetko znova a na starom mieste nič nemaže.
 
 **Kontrola zvonka** (aj neskôr, aj na inom hostingu): `npm run overit -- --url https://rodokmen.domena.sk` – otvorí web
 bez prihlásenia ako cudzí návštevník a povie, či ho chráni rodinná otázka.
 
 **Prepínače:** `--skusobne` (nič nenahrá, len vypíše plán; `.env` nečíta – to smie Claude spustiť kedykoľvek),
-`--vsetko` (nahrá všetko znova), `--nemazat`, `--bez-overenia`, `--url ADRESA`, `--prijmi-kluc`. Skúšobný beh
+`--vsetko` (nahrá všetko znova), `--nemazat`, `--bez-overenia`, `--url ADRESA`, `--prijmi-kluc`, `--help` (len vypíše
+návod); neznámy prepínač nástroj odmietne a nič nenahrá. Skúšobný beh
 ručne: `python3 -I tools/slusne.py tools/nasadit_ftp.py --skusobne` (strážca siete priame spustenie nástroja so sieťou
 zamietne). Nasadenie len so súhlasom používateľa, ako pri Cloudflare a Netlify.
 

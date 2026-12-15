@@ -19,7 +19,7 @@ def zapis(cesta, text):
         f.write(text)
 
 
-def kontrola(P, SAME=None, zaznamy=(), prepisy=None, ukazka=(), mista=None, web=None):
+def kontrola(P, SAME=None, zaznamy=(), prepisy=None, ukazka=(), mista=None, web=None, subory=None):
     """Postaví projekt a vrátí výstup kontrola.py; zápisy s klíčem v `ukazka` jsou vymyšlené (jako v ukázce).
     Když kontrola neskončí kódem 0 (chyba v datech, pád), výstup začíná „NÁVRATOVÝ KÓD“ a případ neprojde."""
     tmp = tempfile.mkdtemp(prefix="kontrola_cisla_")
@@ -33,6 +33,8 @@ def kontrola(P, SAME=None, zaznamy=(), prepisy=None, ukazka=(), mista=None, web=
                     **({"ukazka": True} if k in ukazka else {})) for k, s in zaznamy]
         zapis(os.path.join(tmp, "data", "zaznamy.json"), json.dumps(zaz, ensure_ascii=False))
         zapis(os.path.join(tmp, "data", "prepisy.json"), json.dumps(prepisy or {}, ensure_ascii=False))
+        for meno, text in (subory or {}).items():   # ďalšie súbory v data/ (denník, archívne dotazy)
+            zapis(os.path.join(tmp, "data", meno), text)
         os.makedirs(os.path.join(tmp, "tools"))
         shutil.copy(KONTROLA, os.path.join(tmp, "tools", "kontrola.py"))
         r = subprocess.run(PY + [os.path.join(tmp, "tools", "kontrola.py")], capture_output=True, text=True,
@@ -283,6 +285,21 @@ for veta in ("Spáchal samovraždu.", "Bol tri roky vo väzení.", "Po vojne bol
 for veta in ("Nemal dlhy.", "Zomrel bez dlhov.", "Nebol rozvedený.", "Neměl dluhy.", "Žil dlho v Holiciach.",
              "Mal dlhý život.", "Dlhoročný richtár.", "Pracoval dlhé roky."):
     ma(f"CITLIVÉ: „{veta}“ – bez upozornenia", kontrola({1: osoba("Jan Novák", note=veta)}), CITL, False)
+
+# CITLIVÉ: denník a archívne dotazy idú na web celé (audit 008, N2)
+DENNIK = ("# Denník\n\n| # | dátum | zdroj | rozsah | hľadané | výsledok | citácia |\n|---|---|---|---|---|---|---|\n"
+          "| 1 | 2026-12-01 | ARON | sn. 5 | krst 1780 | nemanželské dieťa Anny, 1780 | – |\n"
+          "| 2 | 2026-12-02 | rodina | – | starý otec | rozvod rodičov 1975, otec sa liečil na psychiatrii | – |\n"
+          "| 3 | 12. 12. 2026 | ARON | sn. 9 | úmrtie 1850 | zomrel bez dlhov | – |\n")
+out = kontrola({1: osoba("Jan Novák")}, subory={"research_log.md": DENNIK})
+ma("CITLIVÉ: denník – záznam s rozvodom 1975 sa hlási číslom #2", out, "CITLIVÉ (denník data/research_log.md): 1 záznam", True)
+ma("CITLIVÉ: denník – menuje #2", out, ": #2.", True)
+ma("CITLIVÉ: denník – nemanželské dieťa 1780 s dátumom práce 2026 sa nehlási", out, "#1", False)
+out = kontrola({1: osoba("Jan Novák")}, subory={"research_log.md": DENNIK}, web={"citlive_schvaleno": ["rozvod rodičov 1975", "liečil na psychiatrii"]})
+ma("CITLIVÉ: denník – schválený úryvok sa nehlási", out, "CITLIVÉ (denník", False)
+out = kontrola({1: osoba("Jan Novák")}, subory={"archivni_dotazy.md": "# Dotazy\n\n## Matrika Nitra\nŽiadosť o úmrtný list "
+                                                                      "otca († 1995, samovražda) – odoslané 3. 12. 2026.\n"})
+ma("CITLIVÉ: archívne dotazy – upozornenie", out, "CITLIVÉ (archivni_dotazy.md)", True)
 
 # web.json: zvyšky ukážky po česky aj po slovensky
 UKAZKA_WEB = "web.json: sú v ňom ešte ukážkové texty"

@@ -180,11 +180,12 @@ pre každý web pre všetky procesy na počítači.
 - **Sieť len cez brzdu, aj pri pomocníkoch:** vlastný skript `python3 -I tools/slusne.py pracovni/x.py …`, curl
   `python3 -I tools/slusne.py curl …` (jedna adresa na príkaz), shellový skript `python3 -I tools/slusne.py bash pracovni/x.sh`.
   Priame `curl`/`wget` má projekt zakázané (`.claude/settings.json`); aj miestny náhľad webu skúšaj cez `slusne.py curl`.
+  Presmerovania (`curl -L`) sleduje brzda sama po jednom skoku: aj cieľ presmerovania musí byť povolený a nezastavený.
 - **Hláška „slusne: … je zastavený“ (kód 3)** = archív dal najavo, že ho zaťažujeme (429/503/403, stránka
   „zablokováno“, spojenie odmietnuté). Neskúšaj to znova, neobchádzaj to (iný nástroj, prehliadač), povedz to používateľovi
   a rob inú prácu. Stav: `slusne.py stav`. `slusne.py odblokuj` len keď vieš, že išlo o tvoju chybu (zlá adresa).
 - **Výpadky** (večer a v noci, údržba, certifikát s uplynutou platnosťou): nástroj hlási „neodpovedá“ a brzda po 3 neúspešných
-  spojeniach za sebou web zastaví. Prepni na iný archív alebo prácu. Kontrolu certifikátu nikdy nevypínaj, pri uplynutom len počkaj.
+  spojeniach za sebou web zastaví (počíta ich spoločne pre nástroje, `slusne.py curl` aj skripty). Prepni na iný archív alebo prácu. Kontrolu certifikátu nikdy nevypínaj, pri uplynutom len počkaj.
 - **V prehliadači brzda neplatí, strážiš sa sám:** pri cielenom hľadaní (konkrétna snímka, register) aspoň 5 s medzi
   stránkami, pri listovaní stránku po stránke 10 s; ak má archív v `portaly.md` vlastné tempo, platí to. Na jednom
   archíve len jeden prehliadač, žiadni pomocníci, žiadne súbežné dopyty (`Promise.all`) ani slučky cez celé zväzky.

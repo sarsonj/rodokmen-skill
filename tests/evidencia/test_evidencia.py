@@ -158,5 +158,78 @@ for nadpis in ("Svatba Jana Nováka", "Svadba Jána Nováka", "Sňatek Jana Nov�
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+# ---------- audit 008: čiastočné čítanie sa nesmie vykázať ako „cele“, otvorená karta ako uzavretá ----------
+tmp = projekt({1: dict(n="Ján Novák", st="doc")})
+try:
+    R = ["tools/rozsah.py", "pridaj", "svazok=sv1", "hladane=krst X (8)", "vysledok=nenajdene", "dennik=1", "typ=cele"]
+    for zly, rada in (("stlpec=kmotri", "stlpce"), ("časť=len ľavá strana", "cast"), ("svazek=sv1", "svazok")):
+        kod, out = spust(tmp, *R, "snimky=30", zly)
+        ma(f"pridaj: neznámy kľúč „{zly.split('=')[0]}“ → chyba s radou „{rada}=“, nič nezapíše",
+           kod != 0 and f"„{rada}=“" in out and not os.path.exists(os.path.join(tmp, "data", "rozsahy.jsonl")), out)
+    spust(tmp, *R, "snimky=10", "rozlisenie=plne")
+    spust(tmp, *R, "snimky=11", "rozlisenie=25%")
+    spust(tmp, *R, "snimky=12", "rozlisenie=nahlad")
+    spust(tmp, *R, "snimky=13", "rozlisenie=1/2")
+    spust(tmp, *R, "snimky=14", "rozlisenie=31 % + zoom, sporné 100 %")   # prehľad a potom priblíženie = celé
+    spust(tmp, *R, "snimky=15", "rozlisenie=zoom 2×")
+    spust(tmp, *R, "snimky=16", "kto=Ja")
+    spust(tmp, *R, "snimky=17 (s. 33, len ľavá strana)")
+    spust(tmp, *R, "snimky=18 (str. 2 z 4 zápisov prečítané)")
+    spust(tmp, *R, "snimky=19 (pag. 28)")
+    spust(tmp, *R, "snimky=20-21 (pag. 5–6, 8–9)")
+    kod, out = spust(tmp, "tools/rozsah.py", "zostava", "sv1", "10", "21")
+    cele = next((l for l in out.splitlines() if l.strip().startswith("cele ")), "")
+    ma("zostava: cele = 10, 14–16, 19–21 (nie 25 %, náhľad, 1/2 ani poznámka o časti strany)",
+       "10, 14–16, 19–21" in cele.replace("-", "–"), out)
+    ma("zostava: „17 (s. 33, len ľavá strana)“ a „18 (str. 2 z 4 …)“ sú neurčené, nie prečítané",
+       "len ľavá strana" in out and "z 4 zápisov" in out, out)
+    # starý záznam s preklepom v kľúči (zapísaný pred touto kontrolou) sa nesmie rátať ako celé čítanie
+    with open(os.path.join(tmp, "data", "rozsahy.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps(dict(svazok="sv1", snimky="40", typ="cele", kto="ja", stlpec="kmotri", hladane="x",
+                                vysledok="y"), ensure_ascii=False) + "\n\n")
+        f.write(json.dumps(dict(svazok="sv1", snimky="41", typ="cele", kto="ja", **{"časť": "ľavá"}, hladane="krst (1)",
+                                vysledok="y"), ensure_ascii=False) + "\n")
+    kod, out = spust(tmp, "tools/rozsah.py", "zostava", "sv1", "40", "41")
+    ma("zostava: starý záznam so „stlpec“ / „časť“ nie je „cele“",
+       not any(l.strip().startswith("cele ") for l in out.splitlines()), out)
+    kod, out = spust(tmp, "tools/uloha.py", "1", "krst")
+    ma("uloha.py: prázdny riadok v rozsahy.jsonl nezhodí nástroj", kod == 0 and "STAV ÚLOHY" in out, out)
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+
+for kst, uzavreta in (("NEVYRIEŠENÉ – dvaja kandidáti, treba sobáš", False), ("zatiaľ nevyriešené", False),
+                      ("Čiastočne vyriešené (otec áno, matka nie)", False), ("doc? ešte overiť", False),
+                      ("docasne odlozene", False), ("otvorené", False), ("prob", False),
+                      ("VYRIEŠENÉ 2026-01-05 (#9)", True), ("**VYRIEŠENÉ** – doc", True), ("Vyřešeno 5. 1. 2026", True),
+                      ("doc (#12, #15)", True)):
+    tmp = projekt(osoby, ZAZ, kandidati=KARTA.replace("**Stav:** prob", f"**Stav:** {kst}"))
+    try:
+        kod, out = spust(tmp, "tools/uloha.py", "8", "rodicia")
+        ma(f"karta so stavom „{kst}“ je {'uzavretá' if uzavreta else 'otvorená'}",
+           ("STAV ÚLOHY: VYRIEŠENÁ" in out) == uzavreta and ("STAV ÚLOHY: OVERIŤ" in out) != uzavreta, out)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+bez_dokladu = {k: dict(v) for k, v in osoby.items()}
+bez_dokladu[8]["r"] = []
+tmp = projekt(bez_dokladu, ZAZ)
+try:
+    kod, out = spust(tmp, "tools/uloha.py", "8", "rodicia")
+    ma("rodičia: istota doc, ale žiadny zápis to nedokladá → OVERIŤ", "STAV ÚLOHY: OVERIŤ" in out
+       and "žiadny zápis to nedokladá" in out, out)
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+spolocny = {k: dict(v) for k, v in osoby.items()}
+spolocny[8]["r"] = ["sobas_rodicov_1848"]
+spolocny[16]["r"] = ["sobas_rodicov_1848"]
+spolocny[17]["r"] = ["sobas_rodicov_1848"]
+tmp = projekt(spolocny, list(ZAZ) + [("sobas_rodicov_1848", "O", "1848", "Sobáš Josefa a Anny")])
+try:
+    kod, out = spust(tmp, "tools/uloha.py", "8", "rodicia")
+    ma("rodičia: zápis citovaný osobou aj oboma rodičmi → VYRIEŠENÁ s dokladom", "STAV ÚLOHY: VYRIEŠENÁ" in out
+       and "doklad sobas_rodicov_1848" in out, out)
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+
 print(f"\n{sum(VYSLEDKY)} z {len(VYSLEDKY)} v poriadku")
 sys.exit(0 if all(VYSLEDKY) else 1)

@@ -67,6 +67,7 @@ S = [dict(k=1, n="Ema Test (* 5. 6. 2015 Nitra)", t="Dcéra, chodí do školy.",
      dict(k=1, n="Karol Test (* 1990)", t="Žijúci – brat.", r=["b"])]
 docs = [dict(img="f1", osoby=[3]), dict(img="f2", osoby=[2, 3])]
 recs = {k: {} for k in "abcd"}
+recs["b"] = dict(date="3. 5. 1890")   # starý zápis citovaný chránenou aj nechránenou osobou
 P2, S2, d2, r2, sp = z.ocisti_web(P, S, docs, recs, [], {}, rok=ROK)
 ma("vypnuta: dieťa „Ema Test (* 2015)“ bez textu a zápisu, ostatní celí",
    S2[0] == dict(k=1, n="Ema Test (* 2015)", t="", r=[]) and S2[1] is S[1] and P2[3] is P[3], (S2, P2[3]))
@@ -75,6 +76,62 @@ P2, S2, d2, r2, sp = z.ocisti_web(P, S, docs, recs, [], {"ochrana_zijucich": "pl
 ma("plna: Mama len meno a rok, bez zhrnutia a zápisov", P2[3] == dict(n="Mama Test", y="* 1955", f=[]), P2[3])
 ma("plna: výnimka „Celé údaje – súhlas“ ostáva celá", P2[1] is P[1])
 ma("plna: zápisy len chránených (c, d) vypadnú, spoločný (b) ostáva", sorted(r2) == ["a", "b"], sorted(r2))
+# zápis z posledných 100 rokov (alebo bez roku) citovaný chránenou osobou spolu s inou: krst žijúceho pri rodičoch
+P_sp = {1: dict(n="Ján Test", y="* 1980", r=["krst80", "stary", "bezroku"]),
+        2: dict(n="Otec Test", y="1950–2010", r=["krst80", "stary", "bezroku", "otcov"])}
+recs_sp = dict(krst80=dict(date="1. 2. 1980"), stary=dict(date="1850"), bezroku=dict(date=""), otcov=dict(date="1950"))
+_, _, _, r_sp, sp_sp = z.ocisti_web(P_sp, [], [], recs_sp, [dict(zaznamy=["krst80"])], {"ochrana_zijucich": "plna"}, rok=ROK)
+ma("plna: krst žijúceho citovaný aj pri otcovi a v hypotéze vypadne, starý spoločný a otcov vlastný ostanú",
+   sorted(r_sp) == ["otcov", "stary"] and sp_sp["zapisy_spolocne"] == ["bezroku", "krst80"], (sorted(r_sp), sp_sp))
+_, _, _, r_sp, _ = z.ocisti_web(P_sp, [], [], recs_sp, [], {}, rok=ROK)
+ma("vypnuta: spoločné zápisy ostávajú", sorted(r_sp) == sorted(recs_sp), sorted(r_sp))
+
+# ---------- priamy predok bez rozpoznaného roku (plna) ----------
+def plna(P, S=()):
+    return z.rozbor(P, list(S), {"ochrana_zijucich": "plna"}, ROK)
+
+
+for popis, osoba in (("y prázdne", dict(n="M", y="")),
+                     ("fakt „* Chrudim, 12. 3. 1955“", dict(n="M", y="", f=["* Chrudim, 12. 3. 1955"])),
+                     ("fakt „narodená 12. marca 1955“", dict(n="M", y="", f=["narodená 12. marca 1955 v Nitre"])),
+                     ("fakt „* (krst) 5. 6. 1955“", dict(n="M", y="", f=["* (krst) 5. 6. 1955"])),
+                     ("y „nar. 1955“", dict(n="M", y="nar. 1955")),
+                     ("y „1955 Chrudim“", dict(n="M", y="1955 Chrudim"))):
+    r = plna({1: dict(n="A", y="* 1980"), 3: dict(osoba, note="Po rozvode žije sama.")})
+    ma(f"plna: matka osoby nar. 1980, {popis} = chránená", ("P", 3) in r["web"], r)
+r = plna({1: dict(n="A", y="* 1980"), 3: dict(n="M", y="")})
+ma("plna: osoba bez roku je aj v „nejasné“", any(p.startswith("3 ") for p, _ in r["nejasne"]), r["nejasne"])
+r = plna({1: dict(n="A", y="1850–1920"), 2: dict(n="O", y=""), 5: dict(n="B", y="", f=["× 12. 5. 1790 Holice"])})
+ma("plna: predok bez roku, potomok nar. 1850 / vlastný sobáš 1790 = nechránený", not r["web"], r["web"])
+r = plna({1: dict(n="A", y=""), 2: dict(n="O", y="")})
+ma("plna: žiadny rok v celej línii = chránení obaja", r["web"] == {("P", 1), ("P", 2)}, r["web"])
+r = plna({1: dict(n="A", y="* 1980"), 3: dict(n="M", y="", note="Celé údaje – súhlas M, 1. 1. 2026")})
+ma("plna: bez roku s výnimkou „Celé údaje“ = nechránená", ("P", 3) not in r["web"])
+r = plna({1: dict(n="A", y="* 1980"), 3: dict(n="M", y="", f=["† 2015 Nitra"])})
+ma("plna: bez roku narodenia, ale s úmrtím = nechránená", ("P", 3) not in r["web"])
+r = z.rozbor({1: dict(n="A", y="* 1980"), 3: dict(n="M", y="")}, [], {"ochrana_zijucich": "vyberova"}, ROK)
+ma("vyberova: osoba bez roku a bez značky sa nechráni", not r["web"])
+r = z.rozbor({1: dict(n="A", y="1850–1920"), 6: dict(n="X", y="")}, [], {"ochrana_zijucich": "plna"}, ROK, {6: 2})
+ma("plna: alias SAME bez roku sa odhadne podľa potomka", not r["web"], r["web"])
+
+# ---------- „†“ patrí inej osobe ----------
+ma("plna: „X (* 1985) a Y (* 1950, † 2010)“ = chránené (žije X)",
+   ("S", 0) in jeden("Jana Nováková (* 1985) a Eva Nováková (* 1950, † 2010)", rezim="plna")["web"])
+ma("plna: „* 1956 Holice; manžel † 2019“ = chránená",
+   ("S", 0) in jeden("Hana Nováková, sestra (2)", "* 1956 Holice; manžel † 2019", "plna")["web"])
+ma("plna: „(* 1956)“ + text „vdova, manžel † 2019“ = chránená",
+   ("S", 0) in jeden("Hana Nováková (* 1956)", "vdova, manžel † 2019", "plna")["web"])
+ma("plna: „* 1956 Holice, † 2019 Praha“ = zomrela", ("S", 0) not in jeden("Hana, sestra (2)", "* 1956 Holice, † 2019 Praha", "plna")["web"])
+ma("plna: „(* 1956)“ + text „† 2019 Praha“ = zomrela", ("S", 0) not in jeden("Hana (* 1956)", "† 2019 Praha", "plna")["web"])
+ma("plna: „(1956–2019)“ = zomrela", ("S", 0) not in jeden("Hana (1956–2019)", rezim="plna")["web"])
+ma("plna: „Hana † 2019 (* 1956)“ = zomrela", ("S", 0) not in jeden("Hana † 2019 (* 1956)", rezim="plna")["web"])
+ma("plna: obe osoby záznamu zomreli = nechránené",
+   ("S", 0) not in jeden("Ján (* 1950, † 2010) a Eva (1952–2015)", rezim="plna")["web"])
+r = plna({1: dict(n="A", y="* 1950", f=["† manžel Karel 1999"])})
+ma("plna: fakt „† manžel Karel 1999“ nie je úmrtie osoby", ("P", 1) in r["web"], r)
+r = plna({1: dict(n="A", y="* 1950", f=["† 12. 3. 2021 Nitra"])})
+ma("plna: fakt „† 12. 3. 2021 Nitra“ je úmrtie osoby", not r["web"], r)
+
 ma("plna: fotka len s chránenou osobou vypadne, spoločná ostáva",
    [d["img"] for d in d2] == ["f2"] and sp["fotky"] == ["f1"], (d2, sp))
 ma("pôvodné dáta sa nemenia", P[3]["souhrn"] == "Učiteľka." and S[0]["t"] and P[3]["r"] == ["c"])
@@ -112,6 +169,19 @@ try:
     r, vyp = export()
     ma("vypnuta = bez nastavenia (osoby, rodiny, zápisy rovnaké)",
        all(bez[k] == vyp[k] for k in ("people", "families", "records", "places", "docs")))
+    # obrázok, ktorý už na web nepatrí (zápis alebo fotka zmazaná z dát, chránená osoba), export z web/public zmaže
+    pub = os.path.join(d, "web", "public")
+    platny = next(f for f in sorted(os.listdir(os.path.join(pub, "img"))) if f.endswith(".jpg"))
+    for sub in ("img", "zdroje"):
+        open(os.path.join(pub, sub, "stara_fotka_zijuceho.jpg"), "wb").write(b"x")
+    r, _ = export()
+    ma("export zmaže obrázky, ktoré už nie sú v dátach (img aj zdroje), platné nechá",
+       not os.path.exists(os.path.join(pub, "img", "stara_fotka_zijuceho.jpg"))
+       and not os.path.exists(os.path.join(pub, "zdroje", "stara_fotka_zijuceho.jpg"))
+       and os.path.exists(os.path.join(pub, "img", platny)) and "zmazané obrázky" in r.stdout, r.stdout)
+    r, _ = export("--ochrana", "plna")
+    ma("„--ochrana plna“ s medzerou = chyba, nie tiché ignorovanie", r.returncode != 0 and "--ochrana=" in (r.stdout + r.stderr),
+       r.stdout + r.stderr)
     jeden_ = next(p for p in vyp["people"].values() if p["k"] == 1)
     ma("vypnuta: žijúci s celými faktami", jeden_["facts"] == ["* 1980 Pardubice"], jeden_["facts"])
     r, pln = export("--ochrana=plna")

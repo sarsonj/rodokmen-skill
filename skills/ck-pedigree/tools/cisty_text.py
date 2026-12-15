@@ -6,12 +6,56 @@ a žargón (prob → pravdepodobne, doc → doložené). Rozumie českým aj slo
 „Zapísané na pokyn používateľa“, „DOPLNENÉ …:“ …). Dáta v data/ sa nemenia – čistí sa len výstup webu
 (tools/export_web.py ho volá pri `npm run data`).
 
+Dátum udalosti z rokov 2020–2039 ostáva: dátum hneď za značkou alebo slovom udalosti („† 12. 3. 2021“, „zomrela
+3. 1. 2024“, „narodený v Nitre 5. 5. 2020“) sa nemaže; za dátum práce sa berie len dátum bez takého slova alebo
+s pracovným slovom medzi („úmrtie zapísané 5. 12. 2026“). Čísla pri jednotkách („vo veku (72) rokov“) ostávajú.
+Známe obmedzenie: titul „doc. Novák“ sa prepíše na „doložené. Novák“ (v poznámkach sa „doc.“ na konci vety používa
+ako stav) – titul píš celý („docent“).
+
 Kontrola: `python3 -I tools/cisty_text.py [číslo osoby …]` vypíše pôvodný a vyčistený text poznámky.
 """
 import re
 
 D26 = (r"(?:(?:\d{1,2}\.\s?(?:→|[–/-])\s?)?\d{1,2}\.\s?\d{1,2}\.\s?20[2-3]\d"   # dátum práce (2026 …), aj 21.→22. 11. 2026
        r"|\b\d{1,2}\.\s?20[2-3]\d)")
+# dátum udalosti (nie práce): značka alebo slovo udalosti a za ním najviac 4 slová bez pracovného slova
+_UDALOST = (r"(?:[*×†∞⚭]|\b(?:nar\.|narodil\w*|naroden\w*|narozen\w*|pokrsten\w*|pokřtěn\w*|zomrel\w*|zemřel\w*|"
+            r"umrel\w*|umřel\w*|skonal\w*|pochovan\w*|pohřben\w*|zosobášen\w*|zosobášil\w*|oddan[ýáíé]\w*|oddán\w*|"
+            r"vydala\w*|oženil\w*|rozviedl\w*|rozvedl\w*|rozveden\w*|ovdovel\w*|ovdověl\w*))")
+# podstatné mená (krst, úmrtie, sobáš) sem nepatria: „úmrtie doložené 5. 12. 2026“ je dátum práce
+_PRACOVNE = (r"(?:čítan|čten|zapís|zaps|overen|ověřen|doplnen|doplněn|oprav|nájden|nalezen|nájd|našiel|našl|mnou|pomocn|"
+             r"denník|deník|fable|beh|běh|pokyn|rozhodnut|kart|stiahnut|stažen|hľadan|hledán|prehľad|prohled|import|"
+             r"export|uložen|aktualiz|stav|kontrol|dolož|rozbor|zoznam|seznam|(?:z|ze|zo|do|od|k|ke|ku)(?=\s))")
+DATUM_UDALOSTI = re.compile(_UDALOST + r"(?:\s+(?!" + _PRACOVNE + r")[^\s.;:()#\x00]+){0,4}\s*$", re.I)
+
+
+def _chran_datumy(text):
+    """Dátumy udalostí z rokov 2020–2039 nahradí značkami, aby ich čistenie „dátumov práce“ nezmazalo."""
+    chranene = []
+
+    def nahrad(m):
+        if DATUM_UDALOSTI.search(text[max(0, m.start() - 80):m.start()]):
+            chranene.append(m.group(0))
+            return f"\x01{len(chranene) - 1}\x01"
+        return m.group(0)
+    return re.sub(D26, nahrad, text), chranene
+
+
+def _vrat_datumy(text, chranene):
+    return re.sub(r"\x01(\d+)\x01", lambda m: chranene[int(m.group(1))], text)
+
+
+BEZ_OSOBY_PRED = re.compile(r"(?:\b(?:veku?|vek|věku?|čp|č|pag|fol|sn|str|s|roku?|r)\.?)\s*$", re.I)
+BEZ_OSOBY_ZA = re.compile(r"\s*(?:rok|let\b|r\.|ročn|zl\b|zlat|kr\b|gr\b|ha\b|km\b|jutár|jiter|kusov|kusů|%)", re.I)
+
+
+def _osoba_v_zatvorke(m, je_osoba):
+    """„(72)“ sa zmaže, len keď je to číslo osoby – nie vek, číslo domu či suma („vo veku (72) rokov“)."""
+    if BEZ_OSOBY_PRED.search(m.string[:m.start()]) or BEZ_OSOBY_ZA.match(m.string[m.end():]):
+        return m.group(0)
+    return "" if je_osoba(m) else m.group(0)
+
+
 SK_FRAZA = r"(?:(?!\.\s+[„“\"A-ZÁÄČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ])[^,;:()„“\"]){0,40}"
 PROC = re.compile("|".join([
     r"[Zz]aps[aá]n[ayo]?\s+(?:na\s+pokyn|po\s+schválení)\s+(?:uživatele|používateľa)(?:\s+" + D26 + r")?",
@@ -125,14 +169,15 @@ def _velke(m):
 def cisti(text):
     if not isinstance(text, str) or not text:
         return text
-    t = VETA_POKYN_SK.sub("", VETA_POKYN.sub("", text))
+    t, chranene = _chran_datumy(text)
+    t = VETA_POKYN_SK.sub("", VETA_POKYN.sub("", t))
     t = ZNACKY.sub("\x00", t)
     # zátvorky (bez vnorenia) – po častiach oddelených „;“
     for _ in range(2):
         t = re.sub(r"(\s*)\(([^()]*)\)", _zatvorka, t)
     t = PROC.sub("", t)
-    t = OSOBA.sub(lambda m: "" if (int(m.group(1)) in OSOBY or not OSOBY) and not (1500 <= int(m.group(1)) <= 2030) else m.group(0), t)
-    t = re.sub(r"\s*\((\d{1,4}(?:\s*,\s*\d{1,4})+)\)", lambda m: "" if all((int(x) in OSOBY or not OSOBY) and not (1500 <= int(x) <= 2030) for x in re.findall(r"\d+", m.group(1))) else m.group(0), t)
+    t = OSOBA.sub(lambda m: _osoba_v_zatvorke(m, lambda m: (int(m.group(1)) in OSOBY or not OSOBY) and not (1500 <= int(m.group(1)) <= 2030)), t)
+    t = re.sub(r"\s*\((\d{1,4}(?:\s*,\s*\d{1,4})+)\)", lambda m: _osoba_v_zatvorke(m, lambda m: all((int(x) in OSOBY or not OSOBY) and not (1500 <= int(x) <= 2030) for x in re.findall(r"\d+", m.group(1)))), t)
     t = VELKE.sub(_velke, t)
     for rx, nove in ZARGON + UZIVATEL:
         t = rx.sub(nove, t)
@@ -151,7 +196,7 @@ def cisti(text):
     t = re.sub(r"\x00\s*(.)", lambda m: m.group(1).upper() if re.search(r"(?:^|[.!?])\s*$", t[:m.start()]) else m.group(1), t)
     t = t.replace("\x00", "")
     t = re.sub(r"^\s*([a-záäčďéěíĺľňóôřŕšťúůýž])", lambda m: m.group(1).upper(), t)
-    return t.strip()
+    return _vrat_datumy(t, chranene).strip()
 
 
 PREPIS_CTENO = re.compile(r"\s*[–-]?\s*(?:(?:[Zz]novu\s+)?[Čč]ten[oa]?\s+(?:(?:v|ve|při|na)\s+[^;)\]]*?)?"
@@ -162,6 +207,7 @@ def cisti_prepis(text):
     """Ľahšie čistenie prepisov (orig/cs): nemení latinský text ani čísla v zátvorkách, len pracovné poznámky."""
     if not isinstance(text, str) or not text:
         return text
+    text, chranene = _chran_datumy(text)
     t = re.sub(r"\s*,?\s*jak\s+jsem\s+se\s+domníval\s+v\s+deníku\s*#\d+", "", text)
     t = re.sub(r"\s*,?\s*ako\s+som\s+sa\s+domnieval\s+v\s+denníku\s*#\d+", "", t)
     t = re.sub(r"[;,]?\s*viz\s+deník\s+č\.\s*\d+", "", t)
@@ -181,10 +227,13 @@ def cisti_prepis(text):
     t = re.sub(r"([,;])\s*[,;]", r"\1", t)
     t = re.sub(r"\.\s*;\s*", ". ", t)
     t = re.sub(r"\(\s*[;,]\s*", "(", t)
-    return t.strip()
+    return _vrat_datumy(t, chranene).strip()
 
 
 if __name__ == "__main__":
+    import sys
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:   # nápoveda namiesto behu (alebo pádu)
+        sys.exit(__doc__.strip())
     import sys as _sys_utf8
     for _s in (_sys_utf8.stdout, _sys_utf8.stderr):   # UTF-8 výstup aj na Windows (konzola cp1252, -I ignoruje PYTHONUTF8)
         if hasattr(_s, "reconfigure"):

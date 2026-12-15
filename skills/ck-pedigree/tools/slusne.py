@@ -31,7 +31,7 @@ localhost, vlastný web (Netlify, Cloudflare), GitHub a npm sa nebrzdia. V prehl
 neplatí – tam aspoň 5–10 s medzi stránkami, žiadne súbežné dopyty ani slučky cez celé zväzky (SKILL.md, Šetrne k archívom).
 Stav je v ~/.cache/rodokmen_slusne/ (Windows %LOCALAPPDATA%\\rodokmen_slusne), len malé súbory JSON.
 """
-import http.client, io, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time
+import http.client, io, json, os, re, shutil, socket, ssl, subprocess, sys, tempfile, threading, time
 from urllib.parse import urlsplit
 
 DOTAZ, OBRAZEK = 2.0, 0.1            # výchozí rozestup v sekundách
@@ -110,6 +110,9 @@ def _slozka_bez_zamku():
                 open(t, "w").close()
                 os.remove(t)
                 _slozka_.append(d)
+                if d != STAV:   # stopky a limity z pôvodného priečinka sa ďalej čítajú (_stop_inde), ale nezdieľa sa zápis
+                    print(f"slusne: do {STAV} nejde zapisovať – stav brzdy píšem do {d}. Stopky z pôvodného priečinka "
+                          "platia ďalej, ale tempo sa s ostatnými procesmi nezdieľa: sťahuj po jednom.", file=sys.stderr)
                 break
             except OSError:
                 continue
@@ -199,6 +202,17 @@ def _nacti(path):
         return {}
 
 
+def _stop_inde(skupina):
+    """Platná stopka v pôvodnom priečinku stavu, keď tento proces píše inam (sandbox): stav alebo None.
+
+    Bez toho by web zastavený po 429 bol pre proces v sandboxe voľný."""
+    d = _slozka()
+    if d == STAV:
+        return None
+    st = _nacti(os.path.join(STAV, re.sub(r"[^a-z0-9.-]", "_", skupina) + ".json"))
+    return st if st.get("stop", 0) > time.time() else None
+
+
 def _uloz(path, data):
     if path.startswith("pamet:"):
         _pamet[path] = dict(data)
@@ -254,6 +268,10 @@ def pockej(url_nebo_host, obrazek=None):
         obrazek = je_obrazek(url_nebo_host)
     klic = "dalsi_obrazek" if obrazek else "dalsi_dotaz"
     path = _cesta(skupina)
+    inde = _stop_inde(skupina)
+    if inde:
+        _ohlas(skupina, inde)
+        raise Zastaveno(KOD)
     with _Zamek(path + ".lock"):
         st = _nacti(path)
         ted = time.time()
@@ -285,16 +303,38 @@ def zastav(host, duvod):
     raise Zastaveno(KOD)
 
 
-_selhani = {}
+SELHANI_OKNO = 30 * 60     # neúspešné spojenia sa rátajú „za sebou“, len keď sú od seba najviac 30 minút
 
 
 def _spojeni_selhalo(host, e):
+    """Neúspešné spojenie. Počítadlo je v súbore stavu (nie v pamäti): každé `slusne.py curl` je nový proces."""
     skupina, _ = _skupina(host)
     if not skupina:
         return
-    _selhani[skupina] = _selhani.get(skupina, 0) + 1
-    if _selhani[skupina] >= 3:
+    path = _cesta(skupina)
+    with _Zamek(path + ".lock"):
+        st = _nacti(path)
+        ted = time.time()
+        n = (st.get("selhani", 0) if st.get("selhani_kdy", 0) > ted - SELHANI_OKNO else 0) + 1
+        st.update(selhani=0 if n >= 3 else n, selhani_kdy=ted)
+        _uloz(path, st)
+    if n >= 3:
         zastav(host, f"3 neúspešné spojenia za sebou ({type(e).__name__}) – archív neodpovedá alebo nás zablokoval")
+
+
+def _spojeni_ok(host):
+    """Web odpovedal: počítadlo neúspešných spojení sa nuluje (zapisuje sa, len keď nie je nulové)."""
+    skupina, _ = _skupina(host)
+    if not skupina:
+        return
+    path = _cesta(skupina)
+    if not _nacti(path).get("selhani"):
+        return
+    with _Zamek(path + ".lock"):
+        st = _nacti(path)
+        st.pop("selhani", None)
+        st.pop("selhani_kdy", None)
+        _uloz(path, st)
 
 
 # Kramerius: 403 u stránek, OCR a obrázků neveřejného díla (autorský zákon, licence) není blokace – dílo jen není
@@ -307,7 +347,8 @@ def kontroluj_odpoved(host, status, obrazek, telo=None, cesta=None):
     skupina, _ = _skupina(host)
     if not skupina:
         return
-    _selhani.pop(skupina, None)
+    if status:              # web odpovedal (curl hlási 000, keď odpoveď neprišla)
+        _spojeni_ok(host)
     if status == 403 and cesta and KRAMERIUS.search(host or "") and KRAMERIUS_DILO.search(cesta):
         print(f"slusne: HTTP 403 pri {host} – dielo nie je verejne dostupné (licencia), nejde o blokovanie; web "
               "nezastavujem. Neverejné diela sa dajú čítať len v bádateľni knižnice.", file=sys.stderr)
@@ -420,7 +461,7 @@ def _zapni():
             return None
         try:
             return connect(self)
-        except (ConnectionRefusedError, ConnectionResetError, TimeoutError, socket.timeout) as e:
+        except (ConnectionError, TimeoutError, socket.timeout, ssl.SSLError) as e:   # aj certifikát po platnosti
             _spojeni_selhalo(_host(self), e)
             raise
 
@@ -433,8 +474,8 @@ def _zapni():
             return r
         try:
             r = get(self)
-        except (TimeoutError, socket.timeout) as e:   # spojení vzniklo, ale odpověď nepřišla (archiv „visí“)
-            _spojeni_selhalo(_host(self), e)
+        except (TimeoutError, socket.timeout, ConnectionError, ssl.SSLError, http.client.BadStatusLine) as e:
+            _spojeni_selhalo(_host(self), e)          # odpoveď neprišla alebo sa spojenie prerušilo (archív „visí“)
             raise
         host, obr = _host(self), getattr(self, "_slusne_obr", False)
         telo = None
@@ -592,6 +633,53 @@ def _curl_adresy(args):
     return out
 
 
+_CURL_DATA = {"-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "--data-ascii", "--json", "-F", "--form",
+              "--form-string", "-X", "--request", "-T", "--upload-file"}
+_CURL_TAJNE = {"-u", "--user", "-b", "--cookie", "--oauth2-bearer"}
+_CURL_PRESMERUJ = ("-L", "--location", "--location-trusted")
+MAX_SKOKOV = 10
+
+
+def _curl_jednotky(args):
+    """Argumenty curl po jednotkách [prepínač alebo None pre adresu, hodnota alebo None]; zlúčené krátke prepínače
+    („-sSLo súbor“) rozloží, aby sa dal jeden z nich vybrať."""
+    out, i = [], 0
+    while i < len(args):
+        a = args[i]
+        if a.startswith("--"):
+            if "=" in a and a.split("=", 1)[0] in _CURL_HODNOTA | {"--url"}:
+                out.append([a.split("=", 1)[0], a.split("=", 1)[1]])
+            elif a in _CURL_HODNOTA | {"--url"} and i + 1 < len(args):
+                out.append([a, args[i + 1]])
+                i += 1
+            else:
+                out.append([a, None])
+        elif a.startswith("-") and len(a) > 1:
+            k = a[1:]
+            for j, c in enumerate(k):
+                if c in _CURL_KRATKE:
+                    if j < len(k) - 1:
+                        out.append(["-" + c, k[j + 1:]])      # hodnota prilepená („-ofile“)
+                    elif i + 1 < len(args):
+                        out.append(["-" + c, args[i + 1]])
+                        i += 1
+                    else:
+                        out.append(["-" + c, None])
+                    break
+                out.append(["-" + c, None])
+        else:
+            out.append([None, a])
+        i += 1
+    return out
+
+
+def _curl_zloz(jednotky):
+    out = []
+    for o, v in jednotky:
+        out.extend(x for x in (o, v) if x is not None)
+    return out
+
+
 def _curl(args):
     real, umi_stderr = _najdi_curl()
     if not any(a in ("-A", "--user-agent") or a.startswith("--user-agent=") or re.match(r"(?i)\s*user-agent\s*:", a)
@@ -609,7 +697,7 @@ def _curl(args):
     for u in urls:
         pockej(u)
     # vlastní -w: brzda ho spojí se svou značkou (curl použije jen poslední -w); -w @soubor a starý curl beze značky
-    znacka = "%{stderr}\n@@slusne %{http_code} %{url_effective}\n"
+    znacka = "%{stderr}\n@@slusne %{http_code} %{url_effective} %{redirect_url}\n"
     w_poz = [i for i, a in enumerate(args) if a in ("-w", "--write-out") or a.startswith("--write-out=")]
     vlastni = None
     if w_poz:
@@ -621,14 +709,59 @@ def _curl(args):
         extra = []
     else:
         extra = ["-w", (vlastni or "") + znacka]
-    p = _bez_prepisu(subprocess.run, [real, *args, *extra], stderr=subprocess.PIPE)
-    err = p.stderr.decode("utf-8", "replace").replace("\r\n", "\n")   # curl na Windows píše do stderr \r\n
-    kody = re.findall(r"^@@slusne (\d+) (\S*)$", err, re.M)
-    sys.stderr.write(re.sub(r"\n?@@slusne \d+ \S*\n", "", err))
-    for kod, url in kody:
-        kontroluj_odpoved(urlsplit(url).hostname, int(kod), je_obrazek(url), cesta=urlsplit(url).path)
-    if p.returncode in (7, 28, 35, 56) and urls:   # nepřipojil se / timeout / spojení přerušeno
-        _spojeni_selhalo(urlsplit(urls[0]).hostname, ConnectionError(f"curl kód {p.returncode}"))
+    # Presmerovania (-L) nesleduje curl sám: každý skok ide cez zákaz, stopku a tempo cieľového webu. Inak by
+    # „curl -L https://hocičo/odkaz“ stiahol stránku zo zakázaného alebo zastaveného archívu.
+    jednotky = _curl_jednotky(args)
+    sleduj = any(o in _CURL_PRESMERUJ for o, _ in jednotky)
+    doverne = any(o == "--location-trusted" for o, _ in jednotky)
+    if sleduj and urls:
+        if not extra:
+            print("slusne: presmerovania (-L) nejdú spolu s „-w @súbor“ ani so starým curl (pred 7.63) – brzda by "
+                  "nevidela, kam presmerovanie vedie. Zadaj cieľovú adresu priamo.", file=sys.stderr)
+            return 2
+        jednotky = [j for j in jednotky if j[0] not in _CURL_PRESMERUJ]
+        meno = os.path.basename(urlsplit(urls[0]).path)
+        for j in jednotky:     # -O by pri každom skoku uložil súbor pod iným menom; curl -L berie meno z prvej adresy
+            if j[0] in ("-O", "--remote-name") and meno:
+                j[0], j[1] = "-o", meno
+    aktualna = urls[0] if urls else None
+    for skok in range(MAX_SKOKOV + 1):
+        p = _bez_prepisu(subprocess.run, [real, *(_curl_zloz(jednotky) if sleduj and urls else args), *extra],
+                         stderr=subprocess.PIPE, stdout=subprocess.PIPE if sleduj and urls else None)
+        err = p.stderr.decode("utf-8", "replace").replace("\r\n", "\n")   # curl na Windows píše do stderr \r\n
+        kody = re.findall(r"^@@slusne (\d+) (\S*) ?(\S*)$", err, re.M)
+        sys.stderr.write(re.sub(r"\n?@@slusne \d+ \S* ?\S*\n", "", err))
+        for kod, url, _ in kody:
+            kontroluj_odpoved(urlsplit(url).hostname, int(kod), je_obrazek(url), cesta=urlsplit(url).path)
+        if p.returncode in (7, 28, 35, 52, 56, 60) and aktualna:   # nepripojil sa / timeout / TLS / prerušené spojenie
+            _spojeni_selhalo(urlsplit(aktualna).hostname, ConnectionError(f"curl kód {p.returncode}"))
+        ciel = kody[-1][2] if kody and 300 <= int(kody[-1][0]) < 400 else ""
+        if not (sleduj and urls and ciel and p.returncode == 0):
+            break
+        if skok == MAX_SKOKOV:
+            print(f"slusne: viac než {MAX_SKOKOV} presmerovaní za sebou – končím.", file=sys.stderr)
+            return 47
+        if not re.match(r"(?i)https?://", ciel):
+            print(f"slusne: presmerovanie na adresu, ktorú brzda nepozná ({ciel[:80]}) – končím.", file=sys.stderr)
+            return 1
+        pockej(ciel)                       # zákaz, stopka a tempo cieľového webu (Zastaveno = kód 3)
+        iny_web = (urlsplit(ciel).hostname or "").lower() != (urlsplit(aktualna).hostname or "").lower()
+        nove = []
+        for o, v in jednotky:
+            if int(kody[-1][0]) in (301, 302, 303) and o in _CURL_DATA:
+                continue                   # ako curl -L: po 301/302/303 sa ide ďalej metódou GET bez dát
+            if iny_web and not doverne and (o in _CURL_TAJNE or (
+                    o in ("-H", "--header") and re.match(r"(?i)\s*(authorization|cookie)\s*:", v or ""))):
+                continue                   # prihlasovacie údaje sa na iný web neposielajú (ako curl -L)
+            if (o is None and v == aktualna) or (o is None and "http://" + v == aktualna) or (o == "--url" and (
+                    v == aktualna or "http://" + v == aktualna)):
+                v = ciel
+            nove.append([o, v])
+        jednotky, aktualna = nove, ciel
+    if sleduj and urls and p.stdout:
+        sys.stdout.flush()
+        sys.stdout.buffer.write(p.stdout)
+        sys.stdout.flush()
     return p.returncode
 
 
@@ -686,10 +819,20 @@ def _stav():
     print("Skripty nepovoľujú: " + ", ".join(ZAKAZ) + " (len prehliadač; pri MZA skriptom hľadanie kníh, pozri --help)")
     d = _slozka()
     print("Stav:", d or "len v pamäti procesu (do priečinka nejde zapisovať)")
+    priecinky = [d] if d else []
+    if d != STAV and os.path.isdir(STAV):
+        print(f"  (do {STAV} nejde zapisovať; stopky odtiaľ platia tiež a sú vypísané nižšie)")
+        priecinky.append(STAV)
     nic, ted = True, time.time()
-    for f in sorted(os.listdir(d)) if d else []:
-        if f.endswith(".json"):
-            st = _nacti(os.path.join(d, f))
+    for dd in priecinky:
+        try:
+            mena = sorted(os.listdir(dd))
+        except OSError:
+            continue
+        for f in mena:
+            if not f.endswith(".json"):
+                continue
+            st = _nacti(os.path.join(dd, f))
             odm = [t for t in st.get("odmitnuti", []) if t > ted - OKNO]
             if st.get("stop", 0) > ted:
                 nic = False

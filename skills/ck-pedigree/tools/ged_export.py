@@ -43,6 +43,9 @@ strom už má). Na konci vypíše súhrn: čo v exporte je, čo vynechal a čo s
 """
 import datetime, json, os, re, shutil, sys, unicodedata, zipfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I nepridá priečinok nástroja
+import zijuci   # noqa: E402 – spoločný odhad pri osobe bez roku narodenia (horna_hranica, pribuzny_moze_zit)
+
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
 DATA = os.path.join(ROOT, "data")
@@ -393,7 +396,9 @@ def born_years(text):
     return [int(y) for y in BORN_YEAR.findall(text or "")]
 
 
-def is_protected(p, events, now):
+def is_protected(p, events, now, horna=False):
+    """horna = najneskorší možný rok narodenia osoby bez známeho roku (zijuci.horna_hranica; None = nedá sa odhadnúť,
+    False = neodhadovať)."""
     if note_text(p.get("note")).strip().lower().startswith(LIVING_NOTE):
         return True
     by, dy, died = life_years(p, events)
@@ -403,8 +408,8 @@ def is_protected(p, events, now):
         if dy is None:   # „† ?“ – zomrel, nevieme kedy: chrániť, ak sa narodil v posledných 100 rokoch
             return by is not None and now - by < LIVING_BIRTH_YEARS
         return now - dy < PROTECT_DEATH_YEARS
-    if by is None:
-        return p.get("st") == "fam"
+    if by is None:   # bez roku narodenia a bez úmrtia: chrániť, kým sa nedá vylúčiť, že žije (nielen pri st="fam")
+        return p.get("st") == "fam" or (horna is not False and (horna is None or now - horna < LIVING_BIRTH_YEARS))
     return now - by < LIVING_BIRTH_YEARS
 
 
@@ -425,6 +430,16 @@ def side_is_protected(s, now, events=None):
     if not died or dy is None:   # rok za „*“ v texte; pri „† ?“ bez roku aj tak chrániť mladých
         prot = prot or any(now - y < LIVING_BIRTH_YEARS for y in born_years(t) + ([by] if by else []))
     return prot
+
+
+def side_unknown(s, events=None):
+    """Bočný príbuzný, pri ktorom nepoznáme rok narodenia ani úmrtie (žiadny rok v mene, žiadne „*“ ani „†“)."""
+    n, t = s.get("n", ""), s.get("t") or ""
+    if events is None:
+        events = [e for e in (parse_fact(f, Places({})) for f in side_facts(s)) if e and e["tag"] in ("BIRT", "DEAT")]
+    by, _dy, died = life_years({"y": ""}, events)
+    _z, ys, zomrel, _b = zijuci.osoba_SIDE(s)
+    return by is None and not died and not ys and not zomrel and not born_years(t) and not re.search(r"\b\d{4}\b", n)
 
 
 def side_protected(n, now):
@@ -459,7 +474,7 @@ class Export:
         self.with_changed = False
         self.warn, self.unparsed, self.missing = [], [], set()
         self.stats = dict(protected=0, notes_skipped=0, side_skipped=0, docs_skipped=0,
-                          rec_protected=set(), causes_skipped=0)
+                          rec_protected=set(), causes_skipped=0, unknown=[])   # unknown: chránení len pre chýbajúci rok
 
     # --- načtení ---
     def load(self):
@@ -468,6 +483,11 @@ class Export:
         self.RODINY = ns["RODINY"]
         if 1 not in self.P:
             sys.exit("V data/osoby.py chýba východisková osoba (číslo 1).")
+        self.rok_P = {}   # rok narodenia priamych predkov – odhad pri osobách bez roku (zijuci.horna_hranica)
+        for k, p in self.P.items():
+            ys = zijuci.osoba_P(k, p)[1] if isinstance(p, dict) else []
+            if ys:
+                self.rok_P[k] = max(ys)
         self.places = Places(jload("mista.json", {}))
         self.recs = {z["klic"]: z for z in jload("zaznamy.json", []) if z.get("klic")}
         self.svazky = jload("svazky.json", {})
@@ -553,8 +573,12 @@ class Export:
                     events.append(e)
                 if e is not None and not e["date_ok"]:
                     self.unparsed.append(f"{k} {p['n']}: dátum „{e['date_text']}“ vo fakte „{f}“")
-            prot = not self.living and is_protected(p, events, self.now)
+            prot = not self.living and is_protected(p, events, self.now,
+                                                    zijuci.horna_hranica(k, p, self.rok_P, self.SAME))
             by, dy, died = life_years(p, events)
+            if prot and by is None and not died and p.get("st") != "fam" \
+                    and not is_protected(p, events, self.now):
+                self.stats["unknown"].append(f"{k} {p.get('n', '')}")
             recent = not self.living and (dy or by or 0) > self.now - RECENT_YEARS
             self.info[k] = dict(events=events, free=free, marr=marr, protected=prot, recent=recent, died=died)
             if prot:
@@ -666,11 +690,19 @@ class Export:
                 self.prepare_side(key, s, sex_hint.get(key, "U"))
                 self.side.append(key)
 
+    def side_unknown_protected(self, s, events=None):
+        """Bočný príbuzný bez roku narodenia a bez úmrtia pri osobe, ktorej príbuzní ešte môžu žiť."""
+        return side_unknown(s, events) and zijuci.pribuzny_moze_zit(self.canon(s.get("k")), self.P, self.rok_P,
+                                                                     self.SAME, self.now)
+
     def prepare_side(self, key, s, hint):
         given, sur, nsfx, maiden = side_name(s.get("n", ""))
         events = [e for e in (parse_fact(f, self.places) for f in side_facts(s)) if e and e["tag"] in ("BIRT", "DEAT")]
         by, dy, died = life_years({"y": ""}, events)
         prot = not self.living and side_is_protected(s, self.now, events)
+        if not self.living and not prot and self.side_unknown_protected(s, events):
+            prot = True
+            self.stats["unknown"].append(f"pri {s.get('k')}: {s.get('n', '')}")
         recs = [r for r in s.get("r", []) if r in self.recs]
         sex = s.get("sex") if s.get("sex") in ("M", "F") else hint
         self.sidep[key] = dict(s=s, name=(given, sur, nsfx, maiden), recs=recs, sex=sex)
@@ -898,7 +930,7 @@ class Export:
         for i, s in enumerate(self.SIDE, 1):
             if self.canon(s.get("k")) != k or f"X{i}" in self.side or self.clean:
                 continue    # zařazený boční příbuzný je osoba v rodině; v čistém exportu nezařazení vypadnou
-            if not self.living and side_is_protected(s, self.now):
+            if not self.living and (side_is_protected(s, self.now) or self.side_unknown_protected(s)):
                 self.stats["side_skipped"] += 1
                 continue
             L += gtext(1, "NOTE", "Príbuzný: " + s.get("n", "") + (" – " + s["t"] if s.get("t") else ""))
@@ -1496,6 +1528,10 @@ def main(argv=None):
               f"{pocet(st['protected'], 'osoba', 'osoby', 'osôb')} len ako „Žijúca / Chránená osoba“; "
               f"vynechané poznámky {st['notes_skipped']}, príčiny úmrtia {st['causes_skipped']}, "
               f"boční príbuzní {st['side_skipped']}, dokumenty s chránenou osobou {st['docs_skipped']}")
+        if st["unknown"]:
+            print("  Chránené len preto, že nepoznáme rok narodenia ani úmrtie (môžu žiť) – doplň rok a exportuj znova:")
+            for u in st["unknown"]:
+                print("    -", u)
         shared = sorted(r for r in st["rec_protected"]
                         if any(r in ex.records_of(k) for k in ex.persons if not ex.info[k]["protected"]))
         if shared:

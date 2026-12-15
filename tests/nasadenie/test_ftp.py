@@ -64,10 +64,12 @@ def subory(koren):
 
 # ---------- web na kontrolu ochrany ----------
 class Web(http.server.BaseHTTPRequestHandler):
-    chraneny = True
+    chraneny = True   # stránky a obrázky webu
+    brana = True      # skúšobná adresa pred nahratím zvyšku webu (rodokmen-skuska-ochrany.jpg)
 
     def do_GET(self):
-        kod, telo = ((401, "<script>document.cookie = 'rodokmen=' + x</script>") if Web.chraneny else (200, "verejne"))
+        ok = Web.brana if "skuska-ochrany" in self.path else Web.chraneny
+        kod, telo = ((401, "<script>document.cookie = 'rodokmen=' + x</script>") if ok else (200, "verejne"))
         self.send_response(kod)
         self.send_header("Content-Type", "text/html")
         self.end_headers()
@@ -90,6 +92,13 @@ try:
     os.rename(os.path.join(tmp, "web", "dist", ".htaccess"), os.path.join(tmp, "ht.bak"))
     r = spust(tmp, "--skusobne")
     ma("web bez .htaccess s otázkou → odmietne (bol by verejný)", r.returncode != 0 and "verejný" in r.vystup, r.vystup)
+    os.rename(os.path.join(tmp, "ht.bak"), os.path.join(tmp, "web", "dist", ".htaccess"))
+    r = spust(tmp, "--help")
+    ma("--help: vypíše nápovedu, nič nenahráva (ani nehľadá .env)", r.returncode == 0 and "Prepínače:" in r.vystup
+       and "Chýba súbor" not in r.vystup, r.vystup)
+    for zly in ("--skusobné", "--skusobne=1", "nahraj"):
+        r = spust(tmp, zly)
+        ma(f"neznámy prepínač „{zly}“ → stop, nič sa nespustí", r.returncode == 2 and "Neznámy prepínač" in r.vystup, r.vystup)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
@@ -140,21 +149,50 @@ else:
         r = spust(tmp, "--env", env)
         ma("FTP: bez zmien → nie je čo nahrať", r.returncode == 0 and "nie je čo nahrať" in r.vystup, r.vystup)
         open(os.path.join(dist, "index.html"), "w").write("index 3")
-        r = spust(tmp, "--env", env_subor(tmp, "zle.env", zaklad[:3] + ['FTP_PASSWORD="zle"', "FTP_TLS=0"]))
+        r = spust(tmp, "--env", env_subor(tmp, "zle.env", zaklad[:3] + ['FTP_PASSWORD="zle"', "FTP_TLS=0", f"WEB_URL={URL}"]))
         ma("FTP: zlé heslo → 530, nič nenahrá", r.returncode != 0 and "530" in r.vystup
            and open(os.path.join(www, "index.html")).read() == "index 2", r.vystup)
         r = spust(tmp, "--env", env_subor(tmp, "bez.env", zaklad[:3]))
         ma("FTP: chýba heslo → vypíše len názvy kľúčov", r.returncode != 0 and "FTP_PASSWORD" in r.vystup
            and "FTP_HOST" in r.vystup and "127.0.0.1" not in r.vystup, r.vystup)
-        r = spust(tmp, "--env", env_subor(tmp, "tls.env", zaklad))
+        r = spust(tmp, "--env", env_subor(tmp, "tls.env", zaklad + [f"WEB_URL={URL}"]))
         ma("FTP: server bez FTPS → zrozumiteľná chyba", r.returncode != 0 and "FTPS" in r.vystup, r.vystup)
-        Web.chraneny = False
+        r = spust(tmp, "--env", env, "--help")
+        ma("FTP: --help s platným .env nič nenahrá", r.returncode == 0 and "Prepínače:" in r.vystup
+           and open(os.path.join(www, "index.html")).read() == "index 2", r.vystup)
+        Web.brana = Web.chraneny = False
         r = spust(tmp, "--env", env)
-        ma("FTP: web bez ochrany → varovanie a kód 2", r.returncode == 2 and "VEREJNÝ" in r.vystup, r.vystup)
+        ma("FTP: server nevracia rodinnú otázku → STOP pred nahratím zvyšku, kód 2", r.returncode == 2 and "STOP" in r.vystup
+           and "NENAHRAL" in r.vystup and open(os.path.join(www, "index.html")).read() == "index 2", r.vystup)
+        Web.brana = True
+        r = spust(tmp, "--env", env)
+        ma("FTP: web po nahratí bez ochrany → varovanie a kód 2", r.returncode == 2 and "VEREJNÝ" in r.vystup, r.vystup)
         Web.chraneny = True
         open(os.path.join(dist, "index.html"), "w").write("index 4")
-        r = spust(tmp, "--env", env_subor(tmp, "bezurl.env", zaklad + ["FTP_TLS=0"]))
-        ma("FTP: bez WEB_URL → pripomenie kontrolu", r.returncode == 0 and "neoveril" in r.vystup, r.vystup)
+        mrtva = env_subor(tmp, "mrtva.env", zaklad + ["FTP_TLS=0", "WEB_URL=http://127.0.0.1:9"])
+        r = spust(tmp, "--env", mrtva)
+        ma("FTP: adresa webu neodpovedá → STOP, zvyšok nenahrá", r.returncode == 2 and "STOP" in r.vystup
+           and open(os.path.join(www, "index.html")).read() == "index 3", r.vystup)
+        bezurl = env_subor(tmp, "bezurl.env", zaklad + ["FTP_TLS=0"])
+        r = spust(tmp, "--env", bezurl)
+        ma("FTP: bez WEB_URL → odmietne nahrať (nedá sa overiť ochrana)", r.returncode == 2 and "chýba adresa webu" in r.vystup
+           and open(os.path.join(www, "index.html")).read() == "index 3", r.vystup)
+        r = spust(tmp, "--env", bezurl, "--bez-overenia")
+        ma("FTP: bez WEB_URL s --bez-overenia → nahrá a pripomenie ručnú kontrolu", r.returncode == 0 and "neoveril" in r.vystup
+           and open(os.path.join(www, "index.html")).read() == "index 4", r.vystup)
+        # iný priečinok na serveri: záznam o nahratí neplatí – nahrá všetko vrátane .htaccess a nič nemaže
+        os.makedirs(os.path.join(koren, "www2"))
+        open(os.path.join(koren, "www2", "stary.html"), "w").write("cudzí súbor rovnakého mena")
+        ine = env_subor(tmp, "ine.env", [x for x in zaklad if not x.startswith("FTP_DIR")]
+                        + ["FTP_DIR=/www2", "FTP_TLS=0", f"WEB_URL={URL}"])
+        r = spust(tmp, "--env", ine)
+        www2 = os.path.join(koren, "www2")
+        ma("FTP: iný priečinok → nahrá celý web vrátane .htaccess, nič nemaže", r.returncode == 0 and "išlo inam" in r.vystup
+           and subory(dist) <= subory(www2) and ".htaccess" in subory(www2)
+           and os.path.exists(os.path.join(www2, "stary.html")), r.vystup + str(sorted(subory(www2))))
+        r = spust(tmp, "--env", ine)
+        ma("FTP: druhé nahratie do nového priečinka → nie je čo nahrať", r.returncode == 0 and "nie je čo nahrať" in r.vystup,
+           r.vystup)
     finally:
         stop.set()
         vlakno.join(5)

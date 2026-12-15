@@ -27,6 +27,10 @@ zjednotený tvar (meye → Meyer, josep → Joseph). Slovo rozdelené spojovník
 (Sei-⏎fert) aj ako dve slová (Horná-⏎Lhota). Súbor, ktorý nie je v UTF-8, sa číta ako Windows-1250 (s upozornením).
 Iné zmeny (a/e: Mayer/Meyer, c/k/z, latinské a nemecké tvary, skratky, Andreas/Ondřej) zadaj ako alternatívy.
 
+Viac slov v rôznych poliach tej istej položky (meno osoby v `n`, rok vo faktoch `f`; názov zápisu a jeho zhrnutie;
+meno a text v SIDE) sa vypíše v druhej časti „Slová v rôznych poliach tej istej položky“ – jeden úryvok na slovo.
+Platí pre osoby.py, .json a .jsonl; položka = osoba, prvok SIDE, zápis (kľúč), riadok .jsonl.
+
 Čo výsledok znamená: len textové výskyty v uvedených súboroch. Nástroj nič nezapisuje, nespája osoby a nerozhoduje
 o totožnosti. Nulový výsledok znamená iba „tieto reťazce tu nie sú“ – nie že osoba v dátach alebo v prameňoch nie je.
 Kód ukončenia: 0 = našiel, 1 = nenašiel nič, 2 = chyba (napr. osoby.py sa nedá načítať – výsledok by bol neúplný).
@@ -501,7 +505,7 @@ def main(argv=None):
         print(f"CHYBA: {e}", file=sys.stderr)
         return 2
 
-    vysledky, pocty, varovania, chyby = [], [], VAROVANIA, []
+    vysledky, rozdelene, pocty, varovania, chyby = [], [], [], VAROVANIA, []
     for p in files:
         try:
             text = citaj(p, varovania)
@@ -521,12 +525,32 @@ def main(argv=None):
             if not prejde("\n".join(t for _, t in pol), slova, a.presne):
                 pocty.append((rel(p), 0))
                 continue
-        n = 0
+        n, trafene = 0, set()
         for men, t in pol:
             nal = najdi(t, slova, a.okno, a.presne)
             if nal:
                 vysledky.append((rel(p), men, t, nal))
+                trafene.add(men.split(" · ")[0])
                 n += 1
+        if not textovy and len(slova) > 1:   # slová v rôznych poliach tej istej položky (meno v n, rok vo f …)
+            skupiny = {}
+            for men, t in pol:
+                skupiny.setdefault(men.split(" · ")[0], []).append((men, t))
+            for ent, polia in skupiny.items():
+                if ent in trafene or len(polia) < 2 or not prejde("\n".join(t for _, t in polia), slova, a.presne):
+                    continue
+                casti = []
+                for slovo in slova:
+                    for men, t in polia:
+                        nal = najdi(t, [slovo], a.okno // 3, a.presne)
+                        if nal:
+                            casti.append((men, t, nal[0]))
+                            break
+                    else:        # slovo sa našlo len cez hranicu polí (spojený text) – nie je to výskyt
+                        break
+                else:
+                    rozdelene.append((rel(p), ent, casti))
+                    n += 1
         pocty.append((rel(p), n))
 
     if any(os.path.basename(c.split(" ")[0]) == "osoby.py" for c in chyby):
@@ -551,8 +575,25 @@ def main(argv=None):
         if len(nal) > 3:
             print(f"      (+{pocet(len(nal) - 3, 'ďalší výskyt', 'ďalšie výskyty', 'ďalších výskytov')} v tejto položke)")
 
+    if rozdelene:
+        if vysledky:
+            print()
+        print("Slová v rôznych poliach tej istej položky (napr. meno v jednom poli, rok v inom – prečítaj položku celú):")
+        posledny = None
+        for f, ent, casti in (rozdelene if limit is None else rozdelene[:limit]):
+            if f != posledny:
+                print(f)
+                posledny = f
+            print(f"  {ent}")
+            for men, t, (oa, ob, zvyr) in casti:
+                pole = men.split(" · ", 1)[1] if " · " in men else "(kľúč)"
+                print(f"      [{pole}] {uryvok(t, oa, ob, zvyr)}")
+        if limit is not None and len(rozdelene) > limit:
+            print(f"  … a ďalších {len(rozdelene) - limit} položiek (--vsetko): "
+                  + ", ".join(e for _, e, _ in rozdelene[limit:limit + 15])
+                  + (" …" if len(rozdelene) > limit + 15 else ""))
     print()
-    if vysledky:
+    if vysledky or rozdelene:
         print("Výskyty po súboroch: " + ", ".join(f"{f} {n}" for f, n in pocty if n))
         if limit is not None and len(vysledky) > limit:
             print(f"Vypísané {limit} z {len(vysledky)} položiek (všetky: --vsetko; spresniť: dlhší koreň, ďalšie slovo"
@@ -595,7 +636,7 @@ def main(argv=None):
     ine = [d for d in ine if os.path.realpath(os.path.join(ROOT, d)) not in pridane]
     if ine:
         print("Nehľadalo sa v: " + ", ".join(d + "/" for d in ine) + " (ak treba, --aj <priečinok>).")
-    return 0 if vysledky else 1
+    return 0 if vysledky or rozdelene else 1
 
 
 if __name__ == "__main__":
