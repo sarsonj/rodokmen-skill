@@ -131,6 +131,26 @@ a obec“ bez vysvětlení nestačí.
   i písmena, pod která mohl písař jméno zařadit.
 - Kurentový rejstřík: totéž, plné rozlišení a pruhy (`--sloupce`). **Dopisované řádky** se snadno přečtou špatně
   (Franziska × Heinrich, strana 131 × 151) – údaj z rejstříku vždy ověř v matrice.
+- **Š na začátku jména bývá psané jako dvě dlouhá „ſſ“ – vypadá to jako velké P.** České zápisy starým pravopisem
+  (poznáš ho podle w = v a g = j: Pawel, Matěg) píšou š spřežkou „ſſ“ i na začátku příjmení (ſſawelka = Šavelka),
+  bez velkého písmene. Háček nahoře na druhém „ſ“ vypadá jako bříško P (skutečná chyba: v kurentovém rejstříku
+  přečteno devět řádků „ſſawelka“ jako Pavelka; vyšlo běžné příjmení, takže čtení nevzbudilo podezření).
+  Počáteční písmeno příjmení proto ověřuj **vždy**, i když si jsi jistý:
+  1. čti ho z výřezu zvětšeného asi 3×, ne z celé stránky, a spočítej tahy (dva vysoké tahy pod linku = „ſſ“);
+  2. porovnej ho se známým slovem téže ruky na stránce – koncové „-ſſ“ ve jménech Tomáš, Lukáš, Matouš a skutečné
+     velké P ve jménech Petr, Pavel, Prokop;
+  3. v rejstříku zkontroluj, pod kterým písmenem položka stojí (nadpis oddílu, sousední jména).
+  Že vyšlo běžné příjmení, není doklad. Bez těchto kontrol piš počáteční písmeno s „(?)“ a uveď obě možnosti.
+- **Velké písmeno „se dvěma dříky“ bývají dvě písmena.** Než určíš počáteční písmeno příjmení, zkus začátek slova
+  rozdělit jinak: druhý vysoký tah se smyčkou nahoře může být samostatné malé „l“ (nebo k, h, b) napojené na velké
+  písmeno (Sl-, obdobně Kl-, Bl-, Hl-). Smyčka takového „l“ leží skoro naplocho, protože náběh nezačíná na lince,
+  ale nahoře u velkého písmene – vypadá pak jako rameno K nebo břevno T (skutečná chyba: pět řádků „Slama / Slamowa“
+  přečteno jako „Kama / Kawa“, S nebylo mezi kandidáty; správně Sláma). Postup:
+  1. vypiš všechna možná dělení prvních tahů (jedno velké písmeno × velké + malé) a ke každému celé jméno;
+  2. druhý tah porovnej s „l“, „k“, „h“ téže ruky na stránce (v křestních jménech: Waczlaw, Wogtěch, Karel);
+  3. vycházejí-li jen neobvyklá příjmení, ber to jako znamení chybného dělení, ne jako nález – a zkus dělení, které
+     dá běžné příjmení. Běžné příjmení pak ověř stejně přísně (viz „ſſ“ × P).
+  Dokud dělení neověříš, uveď v přepisu všechny varianty i s tím, čím se liší, ne jen tu nejpravděpodobnější.
 - **Vybledlé písmo** (mikrofilm, propiska nebo tužka 1945–1949, celé knihy hlavně v eBadatelně): je-li písmo zápisu
   světlé nebo stránka vypadá skoro prázdná, čti z výřezu s `--kontrast` (`vyrez.py … --kontrast`,
   `overit.py … --kontrast`; jinak `magick x.jpg -colorspace Gray -contrast-stretch 2%x35% x_k.jpg`). Stránku
@@ -145,6 +165,7 @@ a obec“ bez vysvětlení nestačí.
 - Názvy obcí mívají staré tvary, třeba s předsunutým „V“ („Volešnice“ = Olešnice); při hledání obce zkus i ty.
 - Kurent: dlouhé „ſ“ vypadá jako „f“, „e“ jako „n“, „h“ s kličkou dolů. Při nejistotě porovnej se stejným písmenem
   jinde na stránce stejné ruky – i u „divného“ příjmení (koncové „k“ psané skoro jako „r“: „-ek“ vypadá jako „-er“).
+  U počátečního písmene příjmení porovnávej vždy, ne jen při nejistotě (viz „ſſ“ výše) – chybné čtení bývá sebejisté.
   Slovo rozdělené přes konec řádku („Urlau-“ / „ber“) dočti na začátku dalšího řádku.
 - Daty bývají svátky (*Dominica*, *festum S. Joannis*) – v nejasných případech dopočítej: *feria* = den v týdnu
   (*feria 2da* = pondělí), neděle se jmenují podle introitu (*Dominica Laetare* = 4. neděle postní), takže
