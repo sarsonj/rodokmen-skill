@@ -27,15 +27,38 @@ const names = [...new Set(Object.values(people).filter((p) => p.k > 1).map((p) =
     const full = svg.viewBox.baseVal;
     const home = { x: full.x, y: full.y, w: full.width, h: full.height };
     let vb = { ...home };
-    const apply = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+    // Rychlost: překreslit celý vějíř (stovky natočených popisků) trvá ~0,2 s, proto se při tažení a zoomu jen
+    // posouvá/zvětšuje už vykreslená vrstva (CSS transform) a ostrý obraz (viewBox) se překreslí až po zastavení.
+    // SVG je 2× větší než plocha (viz .fan-stage svg v global.css), takže při posunu je vidět i okolí.
+    const view = () => {
+      const W = stage.clientWidth || 1, H = stage.clientHeight || 1;
+      const s = Math.max(vb.w / W, vb.h / H);
+      return { ox: vb.x - (W * s - vb.w) / 2, oy: vb.y - (H * s - vb.h) / 2, s, W, H };
+    };
+    let cur = view(), timer = 0;
+    const commit = () => {
+      clearTimeout(timer);
+      const v = view();
+      svg.setAttribute('viewBox', `${v.ox - v.W * v.s / 2} ${v.oy - v.H * v.s / 2} ${2 * v.W * v.s} ${2 * v.H * v.s}`);
+      svg.style.transform = '';
+      cur = v;
+    };
+    const apply = (now = false) => {
+      if (now) return commit();
+      const v = view();
+      svg.style.transform = `translate(${(cur.ox - v.ox) / v.s}px, ${(cur.oy - v.oy) / v.s}px) scale(${cur.s / v.s})`;
+      clearTimeout(timer);
+      timer = window.setTimeout(commit, 180);
+    };
+    commit();
+    window.addEventListener('resize', () => commit());
     const toSvg = (cx: number, cy: number) => {
-      const r = svg.getBoundingClientRect();
-      const s = Math.max(vb.w / r.width, vb.h / r.height);
-      const ox = (r.width * s - vb.w) / 2, oy = (r.height * s - vb.h) / 2;
-      return { x: vb.x - ox + (cx - r.left) * s, y: vb.y - oy + (cy - r.top) * s, s };
+      const r = stage.getBoundingClientRect();
+      const v = view();
+      return { x: v.ox + (cx - r.left) * v.s, y: v.oy + (cy - r.top) * v.s, s: v.s };
     };
     const zoomAt = (f: number, cx?: number, cy?: number) => {
-      const r = svg.getBoundingClientRect();
+      const r = stage.getBoundingClientRect();
       const p = toSvg(cx ?? r.left + r.width / 2, cy ?? r.top + r.height / 2);
       const w = Math.min(home.w * 1.2, Math.max(home.w / 40, vb.w / f));
       const k = w / vb.w;
@@ -56,6 +79,9 @@ const names = [...new Set(Object.values(people).filter((p) => p.k > 1).map((p) =
     const pts = new Map<number, { x: number; y: number }>();
     let moved = 0, pinch = 0;
     stage.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; });
+    // tažení vějíře nesmí označovat text ani „chytit“ odkaz (user-select v CSS nestačí všem prohlížečům)
+    stage.addEventListener('selectstart', (e) => e.preventDefault());
+    stage.addEventListener('dragstart', (e) => e.preventDefault());
     stage.addEventListener('pointermove', (e) => {
       const prev = pts.get(e.pointerId);
       if (!prev) return;
@@ -78,7 +104,7 @@ const names = [...new Set(Object.values(people).filter((p) => p.k > 1).map((p) =
     stage.addEventListener('click', (e) => { if (moved > 4) { e.preventDefault(); e.stopPropagation(); } }, true);
 
     document.querySelectorAll<HTMLButtonElement>('.fan-btns button').forEach((b) =>
-      b.addEventListener('click', () => { const z = Number(b.dataset.z); if (z) zoomAt(z); else { vb = { ...home }; apply(); } })
+      b.addEventListener('click', () => { const z = Number(b.dataset.z); if (z) zoomAt(z); else { vb = { ...home }; apply(true); } })
     );
 
     // search: zoom to the ancestor's segment and highlight it
@@ -94,7 +120,7 @@ const names = [...new Set(Object.values(people).filter((p) => p.k > 1).map((p) =
       const bb = (hits[0].lastElementChild as SVGGraphicsElement).getBBox();
       const w = Math.max(bb.width, bb.height) * 7;
       vb = { x: bb.x + bb.width / 2 - w / 2, y: bb.y + bb.height / 2 - w / 2, w, h: w };
-      apply();
+      apply(true);
     });
   </script>
 </Base>
