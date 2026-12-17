@@ -285,8 +285,9 @@ def main():
         ev = events(ind, recs)
         facts = []
         for tag, d, p, extra in ev:
+            p = p.split(",")[0].strip()   # jen obec – okres a stát doplní mista.json; čárka odděluje partnera
             if tag == "MARR":
-                facts.append(" ".join(x for x in ("×", d, p, extra) if x))
+                facts.append(" ".join(x for x in ("×", d, p) if x) + (f", {extra}" if extra and p else f" {extra}" if extra else ""))
             elif d or p:   # příčinu úmrtí jen do výpisu, ne do kostry dat (zdravotní údaj)
                 facts.append(" ".join(x for x in (EVENTS[tag], d, p) if x) + (f" ({extra})" if extra and not as_py else ""))
         facts += [first(n, "OCCU") or n.get("val", "") for n in sub(ind, "OCCU")]

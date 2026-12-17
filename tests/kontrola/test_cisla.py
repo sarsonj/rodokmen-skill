@@ -236,5 +236,44 @@ for cislo in ("zápis č. 23", "str. č. 23", "snímek č. 23", "fol. No 23"):
     out = kontrola(P, zaznamy=[("krest_jan_1900", f"Křest Jana Nováka, {cislo}")])
     ma(f"„{cislo}“ nedokládá čp. 23 – upozornění", out, "čp. 23 " + CP, True)
 
+# Čárka mezi místem a partnerem („× datum místo, partner“), jinak se jméno v exportu GEDCOM dostane do místa
+CARKA = "bez čárky mezi místem a partnerem"
+out = kontrola(ZAKLAD)
+ma("sňatek bez čárky – upozornění s návrhem", out, "„× 1950 Holice Marie Králová“ → „… Holice, Marie Králová“", True)
+P = {1: osoba("Petr Novák"), 2: osoba("Jan Novák", "× 1734 Týniště Dorota"), 3: osoba("Dorota Nováková")}
+ma("jen křestní jméno partnerky – upozornění", kontrola(P), "„… Týniště, Dorota“", True)
+P = {1: osoba("Petr Novák"), 2: osoba("Jan Novák", "× 1950 Ústí nad Orlicí, Marie Králová (2. sňatek)"),
+     3: osoba("Marie Králová", "× 1950 Jan Novák", "× 1950, Jan Novák")}
+ma("s čárkou nebo bez místa – bez upozornění", kontrola(P), CARKA, False)
+
+# Místo sňatku mimo mista.json – k doplnění obce nebo opravě faktu
+MIMO = "sňatků s místem, které není v mista.json"
+P = {1: osoba("Petr Novák"), 2: osoba("Jan Novák", "× 1735 Řetová Dorota, vdova po Václavu Pávkovi"),
+     3: osoba("Anna Malá", "× 1735 Holice, Jan Novák")}
+out = kontrola(P, mista={"Holice": {"re": "Holic"}})
+ma("místo „Řetová Dorota“ mimo mista.json – upozornění", out, "(místo „Řetová Dorota“)", True)
+ma("obec z mista.json – v tomto výpisu není", out, "„× 1735 Holice, Jan Novák“", False)
+P = {1: osoba("Petr Novák"), 2: osoba("Jan Novák", "× 1735 Anna Malá"), 3: osoba("Anna Malá", "× 1735, Jan Novák")}
+ma("sňatek bez místa – bez upozornění", kontrola(P), MIMO, False)
+
+# Příčina úmrtí z posledních ~100 let jde na web – citlivé
+ma("„příčina:“ u úmrtí 1990 – CITLIVÉ", kontrola({1: osoba("Jan Novák", "† 1990 Praha, příčina: infarkt")}),
+   "CITLIVÉ", True)
+ma("„příčina:“ u úmrtí 1850 – bez upozornění", kontrola({1: osoba("Petr Novák"), 64: osoba("Jan Novák", "* 1790 Praha", "† 1850 Praha, příčina: cholera")}),
+   "CITLIVÉ", False)
+
+# Doplněk u narození a úmrtí za čárkou („† 1944 Holice, tuberkulóza“)
+DOPLNEK = "s doplňkem za místem bez čárky"
+for fakt, navrh in (("† 1944 Holice tuberkulóza", "„… Holice, tuberkulóza“"),
+                    ("* 1890 Lhota u Nikde nemanželský", "„… Lhota u Nikde, nemanželský“"),
+                    ("* 2. 5. 1890 Holice čp. 5 dvojče", "„… Holice, dvojče“"),
+                    ("† 3. 10. 1823 Kluky čp. 7 na souchotiny, 53 let", "„… Kluky, na souchotiny“")):
+    ma(f"„{fakt}“ – upozornění s návrhem", kontrola({1: osoba("Jan Novák", fakt)}), navrh, True)
+for fakt in ("† 1944 Ústí nad Orlicí", "* 1890 v Holicích", "† 1944 Holice, tuberkulóza", "* 1890 Holice (dvojče)",
+             "* 1890 Ostřetín 23", "* asi 1890 Heřmanův Městec čp. 93", "* 14. února 1890 Holice", "† 1944",
+             "† 1944 Lhota na Moravě", "* 1908 Praha XVI – Smíchov čp. 618, pokřtěna",
+             "* 15. 8. 1899 Neděliště č. 1"):
+    ma(f"„{fakt}“ – bez upozornění", kontrola({1: osoba("Jan Novák", fakt)}), DOPLNEK, False)
+
 print(f"\n{sum(VYSLEDKY)} z {len(VYSLEDKY)} v pořádku")
 sys.exit(0 if all(VYSLEDKY) else 1)

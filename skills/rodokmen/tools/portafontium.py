@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Matriky SOA Plzeň na portálu Porta fontium (portafontium.eu) bez prohlížeče.
+"""Matriky a úřední knihy (gruntovní/pozemkové knihy, urbáře) SOA Plzeň na portálu Porta fontium bez prohlížeče.
 
 Použití (z kořene projektu `python3 -I tools/portafontium.py …`, na Windows `python -I -X utf8 tools/portafontium.py …`):
   portafontium.py fara <fara>                -> knihy fary: kniha | obce | roky a druhy (* N, oo O, + Z, i index) | popis
@@ -8,12 +8,16 @@ Použití (z kořene projektu `python3 -I tools/portafontium.py …`, na Windows
   portafontium.py obec <obec>                -> knihy s obcí v popisu, seskupené podle fary (i historické názvy obce;
                                                 stejnojmenné obce jiných far vyřaď podle sloupce obcí)
   portafontium.py info <kniha>               -> popis knihy (signatura, druh, text desky…) a počet snímků
-                                                <kniha> = část adresy knihy, např. „dolni-bela-17“
+                                                <kniha> = část adresy knihy, např. „dolni-bela-17“; úřední
+                                                (gruntovní) kniha = archiv/fond/kniha z adresy …/amtsbuch/…,
+                                                např. „soap-kt/am-kolinec/k05“ (nebo celá adresa) – i u dalších příkazů
   portafontium.py snimek <kniha> <snímek> <vystup.jpg> [nahled] [x0,y0,x1,y1]
                                              -> snímek v plném rozlišení (IIIF, jeden požadavek); „nahled“ = 1/4;
                                                 x0,y0,x1,y1 = jen výřez (zlomky 0..1)
   portafontium.py link <kniha> <snímek>      -> trvalý odkaz na snímek (pole „odkaz“ v zaznamy.json)
   portafontium.py svazek <kniha>             -> zapíše svazek do data/svazky.json (klíč pf_<kniha>)
+Úřední knihy (gruntovní knihy, urbáře) najdeš v prohlížeči: portafontium.eu → Vyhledávání → Úřední knihy
+(Místo = obec, Typ knihy = pozemková kniha); adresu knihy pak předej příkazům výše.
 Snímek = pořadové číslo náhledu v prohlížeči portálu (1, 2, 3…). Stránky knih se ukládají do pracovni/.cache_pf/.
 Ber ohled na server: stahuj jen snímky, které čteš.
 """
@@ -110,13 +114,28 @@ def text(s):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s)).replace("\xa0", " ")).strip()
 
 
+def adresa(kniha):
+    """(kniha, cesta na portálu): matrika „dolni-bela-17“ → /register/soap-pn/…, úřední kniha
+    „soap-kt/am-kolinec/k05“ (i celá adresa …/amtsbuch/…) → /amtsbuch/soap-kt/am-kolinec/k05."""
+    k = kniha.split("?")[0].split("#")[0].strip("/")
+    if "amtsbuch/" in k:
+        k = k.split("amtsbuch/", 1)[1].strip("/")
+        if k.count("/") != 2:
+            sys.exit(f"Adresa úřední knihy „{kniha}“ musí končit …/amtsbuch/<archiv>/<fond>/<kniha>.")
+    elif k.count("/") == 2 and not k.startswith(("http", "www.", "register")):
+        pass   # archiv/fond/kniha
+    else:
+        return k.split("/")[-1], f"/register/{ARCHIV}/{k.split('/')[-1]}"
+    return k, f"/amtsbuch/{k}"
+
+
 def kniha_page(kniha):
-    kniha = kniha.strip("/").split("/")[-1]
+    kniha, url = adresa(kniha)
     os.makedirs(CACHE, exist_ok=True)
-    path = os.path.join(CACHE, kniha + ".html")
+    path = os.path.join(CACHE, kniha.replace("/", "_") + ".html")
     if os.path.exists(path):
         return kniha, open(path, encoding="utf-8").read()
-    page = get(f"/register/{ARCHIV}/{kniha}")
+    page = get(url)
     if "data-iip-path" in page:   # kešuj jen opravdovou stránku knihy se snímky
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(page)
@@ -241,14 +260,24 @@ def svazek(kniha):
     kniha, fields, scans, _ = info(kniha)
     path = os.path.join(ROOT, "data", "svazky.json")
     d = json.load(open(path, encoding="utf-8-sig")) if os.path.exists(path) else {}
-    sig = fields.get("Signatura", kniha)
-    popis = "; ".join(x for x in (fields.get("Místo", ""), fields.get("Text desky", "")) if x)
-    d[f"pf_{kniha}"] = {"archiv": "SOA Plzeň – Sbírka matrik západních Čech", "portal": "Porta fontium",
-                        "svazek": f"{sig}, {fields.get('Typ', '')}".strip(", "), "popis": popis[:300],
-                        "snimku": len(scans), "url": f"{BASE}/register/{ARCHIV}/{kniha}"}
+    if "/" in kniha:   # úřední kniha: archiv a fond z popisu knihy
+        klic = "pf_" + kniha.replace("/", "_")
+        archiv = " – ".join(x for x in (fields.get("Archiv", ""), fields.get("Název fondu", "")) if x)
+        sig = fields.get("Signatura – ev./ukl. j. č.", kniha)
+        typ = fields.get("Typ knihy", "")
+        popis = "; ".join(x for x in (fields.get("Datace", ""), fields.get("Místo", ""),
+                                      fields.get("Původní nadpis", "")) if x)
+        url = f"{BASE}/amtsbuch/{kniha}"
+    else:
+        klic, archiv = f"pf_{kniha}", "SOA Plzeň – Sbírka matrik západních Čech"
+        sig, typ = fields.get("Signatura", kniha), fields.get("Typ", "")
+        popis = "; ".join(x for x in (fields.get("Místo", ""), fields.get("Text desky", "")) if x)
+        url = f"{BASE}/register/{ARCHIV}/{kniha}"
+    d[klic] = {"archiv": archiv, "portal": "Porta fontium", "svazek": f"{sig}, {typ}".strip(", "),
+               "popis": popis[:300], "snimku": len(scans), "url": url}
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(d, f, ensure_ascii=False, indent=1)
-    print(f"pf_{kniha} ->", d[f"pf_{kniha}"]["svazek"])
+    print(klic, "->", d[klic]["svazek"])
 
 
 if __name__ == "__main__":

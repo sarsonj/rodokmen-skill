@@ -33,7 +33,7 @@ ostatní zápisy cituje u osoby. Žijící zůstanou ve stromu jen jako „Žij�
 osoba“ (bez údajů). Kotva v --rozdil má i u chráněné osoby jméno a data ze stromu (vrací jen to, co strom už má).
 Na konci vypíše souhrn: co v exportu je, co vynechal a co se nepodařilo převést.
 """
-import datetime, json, os, re, shutil, sys, unicodedata, zipfile
+import calendar, datetime, json, os, re, shutil, sys, unicodedata, zipfile
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
@@ -47,7 +47,12 @@ STATUS = {"doc": "doloženo matrikou", "prob": "pravděpodobné", "fam": "údaj 
 QUAY = {"doc": "3", "prob": "2"}
 KIND_EVENT = {"N": "BIRT", "O": "MARR", "Z": "DEAT"}
 MARKERS = {"*": "BIRT", "†": "DEAT", "×": "MARR"}
-DATE_TOKEN = re.compile(r"^(?:asi|≈\S*|cca|kolem|před|po|mezi|od|a|do|[\d./–-]+,?)$")
+CZ_MONTHS = {m: i for i, ms in enumerate((
+    "leden ledna", "únor února", "březen března", "duben dubna", "květen května", "červen června",
+    "červenec července", "srpen srpna", "září", "říjen října", "listopad listopadu", "prosinec prosince"))
+    for m in ms.split()}
+DATE_TOKEN = re.compile(r"^(?:asi|≈\S*|cca|kolem|před|po|mezi|od|a|do|[\d./–-]+\??[,;]?|(?:"
+                        + "|".join(CZ_MONTHS) + r")[,;]?)$")
 NOT_OCCU = ("dcera", "syn ", "vdova", "vdovec", "bratr", "sestra", "manžel", "nemanžel", "provd", "roz.", "žil",
             "bydl", "zemřel", "narozen", "pohřben", "křtěn", "táž osoba")
 PROTECT_DEATH_YEARS = 30    # nedávno zemřelí (stejná lhůta jako u archivu pro úmrtí)
@@ -113,10 +118,27 @@ def gtext(level, tag, value):
 
 # ---------- data a místa ----------
 
+COUNTRY = re.compile(r"(?:Česko|Česká republika|Czech Republic|Czechia|Čechy|Bohemia|Böhmen|Morava|Moravia|Mähren|"
+                     r"Slezsko|Silesia|Slovensko|Slovakia|Rakousko|Austria|Österreich|Německo|Germany|Deutschland|"
+                     r"Polsko|Poland|Polska|Rakousko-Uhersko|Austria-Hungary)\b")
+REGION = re.compile(r"\b(?:okres|kraj|district|region|Bezirk|Kreis)\b", re.I)
+
+
+def _day_ok(d, m, y):
+    """Den v měsíci existuje (31. 9. ne; 29. 2. jen v přestupném roce)."""
+    return 1 <= d <= calendar.monthrange(y, m)[1] if y >= 1 else False
+
+
 def _one_date(t):
-    t = t.strip().rstrip(",")
+    t = t.strip().rstrip(",;")
+    m = re.fullmatch(r"(?:(\d{1,2})\.\s*)?(\w+)\s+(\d{3,4})", t)       # „14. února 1890“, „únor 1890“
+    if m and m[2].lower() in CZ_MONTHS:
+        mon = MONTHS[CZ_MONTHS[m[2].lower()]]
+        if not m[1]:
+            return f"{mon} {m[3]}"
+        return f"{int(m[1])} {mon} {m[3]}" if _day_ok(int(m[1]), CZ_MONTHS[m[2].lower()] + 1, int(m[3])) else None
     m = re.fullmatch(r"(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{3,4})", t)
-    if m and 1 <= int(m[1]) <= 31 and 1 <= int(m[2]) <= 12:
+    if m and 1 <= int(m[2]) <= 12 and _day_ok(int(m[1]), int(m[2]), int(m[3])):
         return f"{int(m[1])} {MONTHS[int(m[2]) - 1]} {m[3]}"
     m = re.fullmatch(r"(\d{1,2})\s*[./]\s*(\d{3,4})", t)     # „3/1867“, „8. 1945“ = měsíc a rok
     if m and 1 <= int(m[1]) <= 12:
@@ -132,6 +154,12 @@ def ged_date(text):
     if not t:
         return "", True
     t = re.sub(r"^≈\s*", "asi ", t)
+    m = re.fullmatch(r"(.+?) ?\?", t)                   # „1720?“, „14. 2. 1890?“ – nejisté datum
+    if m and _one_date(m[1]):
+        return f"ABT {_one_date(m[1])}", True
+    m = re.fullmatch(r"(\d{3,4}) ?[–-] ?(\d{3,4})", t)  # „1890–1895“
+    if m:
+        return f"BET {m[1]} AND {m[2]}", True
     m = re.fullmatch(r"(?:mezi|od) (.+?) (?:a|do|–|-) (.+)", t)
     if m and _one_date(m[1]) and _one_date(m[2]):
         return f"BET {_one_date(m[1])} AND {_one_date(m[2])}", True
@@ -172,6 +200,12 @@ class Places:
             s -= 1
         while e < len(text) and text[e].isalnum():
             e += 1
+        # první slovo názvu před shodou („Horní |Branná“ při výrazu „Branná“) – jen slovo, které v názvu obce je
+        m = re.search(r"(\w+)\s+$", text[:s])
+        if m and m[1] in best[2].split():
+            s = m.start()
+        # zbytek víceslovného názvu, který výraz `re` nezachytil („Nový Hradec| Králové“, „Buk| u Prachatic“)
+        e += re.match(r"(?:\s+(?:(?:u|nad|pod|na)\s+)?[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ][a-záčďéěíňóřšťúůýž]+)*", text[e:]).end()
         return best[2], best[3], re.sub(r"\s+", " ", text[:s] + " " + text[e:]).strip()
 
     @staticmethod
@@ -182,45 +216,138 @@ class Places:
         return ", ".join(parts) if parts and parts[0] == name else name
 
 
+def _stems(text):
+    """První 4 písmena slov bez diakritiky (jako kmeny() v kontrola.py): Dorota ~ Dorotha, Novák ~ Nováková."""
+    s = "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c))
+    return {w[:4] for w in re.findall(r"[a-z]{3,}", s)}
+
+
 def parse_fact(fact, places, partner_names=()):
     """„* 14. 2. 1890 Holice čp. 112 (pozn.)“ → událost. Vrací dict nebo None (fakt bez značky)."""
     fact = fact.strip()
     tag = MARKERS.get(fact[:1])
     if not tag:
         return None
-    tokens = fact[1:].split()
-    i = 0
-    while i < len(tokens) and DATE_TOKEN.match(tokens[i]):
+    tokens = re.sub(r"(\d)\(\?\)", r"\1 (?)", fact[1:]).split()   # „1913(?)“ = „1913 (?)“
+    i, unsure = 0, False
+    def nxt_date(j):   # samotné „–“ nebo „(?)“ patří k datu, jen když za ním datum pokračuje
+        return j < len(tokens) and DATE_TOKEN.match(tokens[j]) and re.search(r"\d", tokens[j])
+    while i < len(tokens) and (DATE_TOKEN.match(tokens[i]) and (tokens[i] not in ("–", "-", "a", "do") or nxt_date(i + 1))
+                               or tokens[i] in ("(?)", "?") and i and nxt_date(i + 1)):
+        unsure |= tokens[i] in ("(?)", "?")              # „21. (?) 11. 1837“ – část data čtená nejistě
         i += 1
-    date_text, rest = " ".join(tokens[:i]).rstrip(","), " ".join(tokens[i:])
+        if tokens[i - 1].endswith((",", ";")):           # „† 1972, 84 let“ – za čárkou už datum nepokračuje
+            break
+    if i and i < len(tokens) and tokens[i] == "(?)":     # „† 29. 11. 1830 (?) – …“
+        unsure, i = True, i + 1
+    date_text = " ".join(t for t in tokens[:i] if t not in ("(?)", "?")).rstrip(",;")
+    if i and tokens[i - 1].endswith(";"):
+        tokens[i:i] = [";"]                                   # „† před 1785; jméno …“ – oddělovač doplňku
+    rest = " ".join(tokens[i:])
     date, ok = ged_date(date_text)
-    notes = [n.strip() for n in re.findall(r"\(([^)]*)\)", rest) if n.strip()]
+    notes = (["datum čteno nejistě"] if unsure else []) + [n.strip() for n in re.findall(r"\(([^)]*)\)", rest) if n.strip()]
     rest = re.sub(r"\s*\([^)]*\)", "", rest)
-    head, _, extra = rest.partition(",")
+    head, comma, extra = (re.split(r"(,|;|\s[–—]\s(?=[a-záčďéěíňóřšťúůýž]))", " " + rest, maxsplit=1) + ["", ""])[:3]   # oddělovač doplňku: čárka
+    comma = comma.strip()                                                               # (i „;“ a „ – “ ze starších dat)
+    segs = [x.strip() for x in extra.split(",")] if comma else []
+    hier = []   # „Holice, okres Pardubice, Česko“ z importu stromu (ged_import.py) – správní celky, ne poznámka
+    ci = next((i for i, x in enumerate(segs) if COUNTRY.match(x)), None)
+    if ci is not None:
+        m = COUNTRY.match(segs[ci])
+        hier = segs[:ci] + [m.group().strip()]
+        segs = ([segs[ci][m.end():].strip()] if segs[ci][m.end():].strip() else []) + segs[ci + 1:]
+    else:
+        while segs and REGION.search(segs[0]):
+            hier.append(segs.pop(0))
+    extra = ", ".join(segs)
     addr = None
-    m = re.search(r"\b(?:čp\.|č\.\s?p\.)\s*(\d+\w*)", head)
+    m = re.search(r"(?<!\w)(?:čp\.|č\.\s?p\.|č\.)\s*(\d+(?:/\d+)?\w*)", head)   # „č. 23“ ve starších zápisech = číslo domu
     if m:
         addr = "čp. " + m[1]
         head = head[:m.start()] + " " + head[m.end():]
+    partner_found = False
     if tag == "MARR":
         for pn in partner_names:
             if pn and pn in head:
                 head = head.replace(pn, " ")
+                partner_found = True
+        # jen část jména („Týniště Dorota“, jiný tvar příjmení): místo končí před prvním slovem jména partnera
+        stems = {s for pn in partner_names for s in _stems(re.sub(r"\([^)]*\)", "", pn or ""))}
+        words = head.split()
+        cut = next((j for j in range(len(words)) if _stems(words[j]) & stems
+                    and (j or places.find(words[0])[0] is None)), None)   # „× 1823 Barbora“ – bez místa
+        if cut is not None:
+            head, partner_found = " ".join(words[:cut]), True
+        head = re.sub(r"(?:^|\s+)(?:s|se)(?:\s+(?:s|se))*\s*$", "", head.rstrip())      # „Holice s Josefou …“
+        if segs and not partner_found:   # „× 1919 Ústí nad Orlicí, Josefa Pokorná, vdova“: za čárkou partner
+            j = next((j for j, x in enumerate(segs) if _stems(x) & stems), 0)   # „Praha, kostel …, Josefa Raatzová“
+            extra = ", ".join(segs[:j] + segs[j + 1:])
+        notes = [n for n in notes if n.strip() != "?"]   # „Rosálie Skeržiková (?)“ – nejisté jméno partnera
     head = re.sub(r"\s+", " ", head).strip()
+    tail, unclear = "", False
+    if tag != "MARR":   # „Arbenitz (?)“ – samotný otazník by v poznámce nic neřekl
+        notes = ["nejisté čtení" if n.strip() == "?" else n for n in notes]
+    if tag != "MARR":   # „Kluky čp. 7 na souchotiny“, „Holice tuberkulóza“: doplněk bez čárky za názvem obce
+        head, tail = split_tail(head)
+    cause = ""   # příčina úmrtí jen výslovně „příčina: …“ (za čárkou nebo v závorce) – jinak poznámka, nehádá se
+    if tag == "DEAT":
+        rx = re.compile(r"(?i)příčina:\s*([^,;()]+)")
+        for src in ("extra", "tail", "notes"):
+            vals = notes if src == "notes" else [extra if src == "extra" else tail]
+            for j, v in enumerate(vals):
+                m = rx.search(v)
+                if m and not cause:
+                    cause = m[1].strip()
+                    rest = re.sub(r"^[\s,;]+|[\s,;]+$", "", v[:m.start()] + v[m.end():])
+                    rest = re.sub(r"\s*[,;]\s*[,;]\s*", ", ", rest)
+                    if src == "notes":
+                        vals[j] = rest
+                    elif src == "extra":
+                        extra = rest
+                    else:
+                        tail = rest
+        notes = [n for n in notes if n]
+    if tail:
+        notes.append(tail)
     name, entry, left = places.find(head) if head else (None, None, "")
     if name:
         plac = Places.plac(name, entry)
-        if left and tag != "MARR":              # u sňatku je zbytek jméno partnera
+        m = re.match(r"-\s?([A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]\w*)(?=\s|$)", left)   # „Praha-Podskalí“ → „Podskalí, Praha, Česko“
+        if m:
+            plac, left = f"{m[1]}, {plac}", left[m.end():].strip()
+        if left and tag != "MARR" and not re.fullmatch(r"(?i)(?:v|ve|z|ze|na|u|do)", left):   # u sňatku je zbytek jméno partnera
             notes.append(left)
     else:
-        plac, entry = head, None
-        if tag == "MARR" and len(head.split()) >= 3:   # „Holice Kateřina Ryšavá“ s neznámou obcí: konec je jméno partnera
-            plac = " ".join(head.split()[:-2])
+        plac, entry = ", ".join([head] + hier) if head else "", None
+        if tag == "MARR" and not partner_found and not comma and plac:
+            # „× 1734 Týniště Dorota“, obec mimo mista.json a bez čárky: kde končí obec, nejde poznat – místo
+            # nevyplnit (žádné „Týniště Dorota“), text do poznámky; export ho vypíše k opravě dat
+            notes.append(head)
+            plac, unclear = "", True
+        if hier and plac and not plac[:1].isupper():
+            plac = ""
         if plac and not plac[:1].isupper():            # „v Holicích“ – nejde o název obce, jen poznámka
             notes.append(plac)
             plac = ""
     return dict(tag=tag, date=date, date_ok=ok, date_text=date_text, plac=plac, place=entry, addr=addr,
-                notes=notes, extra=extra.strip(), raw=fact, year=year(date_text))
+                notes=notes, extra=extra.strip(), cause=cause, unclear=unclear, raw=fact, year=year(date_text))
+
+
+PREPOSITIONS = {"nad", "pod", "u", "v", "ve", "na", "při", "za", "z", "ze", "an", "der", "bei", "im", "am", "in", "ob"}
+
+
+def split_tail(head):
+    """„Holice tuberkulóza“ → („Holice“, „tuberkulóza“); „Ústí nad Orlicí“ a „v Holicích“ zůstanou celé.
+    Doplněk začíná prvním slovem s malým písmenem za názvem, které není předložkou před dalším názvem."""
+    w = head.split()
+    c = next((j for j, x in enumerate(w) if x[:1].isupper()), None)
+    if c is None:
+        return head, ""
+    for j in range(c + 1, len(w)):
+        if w[j][:1].islower() and (w[j] not in PREPOSITIONS or j + 1 < len(w) and w[j + 1][:1].islower()
+                                   or j + 1 == len(w)):
+            return " ".join(w[:j]), " ".join(w[j:])
+    return head, ""
 
 
 def coord(v, pos, neg):
@@ -244,12 +371,16 @@ def life_years(p, events):
     return by, dy, died
 
 
-def is_protected(p, events, now):
+def is_protected(p, events, now, est_birth=None):
+    """est_birth: odhad roku narození z potomků, když osoba sama žádný rok nemá (None = nejde odhadnout)."""
     if (p.get("note") or "").strip().lower().startswith("žijící"):
         return True
     by, dy, died = life_years(p, events)
+    by = by or est_birth
     if died:
-        return dy is not None and now - dy < PROTECT_DEATH_YEARS
+        if dy is not None:
+            return now - dy < PROTECT_DEATH_YEARS
+        return by is not None and now - by < LIVING_BIRTH_YEARS   # „† ?“ u člověka narozeného nedávno
     if by is None:
         return p.get("st") == "fam"
     return now - by < LIVING_BIRTH_YEARS
@@ -283,7 +414,8 @@ class Export:
         self.source_per_record = False  # s --slozka: zdroj = jeden zápis s výřezem (FTB dá obrázek ke zdroji, ne k citaci)
         self.diff_path = None      # --rozdil <strom.ged>: jen nové osoby, kotvy (a se --se-zmenenymi změněné)
         self.with_changed = False
-        self.warn, self.unparsed, self.missing = [], [], set()
+        self.warn, self.unparsed, self.unclear, self.missing = [], [], [], set()
+        self.maybe_cause = []      # úmrtí s doplňkem bez „příčina:“ – vypsat, ať Claude příčinu označí
         self.stats = dict(protected=0, notes_skipped=0, side_skipped=0, docs_skipped=0,
                           rec_protected=set(), causes_skipped=0)
 
@@ -360,6 +492,16 @@ class Export:
         m = re.search(r"_(\d{4})$", key)
         return year(z.get("datum")) or (int(m[1]) if m else None)
 
+    def own_birth(self, c):
+        """Rok narození osoby c z jejích vlastních údajů (i mimo --koren), jinak None."""
+        c = self.SAME.get(c, c)
+        p = self.P.get(c)
+        if not p or placeholder(p):
+            return None
+        evs = [e for e in (parse_fact(f, self.places) for f in p.get("f", []) if isinstance(f, str)) if e]
+        by, dy, _ = life_years(p, evs)
+        return by or (dy - 60 if dy else None)
+
     # --- příprava osob ---
     def prepare(self):
         self.info = {}
@@ -377,9 +519,20 @@ class Export:
                     events.append(e)
                 if e is not None and not e["date_ok"]:
                     self.unparsed.append(f"{k} {p['n']}: datum „{e['date_text']}“ ve faktu „{f}“")
-            prot = not self.living and is_protected(p, events, self.now)
+                if e is not None and e["unclear"]:
+                    self.unclear.append(f"{k} {p['n']}: „{f}“")
             by, dy, died = life_years(p, events)
-            recent = not self.living and (dy or by or 0) > self.now - RECENT_YEARS
+            est = None
+            if by is None and dy is None:   # bez roků: odhad z nejbližšího potomka (číslo k // 2, generace 20 let)
+                c, gen = k >> 1, 1
+                while c and est is None:
+                    cb = self.own_birth(c)
+                    est = cb - 20 * gen if cb else None
+                    c, gen = c >> 1, gen + 1
+                if est is None and k < 8:     # výchozí osoba, rodiče, prarodiče bez jakéhokoli roku = mohou žít
+                    est = self.now
+            prot = not self.living and is_protected(p, events, self.now, est)
+            recent = not self.living and (dy or by or est or 0) > self.now - RECENT_YEARS
             self.info[k] = dict(events=events, free=free, marr=marr, protected=prot, recent=recent, died=died)
             if prot:
                 self.stats["protected"] += 1
@@ -412,11 +565,15 @@ class Export:
             return None, []
         cands = []
         for k, other in ((h, w), (w, h)):
-            surname = (self.P[other]["n"].split() or [""])[-1].strip("()?")
-            for e in self.info[k]["marr"]:
-                if surname and surname[:5] in e["raw"]:
-                    e["used"] = True
-                    cands.append(e)
+            name = re.sub(r"\([^)]*\)", "", self.P[other]["n"]).replace("?", "").split()
+            surname = _stems(name[-1]) if len(name) > 1 else set()
+            given = _stems(" ".join(name[:-1] if len(name) > 1 else name))
+            mine = [(e, _stems(re.sub(r"\([^)]*\)", "", e["raw"][1:]))) for e in self.info[k]["marr"]]
+            # partner podle příjmení (Novák ~ Nováková); jen křestní jméno („× 1734 Týniště Dorota“), když příjmení nesedí
+            hit = [e for e, st in mine if st & surname] or [e for e, st in mine if st & given]
+            for e in hit:
+                e["used"] = True
+                cands.append(e)
         if not cands:
             return None, []
         best = max(cands, key=lambda e: (e["date_ok"] and bool(e["date"]), len(e["date"]), bool(e["plac"])))
@@ -577,11 +734,18 @@ class Export:
         for e in inf["events"]:
             ev, _ = self.event_lines(e, [], st)
             L += ev
-            if e["tag"] == "DEAT" and e["extra"]:
-                if inf["recent"]:
+            own = [n for n in e["notes"] if n != "datum čteno nejistě"]
+            if e["tag"] == "DEAT" and (e["extra"] or e["cause"] or own):
+                if inf["recent"]:   # u nedávno zemřelých nic (i v závorce může být příčina – zdravotní údaj)
                     self.stats["causes_skipped"] += 1
-                else:
-                    L += gtext(2, "CAUS", e["extra"])
+                    e["notes"], e["extra"] = [n for n in e["notes"] if n == "datum čteno nejistě"], ""
+                else:   # příčina jen výslovně „příčina: …“; ostatní doplňky („58 let“, „(zápal plic)“) jsou poznámky
+                    if not e["cause"]:
+                        self.maybe_cause.append(f"{k} {p['n']}: „{e['raw']}“")
+                    if e["cause"]:
+                        L += gtext(2, "CAUS", e["cause"])
+                    if e["extra"]:
+                        e["notes"].append(e["extra"])
             elif e["extra"]:
                 e["notes"].append(e["extra"])
             for n in e["notes"]:
@@ -1152,6 +1316,18 @@ def main(argv=None):
     if ex.unparsed:
         print("  Data, která nešla převést (jsou v GEDCOM jako text v závorkách):")
         for u in ex.unparsed:
+            print("    -", u)
+    if ex.maybe_cause:
+        print(f"  Úmrtí s doplňkem nebo poznámkou, ale bez „příčina:“ ({len(ex.maybe_cause)}) – v GEDCOM jsou jako"
+              " poznámka. Je-li v nich příčina úmrtí, označ ji v data/osoby.py „† datum obec, příčina: …“"
+              " (ostatní nech) a export zopakuj:")
+        for u in ex.maybe_cause:
+            print("    -", u)
+    if ex.unclear:
+        print("  Sňatky bez místa – obec není v mista.json a před partnerem chybí čárka, takže nejde poznat, kde obec"
+              " končí (text je v poznámce u sňatku). Oprav v data/osoby.py na „× datum obec, partner“"
+              " (nebo obec přidej přes mista.py) a export zopakuj:")
+        for u in ex.unclear:
             print("    -", u)
 
 
