@@ -12,7 +12,7 @@ Vznikl při skutečném hledání předků jedné rodiny.
 **Autor a správce:** Jindřich Šaršon ([sarsonj@gmail.com](mailto:sarsonj@gmail.com), [GitHub](https://github.com/sarsonj))
 
 **Aktuální verze: 0.12.4 (vydána 18. 12. 2026).** Skill se průběžně vyvíjí – opravuji chyby a doplňuji postupy pro další archivy
-podle toho, na co narazíte vy. Jak aktualizovat, najdete v části [Instalace](#instalace), přehled změn
+podle toho, na co narazíte vy. Jak aktualizovat, najdete v části [Aktualizace](#aktualizace), přehled změn
 po verzích v [CHANGELOG.md](CHANGELOG.md).
 
 > **Než začnete**
@@ -53,13 +53,13 @@ s přepisem a překladem, „Co hledáme“ a deník hledání. **[Podívejte se
   Po dokončení můžete předplatné zase snížit nebo zrušit, web i data vám zůstanou.
 - **Počítač s macOS nebo Windows** (obojí vyzkoušeno; Windows 11 s Pythonem z python.org a Git Bashem).
   Linux by měl fungovat, ale vyzkoušený není.
-- Programy **Python 3, Node.js, ImageMagick a git**. Nemusíte je instalovat předem – Claude zkontroluje, co chybí,
-  a pomůže s instalací (na Macu přes [Homebrew](https://brew.sh), na Windows přes winget).
+- Programy **Python 3, Node.js, ImageMagick a git**. Předem potřebujete jen git, a to pro [instalaci](#instalace) pluginu z GitHubu (ze [staženého ZIPu](#ze-staženého-zipu-bez-gitu) se obejdete i bez něj). Ostatní Claude zkontroluje
+  a s instalací pomůže (na Macu přes [Homebrew](https://brew.sh), na Windows přes winget).
 - Pro střední a jižní Čechy a Moravu (SOA Praha, SOA Třeboň, MZA Brno, ZA Opava) **prohlížeč pro Clauda** –
   doplněk Playwright.
   Tyto archivy stahovací nástroje nepouštějí, Claude proto čte matriky přímo v jejich prohlížeči. Instalace
-  v Claude Code: `/plugin install playwright@claude-plugins-official`, pak restart. Bez něj můžete Claudovi
-  posílat snímky obrazovky sami.
+  v terminálu: `/plugin install playwright@claude-plugins-official`, v desktopové aplikaci tlačítkem **+** u pole
+  pro zprávu → **Add plugins**; pak restart. Bez něj můžete Claudovi posílat snímky obrazovky sami.
 - Volitelně účet na [Cloudflare](https://www.cloudflare.com) (zdarma, založíte ho při zveřejnění), pokud chcete web zveřejnit pro rodinu.
 
 ## S jakými modely to vzniklo
@@ -75,32 +75,124 @@ S jiným nebo slabším modelem počítejte s víc chybami ve čtení starého p
 
 ## Instalace
 
-### Varianta A – jako plugin (doporučeno)
-V Claude Code napište:
+Nic nemusíte stahovat ani klonovat – Claude Code si plugin vezme z GitHubu sám. Vyberte postup podle toho, kde Claude Code používáte.
+
+### V terminálu (doporučeno)
+
+1. Ověřte, že máte **git** (`git --version`), bez něj instalace skončí chybou. Nechcete ho teď instalovat? Použijte [stažený ZIP](#ze-staženého-zipu-bez-gitu).
+2. Do terminálu (ještě mimo Claude Code) napište:
+   ```
+   claude plugin install rodokmen --marketplace sarsonj/rodokmen-skill
+   ```
+3. Spusťte `claude`. Pokud už běžel, restartujte ho (do běžící relace se nový plugin nemusí načíst).
+
+<details>
+<summary>Jak doinstalovat git</summary>
+
+- **macOS:** `xcode-select --install`
+- **Windows:** `winget install --id Git.Git --source winget --accept-source-agreements --accept-package-agreements`
+
+Pak otevřete nový terminál.
+
+</details>
+
+<details>
+<summary>Claude Code nezná přepínač <code>--marketplace</code></summary>
+
+Ve starší verzi napište místo příkazu z bodu 2 postupně tyto dva:
+
 ```
-/plugin marketplace add sarsonj/rodokmen-skill
-/plugin install rodokmen@rodokmen-skill
+claude plugin marketplace add sarsonj/rodokmen-skill
+claude plugin install rodokmen@rodokmen-skill
 ```
-Pak Claude Code restartujte (do běžící relace se nový plugin nenačte).
-**Aktualizace.** Claude Code u pluginů od jiných autorů než Anthropic nové verze sám nehlídá. Máte dvě možnosti:
-- **Automaticky (doporučuji):** jednou v `/plugin` na kartě **Marketplaces** vyberte `rodokmen-skill` a zapněte
-  automatické aktualizace (Enable auto-update). Nová verze se pak stáhne při spuštění Claude Code.
+
+</details>
+
+<details>
+<summary>Co znamenají jména v příkazech</summary>
+
+| Jméno | Co to je |
+|---|---|
+| `sarsonj/rodokmen-skill` | repozitář na GitHubu (vlastník/název) |
+| `rodokmen-skill` | katalog pluginů (marketplace) z tohoto repozitáře |
+| `rodokmen` | plugin, který instalujete |
+| `rodokmen@rodokmen-skill` | plugin `rodokmen` z katalogu `rodokmen-skill` |
+
+</details>
+
+<details>
+<summary>Jak ověřit, že se to povedlo</summary>
+
+`claude plugin list` musí ukázat `rodokmen@rodokmen-skill` se stavem `enabled`.
+
+</details>
+
+### V desktopové aplikaci (záložka Code)
+
+Podle dokumentace Anthropic příkazy `/plugin` v aplikaci nefungují. Máte tyto možnosti:
+
+- **Ruční instalace** (postup níže) – nepotřebuje terminál ani git.
+- **Terminál** (postup výše) – příkaz `claude` se instaluje zvlášť, s aplikací se nedodává. Plugin nainstalovaný z terminálu pro váš účet uvidí i místní relace v aplikaci.
+- **Přes nabídky aplikace** (podle dokumentace, nevyzkoušeno): v postranním panelu **Plugins** (někdy **Customize → Plugins**) → **Add → Add marketplace** → zadejte `sarsonj/rodokmen-skill` → vyberte plugin **rodokmen** → **Add** a aplikaci restartujte. Pokud pak v záložce Code `/rodokmen` nenajdete, použijte některou z předchozích možností.
+
+### Ze staženého ZIPu (bez gitu)
+
+1. Na GitHubu klikněte na **Code → Download ZIP** a archiv rozbalte do složky, kde zůstane, třeba do domovské.
+2. Do terminálu napište (na Windows místo `~/rodokmen-skill-main` celou cestu ke složce):
+   ```
+   claude plugin marketplace add ~/rodokmen-skill-main
+   claude plugin install rodokmen@rodokmen-skill
+   ```
+3. Spusťte `claude`. Pokud už běžel, restartujte ho.
+
+<details>
+<summary>Proč složku nemazat a jak aktualizovat</summary>
+
+Claude Code čte plugin přímo z rozbalené složky, proto ji nemažte ani nepřesouvejte. Nové verze se samy nestahují: stáhněte nový ZIP, nahraďte jím obsah stejné složky a napište:
+
+```
+claude plugin marketplace update rodokmen-skill
+claude plugin update rodokmen@rodokmen-skill
+```
+
+</details>
+
+<details>
+<summary>Jen na vyzkoušení, bez instalace</summary>
+
+ZIP nemusíte ani rozbalovat. Plugin platí jen pro tu relaci, kterou tímto příkazem spustíte:
+
+```
+claude --plugin-dir ~/Downloads/rodokmen-skill-main.zip
+```
+
+</details>
+
+<details>
+<summary>Ve složce po rozbalení je ještě jedna složka</summary>
+
+Do příkazu patří ta, ve které leží `.claude-plugin` a `skills`.
+
+</details>
+
+### Ručně (bez terminálu, nebo když plugin nejde nainstalovat)
+
+1. Na GitHubu klikněte na **Code → Download ZIP** a archiv rozbalte.
+2. Zkopírujte složku `skills/rodokmen` do `~/.claude/skills/` (na Windows `C:\Users\<jméno>\.claude\skills\`). Výsledek: `~/.claude/skills/rodokmen/SKILL.md`.
+3. Claude Code restartujte.
+
+### Aktualizace
+
+Claude Code u pluginů od jiných autorů než Anthropic nové verze sám nehlídá. V terminálu máte dvě možnosti:
+
+- **Automaticky (doporučuji):** jednou v `/plugin` na kartě **Marketplaces** vyberte `rodokmen-skill` a zapněte automatické aktualizace (Enable auto-update). Nová verze se pak stáhne při spuštění Claude Code.
 - **Ručně:** v terminálu (nebo v Claude Code s `!` na začátku)
   ```
   claude plugin marketplace update rodokmen-skill
   claude plugin update rodokmen@rodokmen-skill
   ```
-  O nových verzích se dozvíte přes **Watch → Custom → Releases** na GitHubu.
 
-Po aktualizaci Claude Code restartujte. Rozpracovaný projekt pak Claude při další práci sám nabídne aktualizovat
-na novou verzi (vaše data i vlastní úpravy webu a nástrojů zůstanou, změny šablony se do nich sloučí).
-
-### Varianta B – ručně
-Stáhněte repozitář (zelené tlačítko **Code → Download ZIP** na GitHubu, nebo `git clone`) a zkopírujte složku
-`skills/rodokmen` do `~/.claude/skills/` (na Windows `C:\Users\<jméno>\.claude\skills\`). Výsledek:
-`~/.claude/skills/rodokmen/SKILL.md`.
-
-Pak Claude Code restartujte.
+O nových verzích se dozvíte přes **Watch → Custom → Releases** na GitHubu. Po aktualizaci Claude Code restartujte. Rozpracovaný projekt pak Claude při další práci sám nabídne aktualizovat na novou verzi (vaše data i vlastní úpravy webu a nástrojů zůstanou, změny šablony se do nich sloučí).
 
 ## První spuštění
 1. Spusťte Claude Code (klidně v domovské složce) a napište třeba:

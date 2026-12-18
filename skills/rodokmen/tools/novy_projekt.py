@@ -388,7 +388,7 @@ def zkontroluj_verzi(dst):
     p, s = _verze(projekt), _verze(skill)
     if p and s and p > s:
         sys.exit(f"CHYBA: projekt je z verze skillu {projekt}, tento skill je starší ({skill}). Aktualizace by projekt vrátila\n"
-                 "ke starší verzi, proto nic neměním. Aktualizujte nejdřív skill (README, část Instalace) a pak to zkuste znovu.")
+                 "ke starší verzi, proto nic neměním. Aktualizujte nejdřív skill (README, část Aktualizace) a pak to zkuste znovu.")
 
 
 def main():
