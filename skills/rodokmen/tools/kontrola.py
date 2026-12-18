@@ -369,10 +369,33 @@ def main():
         if os.path.exists(os.path.join(DATA, f)):
             obsah = open(os.path.join(DATA, f), encoding="utf-8-sig").read()
             texty += [(f, odst) for odst in re.split(r"\n\s*\n|\n(?=#)", obsah)]   # odstavce i oddíly „## …“
+    # na web jdou i hypotézy (stránky rodů) a deník
+    for h in ns.get("HYPOTEZY", []):   # web ukazuje nadpis, text i položky „jméno – text“ (chybnou položku hlásí kontrola výš)
+        if isinstance(h, dict):
+            polozky = " ".join(f"{x[0]} {x[1]}" for x in h.get("polozky", [])
+                               if isinstance(x, (tuple, list)) and len(x) == 2 and all(isinstance(y, str) for y in x))
+            texty.append((f"hypotéza {h.get('nadpis', '')}", f"{h.get('nadpis', '')} {h.get('text', '')} {polozky}"))
+    log = os.path.join(DATA, "research_log.md")
+    if os.path.exists(log):   # na web jde celý soubor; v řádku tabulky bez sloupců č. a datum (datum hledání není rok události)
+        for n, l in enumerate(open(log, encoding="utf-8-sig"), 1):
+            m = re.match(r"^\|\s*(\d+)\s*\|[^|]*\|(.*)$", l)
+            texty.append((f"deník ř. {m.group(1)}" if m else f"deník (řádek {n} souboru)", m.group(2) if m else l))
+    for i in ns.get("ISSUES", []):   # „Co hledáme“ bere štítek stavu z textu před dvojtečkou
+        if isinstance(i, str):
+            nazev, t = i, i
+        elif isinstance(i, (tuple, list)) and len(i) == 2 and all(isinstance(y, str) for y in i):
+            nazev, t = i
+        else:
+            continue   # chybný záznam už hlásí kontrola výš
+        if t and not re.match(r"(Otevřené|Částečně vyřešeno|Vyřešeno|Hypotéza):", t):
+            warn.append(f"ISSUES: „{nazev[:60]}“ – text nezačíná stavem (Otevřené: / "
+                        "Částečně vyřešeno: / Vyřešeno: / Hypotéza:), na webu bude bez štítku")
     for kde, text in texty:
-        if not recent(text):
+        denik = kde.startswith("deník")   # řádek deníku míchá roky z různých století – rozhoduje jen okolí nálezu
+        if not denik and not recent(text):
             continue
-        m = next((m for m in citlive.finditer(text) if not schvalene(text, m) and not popreno(text, m)), None)
+        m = next((m for m in citlive.finditer(text) if not schvalene(text, m) and not popreno(text, m)
+                  and (not denik or recent(text[max(0, m.start() - 80):m.end() + 80]))), None)
         if m:
             warn.append(f"CITLIVÉ ({kde}): „…{text[max(0, m.start() - 40):m.end() + 40].strip()}…“ – jde na web; "
                         f"zeptej se uživatele, jestli to tam smí být (reference/soukromi.md); když ano, "
