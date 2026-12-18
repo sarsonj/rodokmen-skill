@@ -6,6 +6,25 @@ dá v repozitáři **Watch → Custom → Releases**.
 
 Projekt založený starší verzí Claude sám nabídne aktualizovat (pozná to podle souboru `VERZE`).
 
+## 0.13.0 – 18. 12. 2026
+
+Nové nástroje pro archivy a portály. Nové nástroje se do projektu dostanou při aktualizaci (Claude ji nabídne sám), formát dat se nemění.
+
+**Nové**
+- Nejdřív rešerše, pak listování: společný přehled ves → fara → archiv po obdobích (`fary.py`, stáhne hledání MZA podle obce
+  a upozorní na překryv far) a společné karty knih (`knihy.py`: rejstřík, mapa rok → snímek, folio = snímek). Sdílí je
+  všechny projekty na počítači (díky ondrajanak).
+- Židovské matriky, kontrolní matriky a familiantské knihy na zayt.org (`zayt.py`, díky filiptoth94).
+- Sčítání lidu 1857–1921: návod `reference/scitani.md` a hledání sčítacích operátů západních Čech na Porta fontium
+  (`portafontium.py scitani`, `domy`), ukázkový zápis ze sčítání 1921 (díky xkraust).
+- Slovakiana: sčítací hárky 1930–1940 s postupem od přehledu obvodu k hárku domu (díky jozefizso).
+- Hroby na slovenských hřbitovech (`cintoriny.py`, díky jozefizso), Encyklopedie dějin města Brna (`brno_encyklopedie.py`)
+  a zemřelí v koncentračním táboře Mauthausen (`mauthausen.py`, díky srameko).
+- Databáze obětí holocaust.cz (`obeti.py`) a Arolsen Archives (`arolsen.py`, díky srameko). Portály žádají při vstupu
+  o souhlas s podmínkami, proto nástroje bez zapsaného souhlasu nic nestahují: souhlas musí v terminálu potvrdit sám
+  uživatel (`!python3 -I tools/obeti.py souhlas`), Claude ho nikdy nepotvrzuje.
+- README: seznam serverů, složky mimo projekt a proměnné `RODOKMEN_SDILENE` a `SOUHLAS_STAV`.
+
 ## 0.12.5 – 18. 12. 2026
 
 Návody, dokumentace a drobnosti od přispěvatelů. Nic se nemění ve formátu dat ani šablony webu, projekty se aktualizují jako obvykle.
