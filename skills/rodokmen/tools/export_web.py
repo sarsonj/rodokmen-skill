@@ -448,26 +448,45 @@ def main():
     gated = login_files(cfg)
 
     copied = 0
+    # rámečky už nakreslené do public/zdroje (klíč → rámečky): překreslit jen snímky, jejichž rámečky se změnily.
+    # Dřív se po každé změně data/zvyrazneni.json (každý ramecek.py) překreslovaly všechny plné snímky s rámečky
+    # (stovky velkých skenů přes ImageMagick, export trval minuty). Evidence je mimo public/, na web nejde.
+    nakresleno_json = os.path.join(WEB, ".ramecky_zdroju.json")
+    try:
+        nakresleno = json.load(open(nakresleno_json, encoding="utf-8"))
+    except (OSError, ValueError):
+        nakresleno = None
+    if not isinstance(nakresleno, dict):
+        nakresleno = None   # evidence chybí, je poškozená nebo cizí: první běh, rozhoduje čas změny zvyrazneni.json
+    prvni_evidence = nakresleno is None
+    nakresleno = nakresleno or {}
     zv = os.path.join(DATA, "zvyrazneni.json")
     hl_mtime = os.path.getmtime(zv) if os.path.exists(zv) else 0
-    for sub, src_dir in (("img", VYREZY), ("zdroje", ZDROJE)):
-        dst_dir = os.path.join(WEB, "public", sub)
-        os.makedirs(dst_dir, exist_ok=True)
-        for key in list(recs) + [d["img"] for d in docs_cfg] + ([cfg["uvod"]["foto"]] if cfg.get("uvod", {}).get("foto") else []):
-            src = os.path.join(src_dir, key + ".jpg")
-            dst = os.path.join(dst_dir, key + ".jpg")
-            if not os.path.exists(src):
-                continue
-            boxes = hl.get(key, {}).get("boxes", [])
-            stale = not os.path.exists(dst) or os.path.getmtime(src) > os.path.getmtime(dst) \
-                or (sub == "zdroje" and boxes and hl_mtime > os.path.getmtime(dst))
-            if not stale:
-                continue
-            if sub == "zdroje" and boxes and draw_boxes(src, dst, boxes, os.path.join(VYREZY, key + ".jpg")):
-                copied += 1
-                continue
-            shutil.copy2(src, dst)
-            copied += 1
+    try:
+        for sub, src_dir in (("img", VYREZY), ("zdroje", ZDROJE)):
+            dst_dir = os.path.join(WEB, "public", sub)
+            os.makedirs(dst_dir, exist_ok=True)
+            for key in list(recs) + [d["img"] for d in docs_cfg] + ([cfg["uvod"]["foto"]] if cfg.get("uvod", {}).get("foto") else []):
+                src = os.path.join(src_dir, key + ".jpg")
+                dst = os.path.join(dst_dir, key + ".jpg")
+                if not os.path.exists(src):
+                    continue
+                boxes = hl.get(key, {}).get("boxes", []) if sub == "zdroje" else []
+                stale = not os.path.exists(dst) or os.path.getmtime(src) > os.path.getmtime(dst)
+                if sub == "zdroje" and not stale:
+                    # bez evidence nevíme, co je nakresleno: jako dřív rozhoduje, zda se zvyrazneni.json změnilo po snímku
+                    stale = (bool(boxes) and hl_mtime > os.path.getmtime(dst)) if prvni_evidence \
+                        else nakresleno.get(key, []) != boxes
+                if stale:
+                    if not (sub == "zdroje" and boxes and draw_boxes(src, dst, boxes, os.path.join(VYREZY, key + ".jpg"))):
+                        shutil.copy2(src, dst)
+                    copied += 1
+                if sub == "zdroje":
+                    nakresleno[key] = boxes   # až po úspěšném nakreslení nebo zkopírování
+    finally:   # i po pádu uložit, co už je hotové; zápis přes dočasný soubor, aby nezůstala půlka
+        tmp = nakresleno_json + ".tmp"
+        write(tmp, json.dumps(nakresleno, ensure_ascii=False, sort_keys=True))
+        os.replace(tmp, nakresleno_json)
     print(f"{len(people)} osob, {len(families)} rodin, {len(records)} zápisů, {len(lines)} rodů, {len(places)} míst; "
           f"zkopírováno {copied} obrázků; přihlášení {'zapnuté' if gated else 'VYPNUTÉ (web je otevřený)'}")
 
