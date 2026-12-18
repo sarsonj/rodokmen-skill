@@ -144,6 +144,9 @@ Pravidla, která chrání kvalitu:
   „bey Hohenelbe“ = u Vrchlabí).
 - U úředníků, vojáků, lékařů, učitelů, farářů zkus noviny a ročenky (`portaly.md` → Noviny); pro 17. století soupis
   poddaných 1651, berní rulu a gruntovní knihy (`portaly.md` → Starší prameny) – matriky před ~1650 skoro nejsou.
+- **Když matrika nestačí** (původ přistěhovalce či vojáka, chybějící rodiče): písemnosti vrchnosti – soupisy poddaných,
+  svatební smlouvy, sirotčí a pozůstalostní spisy (fond „Velkostatek <panství>“); u mlynářů karta mlýna na vodnimlyny.cz;
+  zemské desky jen u svobodníků a majitelů statků (`reference/portaly.md` → Starší prameny).
 - **Sporná čtení nejdřív projdi sám, silnějším modelem** (`matriky.md` → Sporná čtení): celý zápis znovu z plného
   rozlišení při 200–400 %, sporné písmeno nebo číslici porovnej s jiným výskytem u téhož písaře, čtení, které „sedí“
   s očekáváním, ověř stejně přísně jako to, které nesedí; otazník sundej jen s druhým dokladem. Většinu tak rozhodneš
