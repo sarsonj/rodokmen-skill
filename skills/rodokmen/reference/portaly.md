@@ -368,7 +368,11 @@ svazek, výstup JavaScriptu bez parametrů v Claude in Chrome).
   Windows Win+Shift+S) a ulož je do `pracovni/`.
 - Kniha: `python3 -I tools/slusne.py curl -s "https://www.mza.cz/actapublica/matrika/hledani?typ=obec&search_by_obec=<obec>&page=<n>"`
   → HTML tabulka (číslo knihy, původce, roky N/O/Z, počet snímků, odkaz `matrika/detail/<id>`; číslo knihy ≠ id).
-  Výsledky po 20 – projdi i další stránky, než řekneš, že tam obec není. U velkých far jsou samostatné svazky rejstříků (N/O/Z) – začni jimi. Fary založené
+  Výsledky po 20 – projdi i další stránky, než řekneš, že tam obec není. **Hledání podle vsi vrací knihy všech far,
+  které ves kdy měly** (i starou mateřskou faru do 1784) – řazené podle čísla knihy, takže jiná fara bývá až na konci
+  nebo na další stránce. Nejjednodušší je `python3 -I tools/fary.py mza "<ves>"` – stáhne přes brzdu všechny stránky,
+  uloží je do `pracovni/hledani_mza/` a zapíše období a dostupné roky pro všechny obce knih do přehledu far. Stránky
+  uložené ručně převezme `fary.py z-mza <soubory>` (upozorní, když nějaká stránka chybí). U velkých far jsou samostatné svazky rejstříků (N/O/Z) – začni jimi. Fary založené
   kolem 1784 mají starší zápisy v mateřské faře. Ověření na detailu knihy proběhne samo za pár sekund.
 - Detail knihy má „Části matriky“ s rozsahy snímků (narození 1–43, index narozených 43–93, u knih pro víc obcí po obcích).
   Snímek s hledaným rokem odhadni (snímky ÷ roky). Rejstříky uvádějí stranu, ne snímek: přečti čísla stran na 1–2 snímcích
