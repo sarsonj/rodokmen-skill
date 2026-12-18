@@ -39,6 +39,10 @@ P = {
   zápisu (`shrnuti`, přepis) jako číslo domu (`čp. 23`, `No 23`, `N. 23`, `[Dům] 23`, `z Ostřetína 23`; datum, věk ani
   číslo zápisu, strany či snímku neplatí); číslo převzaté odjinud označ ve faktu zdrojem: `* 1862 Ostřetín čp. 23 (podle stromu)`; za zdroj platí
   i pozemková kniha, kronika, kniha či literatura v závorce a citace matriky `(N … pag./str./sn. …)`.
+  Volný text (řemeslo, bydliště) piš jednotně, ať jde později strojově skládat do přehledů (životní osa, domy,
+  povolání): **rok nebo datum na začátek** („1869 hospodář v čp. 16“), **dům „Obec čp. N“** („1930 rolník, majitel
+  domu Holice čp. 57“; samotné „čp. N“ patří k obci, kterou fakt zmiňuje jako poslední) a **povolání vlastní,
+  v 1. pádu** („sedlák“, „služebná“ – ne „dcera sedláka“).
 - `ged`, `uid` – ID osoby v původním stromu (GEDCOM z MyHeritage…) a jeho `_UID`; doplňuje `ged_import.py`
   (`--osoby`, `--ged-id`) nebo `zapis.py ged`, ručně je neměň.
 - `r` klíče zápisů ze `zaznamy.json`; přidávej je `python3 -I tools/zapis.py odkaz <číslo> <klíč> [<klíč> …]` (u `SIDE`
