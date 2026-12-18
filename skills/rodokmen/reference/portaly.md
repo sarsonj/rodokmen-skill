@@ -453,6 +453,14 @@ nic nezakazuje (prosinec 2026) – kdyby se to změnilo nebo web odmítal, přes
 - Stejné jméno a příjmení nestačí: příjmení jsou povinná od 1787 a v okolí je mívá víc rodin. Ověřuj obec, dům, otce
   a manželku. Rok narození ve familiantské knize je údaj úřadu, ne matriční zápis.
 
+## Encyklopedie dějin města Brna (encyklopedie.brna.cz) – `tools/brno_encyklopedie.py`
+- Provozují ji Masarykova univerzita a Muzeum města Brna. `brno_encyklopedie.py hledat "Bakala dirigent"` → až ~30 zásahů fulltextu (osobnost, ulice, objekt, spolek, literatura…)
+  s úryvkem a odkazem; portál vrací jen první stránku, proto zužuj dalšími slovy (příjmení, ulice, povolání); když zásah
+  chybí nebo nic nenajde, zkus méně slov. `brno_encyklopedie.py detail osobnosti:15` (nebo odkaz z výpisu)
+  vypíše celé heslo: narození, úmrtí, **bydliště s adresou**, vzdělání, zaměstnání, **hrob (hřbitov, skupina, číslo hrobu)**, poznámky.
+- Je to encyklopedie významných osob a míst, ne evidence obyvatel – běžní předkové tu být nemusí. U brněnských řemeslníků a úředníků ale často dá adresy, povolání a hrob na Ústředním
+  hřbitově, z čehož se pokračuje v matrikách (MZA, jen v prohlížeči). Zdroj cituj jako „Encyklopedie dějin města Brna“. robots.txt portálu nic nezakazuje; nástroj jde přes brzdu `slusne.py`.
+
 ## Matricula (Rakousko, Bavorsko, Polsko…; data.matricula-online.eu) – `tools/matricula_*.sh`
 - Bez přihlášení. Seznam knih: `…/de/oesterreich/<diecéze>/<farnost>/?page=N`; snímek knihy `…/<id>/?pg=<snímek>`
   (zároveň trvalý odkaz).
