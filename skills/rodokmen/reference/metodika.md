@@ -71,7 +71,7 @@ z nich brát snímky: `portaly.md`, formát dat: `data.md`.
 - **Maďarský název obce nenapárovaný** – ves „na Slovensku neexistuje“; najdi ji v Helységnévtáru.
 - **Kmotr považovaný za příbuzného, výměnkář za otce** – viz výše.
 - **Místo narození vojáka zaměněné za domovskou obec.**
-- **Židovská příjmení:** povinná od 1787, dřív jen otcovská jména (patronymika). Familiantské knihy.
+- **Židovská příjmení:** povinná od 1787, dřív jen otcovská jména (patronymika). Familiantské knihy (`zayt.py`, `portaly.md`).
 - **Konvertita:** dřívější totožnost zmizí; křest dospělého mívá poznámku o konverzi → hledej v židovské matrice.
 - **Evangelík hledaný jen v evangelické matrice:** i po toleranci zapisoval narození, sňatky a úmrtí nekatolíků
   zhruba do roku 1849 i katolický farář – zkus obě.
