@@ -3,7 +3,7 @@
 
 Použití:
   aron_img.py <apu_id> <snimek> [uroven] [vystup.jpg] [x0,y0,x1,y1]
-      uroven: 0 = plné rozlišení, 1 = polovina (výchozí), 2 = čtvrtina
+      uroven: 0 = plné rozlišení (výchozí, na čtení), 1 = polovina, 2 = čtvrtina (jen na orientaci)
       x0,y0,x1,y1: jen výřez (zlomky 0..1 celé stránky)
       Stahuje celý sken jedním požadavkem (jako tlačítko „stáhnout“ v ARONu) a výřez i zmenšení dělá z disku;
       sken se uloží do sdílené mezipaměti (tools/cache.py), další výřezy téže stránky už na archiv nejdou.
@@ -73,6 +73,12 @@ def tiles_by_order(vol):
             if f["type"] == "TILE":
                 out[f["order"]] = f["referencedFile"]
     return out
+
+
+def uroven_dlazdic(uroven, zadana, crop):
+    """Úroveň pro stahování dlaždic (záloha, když nejde celý sken). Celá stránka v plném rozlišení by byla asi
+    čtyřikrát víc pomalých požadavků než poloviční, proto bez výslovně zadané úrovně a bez výřezu jde o poloviční."""
+    return uroven if zadana or crop else max(uroven, 1)
 
 
 def fetch_image(dzi_url, level_offset=1, out="page.jpg", crop=None):
@@ -305,7 +311,8 @@ if __name__ == "__main__":
         print(f"https://aron.vychodoceskearchivy.cz/apu/{apu}/dao/{dao['id']}/file/{soubor['id']}")
         sys.exit(0)
     n = int(sys.argv[2])
-    lo = int(sys.argv[3]) if len(sys.argv) > 3 else 1
+    lo_zadano = len(sys.argv) > 3
+    lo = int(sys.argv[3]) if lo_zadano else 0
     out = sys.argv[4] if len(sys.argv) > 4 else f"{apu[:8]}_{n:04d}.jpg"
     crop = tuple(float(v) for v in sys.argv[5].split(",")) if len(sys.argv) > 5 else None
     if n not in tiles:
@@ -319,8 +326,12 @@ if __name__ == "__main__":
             vysledek = None
         if not vysledek:
             print("Celý sken nejde stáhnout – zkouším dlaždice (pomalejší).", file=sys.stderr)
+    lo_dlazdice = uroven_dlazdic(lo, lo_zadano, crop)
+    if not vysledek and lo_dlazdice != lo:
+        print("Dlaždice stahuji v polovičním rozlišení (plné by bylo asi 4× víc požadavků); "
+              "plné rozlišení: zadej úroveň 0 výslovně, nebo jen výřez.", file=sys.stderr)
     try:
-        path, dims = vysledek or fetch_image(tiles[n], lo, out, crop)
+        path, dims = vysledek or fetch_image(tiles[n], lo_dlazdice, out, crop)
     except SIT + (ET.ParseError,) as e:
         chyba_archivu(e)
     print(path, "full size", dims)

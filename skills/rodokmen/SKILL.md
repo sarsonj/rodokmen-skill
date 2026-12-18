@@ -251,6 +251,14 @@ a `zdroje/` (výřezy pro web / plné rozlišení), `dokumenty/` (originály od 
 `poznamky_pro_skill.md`, `tools/` (kopie ze skillu – aktualizuje se celý projekt přes `novy_projekt.py`), `web/`.
 
 ## Nástroje (`tools/`, z kořene projektu `python3 -I tools/<nástroj>`, skripty `.sh` přes `bash`; přepínače vypíše `--help`)
+Snímky, které čteš nebo přepisuješ, stahuj v nejvyšším rozlišení, které portál dá jedním požadavkem (ARON úroveň `0`, Porta
+fontium bez `nahled`, Opava `soal_zoomify.py … 0`). Zmenšené snímky jsou rozmazané a ruka se z nich špatně čte – hodí se jen
+na rychlé hledání stránky. Claude navíc větší obrázky před čtením zmenší (podle modelu zhruba nad 1500 až 2500 px na delší
+straně), takže celá stránka ve velkém rozlišení se stejně zmenší: čti z výřezů (`x0,y0,x1,y1`) z plného rozlišení, ne ze
+zvětšeného zmenšeného snímku. Portály, kde se každá dlaždice stahuje zvlášť (eBadatelna, Opava a MZA v prohlížeči), mají vlastní
+postup v `reference/portaly.md` – celou stránku tam v plném rozlišení neotvírej a plné rozlišení použij jen na těžko čitelné
+místo, jinak archiv zablokuje požadavky.
+
 | Nástroj | K čemu |
 |---|---|
 | `aron_search.py`, `aron_img.py` | ARON (SOA Zámrsk): hledání svazků; snímek, trvalý odkaz, zápis svazku; `aron_img.py odkazy [--opravit]` opraví staré odkazy, které otevřou jiný snímek |

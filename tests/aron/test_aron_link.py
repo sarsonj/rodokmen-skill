@@ -120,6 +120,20 @@ try:
     else:
         kod, out = odkazy("--opravit")
         check("--opravit nezapisuje přes symbolický odkaz", "přeskočeno (symbolický odkaz)" in out and open(cil, encoding="utf-8").read() == stary, out)
+
+    # --- úroveň při stahování dlaždic (záloha bez celého skenu): výchozí plné rozlišení by bylo ~4× víc požadavků ---
+    sys.path.insert(0, os.path.join(tmp, "tools"))
+    sys.argv = ["aron_img.py"]
+    import aron_img
+    check("dlaždice bez zadané úrovně a bez výřezu: poloviční rozlišení", aron_img.uroven_dlazdic(0, False, None) == 1)
+    check("dlaždice s výslovnou úrovní 0: plné rozlišení", aron_img.uroven_dlazdic(0, True, None) == 0)
+    check("dlaždice jen pro výřez: plné rozlišení", aron_img.uroven_dlazdic(0, False, (0, 0, 1, 0.3)) == 0)
+    check("dlaždice s nižší úrovní nikdy nezvýší rozlišení", aron_img.uroven_dlazdic(2, False, None) == 2)
+    kod, out, err = link(a, 1)   # CLI bez úrovně a bez výřezu se nezměnilo
+    check("odkaz po změně výchozí úrovně funguje", kod == 0 and out.endswith("/file/tile-1"), out + err)
+    kod = subprocess.run([sys.executable, "-I", os.path.join(tmp, "tools", "aron_img.py"), "--help"],
+                         capture_output=True, text=True, encoding="utf-8", cwd=tmp)
+    check("nápověda uvádí, že 0 je výchozí", "0 = plné rozlišení (výchozí" in kod.stdout + kod.stderr, kod.stdout + kod.stderr)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
