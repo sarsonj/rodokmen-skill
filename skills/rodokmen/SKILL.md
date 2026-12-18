@@ -319,6 +319,7 @@ místo, jinak archiv zablokuje požadavky.
 | `ahmp_odkaz.py` | převod starých odkazů AHMP (`permalink?xid=…&scan=…`) na nový tvar `permalink/<kniha>/<uuid snímku>` podle mapy |
 | `policie_prihlasky.py` | pražské policejní přihlášky 1850–1914 |
 | `obeti.py souhlas` / `hledat --prijmeni P …` / `detail <odkaz>` | oběti nacistického pronásledování z českých zemí (holocaust.cz); **souhlas s podmínkami vstupu potvrzuje uživatel sám** (`!python3 -I tools/obeti.py souhlas`), Claude ho nepotvrzuje |
+| `arolsen.py souhlas` / `hledat "Příjmení Jméno rok" [filtry]` / `karta <id> out.jpg` | Arolsen Archives: vězni, oběti, nuceně nasazení, vysídlení; **souhlas s prohlášením portálu potvrzuje uživatel sám** (`!python3 -I tools/arolsen.py souhlas`), Claude ho nepotvrzuje |
 | `soal_zoomify.py` | snímek SOA Litoměřice (knihu najdi v prohlížeči); ZA Opava jen v prohlížeči (`portaly.md`) |
 | `cintoriny.py` | hroby na slovenských hřbitovech (cintoriny.sk): kdo leží v hrobě, data narození a úmrtí |
 | `mauthausen.py hledat "Novak" [--stran N]` | zemřelí v koncentračním táboře Mauthausen a pobočkách (Raum der Namen): datum a místo narození a úmrtí |
