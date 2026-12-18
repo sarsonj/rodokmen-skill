@@ -173,6 +173,9 @@ pro každý web pro všechny procesy na počítači.
 - **Na jeden archiv nejvýš jeden pomocník.** Víc projektů na jednom počítači má jednu IP adresu.
 - **Mezipaměť obrázků:** co se stáhne přes brzdu, uloží se a příště se vezme z disku (`tools/cache.py`, společná pro
   všechny projekty; `cache.py stav` ukáže úsporu). Snímky eBadatelny ukládej z prohlížeče (`portaly.md`).
+  Nejvýš 5 GB; chce-li uživatel jiný limit nebo jinou složku, doplň (se souhlasem) do uživatelského
+  `~/.claude/settings.json` – ne do projektu, mezipaměť je společná – `"env": {"RODOKMEN_SNIMKY_GB": "<GB>"}`,
+  případně `"RODOKMEN_SNIMKY": "<složka>"`; ostatní obsah souboru zachovej. Pak ať restartuje Claude Code.
 
 ### Pomocníci (subagenti) – šetrně
 Na velké kolo (např. „projdi 5 svazků a najdi všechny Nováky“) můžeš pustit 2–4 pomocníky paralelně, každého na
