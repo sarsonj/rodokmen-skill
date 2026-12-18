@@ -320,6 +320,7 @@ místo, jinak archiv zablokuje požadavky.
 | `policie_prihlasky.py` | pražské policejní přihlášky 1850–1914 |
 | `soal_zoomify.py` | snímek SOA Litoměřice (knihu najdi v prohlížeči); ZA Opava jen v prohlížeči (`portaly.md`) |
 | `cintoriny.py` | hroby na slovenských hřbitovech (cintoriny.sk): kdo leží v hrobě, data narození a úmrtí |
+| `mauthausen.py hledat "Novak" [--stran N]` | zemřelí v koncentračním táboře Mauthausen a pobočkách (Raum der Namen): datum a místo narození a úmrtí |
 | `zayt.py` | židovské a kontrolní matriky a familiantské knihy (zayt.org): hledání knih, snímek, přehled jmen |
 | `matricula_dl.sh`, `matricula_batch.sh` | snímky z Matriculy (Rakousko, Bavorsko, Polsko…) |
 | `anno.py`, `anno_snap.py`, `kramerius.py` | noviny: ANNO (rakouské, `--ztraty` = seznamy ztrát 1914–1919), Kramerius (české) |
