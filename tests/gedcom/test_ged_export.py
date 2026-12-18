@@ -437,6 +437,79 @@ def test_ochrana_bez_roku():
     shutil.rmtree(os.path.dirname(d), ignore_errors=True)
 
 
+def test_same_bez_radku():
+    d = projekt(False)
+    try:
+        data = os.path.join(d, "data")
+        with open(os.path.join(data, "osoby.py"), "w", encoding="utf-8", newline="\n") as f:
+            f.write('''
+P = {
+    1: dict(n="Anna Malá", y="1850–1920", st="doc", f=[]),
+    2: dict(n="Jan Malý", y="1820–1890", st="doc", f=[], r=["spolecny"]),
+    6: dict(n="Jan Malý", y="1820–1890", st="doc", f=[], r=["spolecny", "z_aliasu"]),
+}
+SAME = {6: 2, 7: 2}
+''')
+        with open(os.path.join(data, "zaznamy.json"), "w", encoding="utf-8", newline="\n") as f:
+            json.dump([dict(klic="spolecny", nazev="Společný zápis"),
+                       dict(klic="z_aliasu", nazev="Zápis z aliasu")], f, ensure_ascii=False)
+
+        export(d)
+        _, recs, _ = nacti_zip(os.path.join(d, "pracovni", "rodokmen.zip"))
+        ids = {r["_id"] for r in recs.values() if r["_type"] == "INDI"}
+        ok("SAME bez řádku: exportuje jen hlavní osoby", ids == {"@I1@", "@I2@"}, ids)
+        rodina = fam_of(recs, "@I2@", "")
+        ok("SAME bez řádku: rodina má otce 2 a dítě 1",
+           rodina is not None and [n["val"] for n in sub(rodina, "CHIL")] == ["@I1@"])
+        citace = page(recs, recs["@I2@"])
+        ok("SAME: spojí citace hlavní osoby a aliasu bez duplicit",
+           sorted(citace) == ["Společný zápis", "Zápis z aliasu"], citace)
+
+        export(d, "--koren", "7")
+        _, recs4, _ = nacti_zip(os.path.join(d, "pracovni", "rodokmen_koren7.zip"))
+        ids4 = {r["_id"] for r in recs4.values() if r["_type"] == "INDI"}
+        ok("--koren 7: SAME bez řádku vybere osobu 2", ids4 == {"@I2@"}, ids4)
+    finally:
+        shutil.rmtree(os.path.dirname(d), ignore_errors=True)
+
+
+def test_same_predek_bez_radku():
+    """Bratranec a sestřenice mají společného dědečka: jeho číslo u sestřenice je alias bez vlastního řádku v osoby.py."""
+    d = projekt(False)
+    try:
+        data = os.path.join(d, "data")
+        with open(os.path.join(data, "osoby.py"), "w", encoding="utf-8", newline="\n") as f:
+            f.write('''
+P = {
+    1: dict(n="Anna Malá", y="1900–1970", st="doc", f=[]),
+    2: dict(n="Jan Malý", y="1870–1940", st="doc", f=[]),
+    3: dict(n="Marie Veselá", y="1875–1950", st="doc", f=[]),
+    4: dict(n="Karel Malý", y="1840–1910", st="doc", f=[]),
+    6: dict(n="Josef Veselý", y="1845–1915", st="doc", f=[]),
+    8: dict(n="Václav Malý", y="1810–1880", st="doc", f=[], r=["dedek"]),
+}
+SAME = {12: 8}
+''')
+        with open(os.path.join(data, "zaznamy.json"), "w", encoding="utf-8", newline="\n") as f:
+            json.dump([dict(klic="dedek", nazev="Zápis dědečka")], f, ensure_ascii=False)
+
+        export(d)
+        _, recs, _ = nacti_zip(os.path.join(d, "pracovni", "rodokmen.zip"))
+        ids = {r["_id"] for r in recs.values() if r["_type"] == "INDI"}
+        ok("SAME předek bez řádku: alias není osoba", "@I12@" not in ids and "@I8@" in ids, ids)
+        rodina = fam_of(recs, "@I8@", "")
+        ok("SAME předek bez řádku: společný dědeček má v rodině oba syny",
+           rodina is not None and sorted(n["val"] for n in sub(rodina, "CHIL")) == ["@I4@", "@I6@"],
+           None if rodina is None else [n["val"] for n in sub(rodina, "CHIL")])
+
+        export(d, "--koren", "6")
+        _, recs6, _ = nacti_zip(os.path.join(d, "pracovni", "rodokmen_koren6.zip"))
+        ids6 = {r["_id"] for r in recs6.values() if r["_type"] == "INDI"}
+        ok("--koren 6: předek přes alias bez řádku je v podstromu", ids6 == {"@I6@", "@I8@"}, ids6)
+    finally:
+        shutil.rmtree(os.path.dirname(d), ignore_errors=True)
+
+
 def test_data():
     for vstup, cil in (("14. 2. 1890", "14 FEB 1890"), ("1797", "1797"), ("3/1867", "MAR 1867"), ("asi 1720", "ABT 1720"),
                        ("po 1921", "AFT 1921"), ("mezi 1720 a 1725", "BET 1720 AND 1725"), ("", ""),
@@ -534,6 +607,8 @@ if __name__ == "__main__":
     test_import_bez_argumentu()
     test_ukazka()
     test_umely()
+    test_same_bez_radku()
+    test_same_predek_bez_radku()
     test_vystup()
     print(f"\n{sum(vysledky)}/{len(vysledky)} v pořádku")
     sys.exit(0 if all(vysledky) else 1)
