@@ -8,14 +8,9 @@
 | **Z** | zemřelí, *Liber defunctorum*, *Sterbebuch* | datum úmrtí a pohřbu, dům, jméno, věk, příčina | věk → odhad roku narození, stav (vdova po…) |
 | **I** | index (rejstřík) k N/O/Z | jméno → datum / strana | rychlé hledání; **index bývá neúplný**, negativní výsledek v indexu nic nedokazuje – a „v rejstříku není“ ověř čtením po sloupcích (Čtení písma) |
 
-Další prameny: sčítání lidu (1857–1921; celé domácnosti po domech, 1857 s rokem, od 1869 s datem a místem narození;
-operáty 1930 jsou jen v Národním archivu a online nejsou – `scitani.md`), soupis poddaných 1651 (celé rodiny s věkem),
+Další prameny: sčítání lidu (1857–1921, celé domácnosti po domech – `scitani.md`), soupis poddaných 1651 (celé rodiny s věkem),
 berní rula 1654 (jen hospodáři), gruntovní/pozemkové knihy (kdo vlastnil který dům – propojí generace přes dům),
 vojenské záznamy, domovské listy, parte. Viz `portaly.md` a `metodika.md` (prameny mimo ČR).
-
-**Sčítací operáty (ČR i Slovensko): začni přehledem obvodu.** Na začátku sady bývá soupis nebo přehled sčítacího
-obvodu (MZA: snímek 1 s rozpisem čísel popisných; Slovakiana 1930: „Prehľad sčítacieho obvodu“ s čísly domů a majiteli).
-Podle něj a čísla domu z matriky nebo od rodiny jdi rovnou na arch domu – neprocházej všechny archy obce.
 
 ## Lhůty (zákon 301/2000 Sb.)
 Do archivu (a tedy online) jde svazek, až od jeho **posledního** zápisu uplyne: narození **100 let**, sňatky **75**, úmrtí **75**

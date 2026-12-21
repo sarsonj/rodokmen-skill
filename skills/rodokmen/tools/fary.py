@@ -30,7 +30,7 @@ Použití (z kořene projektu):
 Každé období říká, ke které faře ves patřila (od–do) a za které roky jsou knihy dostupné – zvlášť křty, sňatky,
 úmrtí a rejstříky („dostupne“, mezery zůstanou vidět). Ves se mezi farami stěhovala; když se období dvou far
 překrývají (po přefaření ještě zápisy ve staré faře), výpis to ukáže jako PŘEKRYV – hledej v obou.
-Formát: reference/data.md → „Společný přehled far“. Soubor celý do kontextu nečti – hledej v něm.
+Formát: reference/data.md → „Společné přehledy far a knih“. Soubor celý do kontextu nečti – hledej v něm.
 Jména předků ani výsledky hledání osob sem nepatří – jen fakta o farách a knihách.
 """
 import html, json, os, re, shutil, sys, time, unicodedata
@@ -38,12 +38,9 @@ for _s in (sys.stdout, sys.stderr):   # UTF-8 výstup i na Windows bez -X utf8
     if hasattr(_s, "reconfigure"):
         _s.reconfigure(encoding="utf-8", errors="replace")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-try:   # historie git a hlídání jmen ze společných dat, je-li nástroj v projektu
-    import sdilene
-except ImportError:
-    sdilene = None
+import sdilena_slozka
 
-SLOZKA = os.environ.get("RODOKMEN_SDILENE") or os.path.join(os.path.expanduser("~"), ".rodokmen_sdilene")
+SLOZKA = sdilena_slozka.SLOZKA
 SOUBOR = os.path.join(SLOZKA, "fary.json")
 POLE = ["od", "do", "fara", "archiv", "dostupne", "knihy", "rejstriky", "zdroj", "overeno", "pozn"]
 DRUHY = {"N": "křty", "O": "sňatky", "Z": "úmrtí", "iN": "rejstřík křtů", "iO": "rejstřík sňatků",
@@ -66,25 +63,25 @@ def nacti():
 
 
 def uloz(data):
-    os.makedirs(SLOZKA, exist_ok=True)
+    sdilena_slozka.zaloz()
     if os.path.exists(SOUBOR):
         shutil.copy2(SOUBOR, SOUBOR + ".bak")
     data = {k: data[k] for k in sorted(data, key=bez_diakritiky)}
     with open(SOUBOR + ".tmp", "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
-    os.replace(SOUBOR + ".tmp", SOUBOR)
+    sdilena_slozka.prejmenuj(SOUBOR + ".tmp", SOUBOR)
 
 
 class Zamek:
     """Jen jeden zápis naráz (víc projektů a pomocníků na jednom počítači)."""
     def __enter__(self):
-        os.makedirs(SLOZKA, exist_ok=True)
+        sdilena_slozka.zaloz()
         self.cesta = SOUBOR + ".zamek"
         for _ in range(100):
             try:
                 os.close(os.open(self.cesta, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
                 return self
-            except FileExistsError:
+            except (FileExistsError, PermissionError):   # Windows: PermissionError, když se zámek zrovna maže
                 try:
                     if time.time() - os.path.getmtime(self.cesta) > 60:
                         os.remove(self.cesta)
@@ -98,18 +95,6 @@ class Zamek:
             os.remove(self.cesta)
         except OSError:
             pass
-
-
-def do_historie(zprava):
-    if sdilene and hasattr(sdilene, "do_historie"):
-        sdilene.do_historie("fary", zprava)
-
-
-def jmena(text):
-    """Příjmení z data/osoby.py projektu v textu – do společných dat nepatří."""
-    if not (sdilene and hasattr(sdilene, "jmena_v")):
-        return []
-    return sdilene.jmena_v(text, sdilene.prijmeni()) + sdilene.osoba_v(text, sdilene.krestni())
 
 
 def poradi(o):
@@ -284,8 +269,6 @@ def z_mza(soubory, zdroj):
             zaznam = {k: v for k, v in zaznam.items() if v not in ([], "", None)}
             zmen += pridej(data, ves, [zaznam], sorted(o["jine"]))
         uloz(data)
-        if zmen:
-            do_historie(f"Fary z katalogu MZA: {', '.join(sorted(hledana)) or 'hledání podle obce'}")
     far = sorted({k["fara"] for k in knihy})
     print(f"knih {len(knihy)}, far {len(far)} ({', '.join(far)}), obcí {len({v for v, _ in obdobi})}, změněno {zmen}")
     if stranek > len(soubory):
@@ -436,10 +419,6 @@ def zapis(ves, vstup):
             sys.exit("„dostupne“ má tvar {\"N\": [[1706, 1784]], \"iN\": [[1747, 1784]], …} (druh → úseky let).")
         if dost:
             o["dostupne"] = sjednot_dostupne(dost, {})
-        nalezena = jmena(json.dumps(o, ensure_ascii=False))
-        if nalezena:
-            sys.exit(f"V textu je příjmení z rodokmenu ({', '.join(nalezena)}) – do přehledu far patří jen fakta "
-                     "o farách a knihách.")
     jine = []
     if isinstance(nova[0], dict) and "jine" in nova[0]:
         jine = nova[0].pop("jine") or []
@@ -447,8 +426,6 @@ def zapis(ves, vstup):
         data = nacti()
         zmena = pridej(data, ves, [poradi(o) for o in nova], jine)
         uloz(data)
-        if zmena:
-            do_historie(f"Fary: {ves}")
     print(("zapsáno" if zmena else "beze změny (už bylo stejně)") + f": {ves}")
     vypis(ves, data[ves])
 

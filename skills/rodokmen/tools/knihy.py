@@ -35,12 +35,9 @@ for _s in (sys.stdout, sys.stderr):   # UTF-8 výstup i na Windows bez -X utf8
     if hasattr(_s, "reconfigure"):
         _s.reconfigure(encoding="utf-8", errors="replace")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-try:   # historie git a hlídání jmen ze společných dat, je-li nástroj v projektu
-    import sdilene
-except ImportError:
-    sdilene = None
+import sdilena_slozka
 
-SLOZKA = os.environ.get("RODOKMEN_SDILENE") or os.path.join(os.path.expanduser("~"), ".rodokmen_sdilene")
+SLOZKA = sdilena_slozka.SLOZKA
 SOUBOR = os.path.join(SLOZKA, "knihy.json")
 TEXTY = ("archiv", "fara", "druh", "roky", "kniha", "id", "url", "obce", "rejstrik", "jazyk", "pismo",
          "rozvrzeni", "razeni", "citelnost", "pozn", "zdroj", "overeno")
@@ -65,25 +62,25 @@ def nacti():
 
 
 def uloz(data):
-    os.makedirs(SLOZKA, exist_ok=True)
+    sdilena_slozka.zaloz()
     if os.path.exists(SOUBOR):
         shutil.copy2(SOUBOR, SOUBOR + ".bak")
     data = {k: data[k] for k in sorted(data)}
     with open(SOUBOR + ".tmp", "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
-    os.replace(SOUBOR + ".tmp", SOUBOR)
+    sdilena_slozka.prejmenuj(SOUBOR + ".tmp", SOUBOR)
 
 
 class Zamek:
     """Jen jeden zápis naráz (víc projektů a pomocníků na jednom počítači)."""
     def __enter__(self):
-        os.makedirs(SLOZKA, exist_ok=True)
+        sdilena_slozka.zaloz()
         self.cesta = SOUBOR + ".zamek"
         for _ in range(100):
             try:
                 os.close(os.open(self.cesta, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
                 return self
-            except FileExistsError:
+            except (FileExistsError, PermissionError):   # Windows: PermissionError, když se zámek zrovna maže
                 try:
                     if time.time() - os.path.getmtime(self.cesta) > 60:
                         os.remove(self.cesta)
@@ -97,18 +94,6 @@ class Zamek:
             os.remove(self.cesta)
         except OSError:
             pass
-
-
-def do_historie(zprava):
-    if sdilene and hasattr(sdilene, "do_historie"):
-        sdilene.do_historie("knihy", zprava)
-
-
-def jmena(text):
-    """Příjmení z data/osoby.py projektu v textu – do společných dat nepatří."""
-    if not (sdilene and hasattr(sdilene, "jmena_v")):
-        return []
-    return sdilene.jmena_v(text, sdilene.prijmeni()) + sdilene.osoba_v(text, sdilene.krestni())
 
 
 def chyby_karty(k, z):
@@ -219,9 +204,6 @@ def zapis(k, vstup, nahrad=False):
     nezname = [p for p in nova if p not in POLE]
     if nezname:
         sys.exit(f"neznámé pole {', '.join(nezname)} (povolená: {', '.join(POLE)})")
-    nalezena = jmena(json.dumps(nova, ensure_ascii=False))
-    if nalezena:
-        sys.exit(f"V textu je jméno z rodokmenu ({', '.join(nalezena)}) – do pomůcek patří jen fakta o knize.")
     with Zamek():
         data = nacti()
         stara = {} if nahrad else data.get(k, {})
@@ -233,7 +215,6 @@ def zapis(k, vstup, nahrad=False):
         data[k] = z
         if zmena:
             uloz(data)
-            do_historie(f"Knihy: {k}")
     print(("zapsáno" if zmena else "beze změny (už bylo stejně)") + f": {k}")
     karta(k, z)
 
@@ -251,9 +232,6 @@ def prevezmi(vstup):
                 vadne.append(f"{k}: karta není objekt")
                 continue
             chyby = [f"{k}: neznámé pole „{p}“" for p in nova if p not in POLE]
-            nalezena = jmena(json.dumps(nova, ensure_ascii=False))
-            if nalezena:
-                chyby.append(f"{k}: jméno z rodokmenu ({', '.join(nalezena)}) – vynecháno")
             z = sluc(data.get(k, {}), {p: v for p, v in nova.items() if p in POLE})
             chyby += chyby_karty(k, z)
             if chyby:
@@ -264,7 +242,6 @@ def prevezmi(vstup):
                 zapsano.append(k)
         if zapsano:
             uloz(data)
-            do_historie(f"Knihy: {len(zapsano)} karet z {os.path.basename(vstup)}")
     print(f"zapsáno nebo doplněno karet: {len(zapsano)}, vadných: {len(vadne)}")
     for c in vadne:
         print("  " + c)

@@ -10,7 +10,7 @@ import contextlib, importlib.util, io, os, subprocess, sys, tempfile
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TOOLS = os.path.join(REPO, "skills", "rodokmen", "tools")
 os.environ["SLUSNE_STAV"] = tempfile.mkdtemp(prefix="arolsen_slusne_")
-os.environ["SOUHLAS_STAV"] = tempfile.mkdtemp(prefix="arolsen_souhlas_")
+os.environ["RODOKMEN_SDILENE"] = tempfile.mkdtemp(prefix="arolsen_souhlas_")
 spec = importlib.util.spec_from_file_location("arolsen", os.path.join(TOOLS, "arolsen.py"))
 arolsen = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(arolsen)
@@ -32,9 +32,9 @@ def nastroj(*argv):
 # --- souhlas: bez něj nástroj nic nestahuje
 for prikaz in (["hledat", "Novak"], ["karta", "10717351", "x.jpg"]):
     k, out, err = nastroj(*prikaz)
-    ok(f"bez souhlasu: {prikaz[0]} skončí kódem 4 a nic nevypíše", k == 4 and not out and "uživatel sám" in err, (k, out, err))
+    ok(f"bez souhlasu: {prikaz[0]} skončí kódem 4 a nic nevypíše", k == 4 and not out and "Nikdy nesouhlas za něj" in err, (k, out, err))
 k, out, err = nastroj("souhlas")
-ok("souhlas z neinteraktivního prostředí (Claude, skript) se nezapíše", k == 4 and not os.listdir(os.environ["SOUHLAS_STAV"]), (k, err))
+ok("souhlas bez „ano“ jen ukáže podmínky a nic nezapíše", k == 0 and "podmínky vstupu" in out and not os.listdir(os.environ["RODOKMEN_SDILENE"]), (k, err))
 ok("znění souhlasu je původní prohlášení portálu", "Declaration of consent" in arolsen.SOUHLAS_ZNENI and "criminal charges" in arolsen.SOUHLAS_ZNENI)
 for chybne in (["hledat", "Novak", "--max"], ["hledat", "Novak", "--rodne", "--max", "5"], ["hledat", "Novak", "--jazyk", "cs"]):
     k, out, err = nastroj(*chybne)
@@ -110,6 +110,21 @@ except SystemExit as e:
     kod = e.code
 arolsen.post = puvodni
 ok("karta: obrázek z cizího serveru se nestáhne", kod and "Neočekávaný server" in str(kod), kod)
+
+# --- karta: výpadek archivu nesmí nástroj zaseknout ani zahodit stažené strany
+slozka = tempfile.mkdtemp()
+puvodni = arolsen.post, arolsen.obrazek
+arolsen.post = lambda m, d: [{"image": f"https://collections-server.arolsen-archives.org/{n}.jpg", "title": "t", "relatedLink": "x"} for n in range(4)]
+zadosti = []
+arolsen.obrazek = lambda url: (zadosti.append(url), b"jpg" if len(zadosti) == 1 else None)[1]
+try:
+    arolsen.karta("1", os.path.join(slozka, "x.jpg"))
+    kod = None
+except SystemExit as e:
+    kod = e.code
+arolsen.post, arolsen.obrazek = puvodni
+ok("karta: při výpadku zůstane stažená strana a hláška řekne, že karta není celá", os.listdir(slozka) == ["x.jpg"] and "není celá" in str(kod), kod)
+ok("karta: po dvou nedostupných stranách skončí", len(zadosti) == 3, zadosti)
 try:
     arolsen.karta("abc", "x.jpg")
 except SystemExit as e:

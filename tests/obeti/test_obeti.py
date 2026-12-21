@@ -10,7 +10,7 @@ import contextlib, importlib.util, io, os, subprocess, sys, tempfile
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TOOLS = os.path.join(REPO, "skills", "rodokmen", "tools")
 os.environ["SLUSNE_STAV"] = tempfile.mkdtemp(prefix="obeti_slusne_")
-os.environ["SOUHLAS_STAV"] = tempfile.mkdtemp(prefix="obeti_souhlas_")
+os.environ["RODOKMEN_SDILENE"] = tempfile.mkdtemp(prefix="obeti_souhlas_")
 spec = importlib.util.spec_from_file_location("obeti", os.path.join(TOOLS, "obeti.py"))
 obeti = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(obeti)
@@ -32,9 +32,9 @@ def nastroj(*argv):
 # --- souhlas: bez něj nástroj nic nestahuje (běží v podprocesu, k síti by se nedostal)
 for prikaz in (["hledat", "--prijmeni", "Novak"], ["detail", "111149-anna-neumannova"]):
     k, out, err = nastroj(*prikaz)
-    ok(f"bez souhlasu: {prikaz[0]} skončí kódem 4 a nic nevypíše", k == 4 and not out and "uživatel sám" in err, (k, out, err))
+    ok(f"bez souhlasu: {prikaz[0]} skončí kódem 4 a nic nevypíše", k == 4 and not out and "Nikdy nesouhlas za něj" in err, (k, out, err))
 k, out, err = nastroj("souhlas")
-ok("souhlas z neinteraktivního prostředí (Claude, skript) se nezapíše", k == 4 and not os.listdir(os.environ["SOUHLAS_STAV"]), (k, err))
+ok("souhlas bez „ano“ jen ukáže podmínky a nic nezapíše", k == 0 and "podmínky vstupu" in out and not os.listdir(os.environ["RODOKMEN_SDILENE"]), (k, err))
 
 # --- zpracování výsledků (souhlas tu nahradíme, kontrolu jsme zkoušeli výše)
 STRANA1 = ('<p>Celkem nalezeno: 1 234</p>'

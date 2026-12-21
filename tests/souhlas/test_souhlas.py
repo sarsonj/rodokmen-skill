@@ -3,14 +3,15 @@
 Z kořene repozitáře:
   python3 -I tests/souhlas/test_souhlas.py
   (Windows: python -I -X utf8 tests/souhlas/test_souhlas.py)
-Nic nestahuje. Stav souhlasu se zapisuje do dočasné složky (SOUHLAS_STAV).
+Nic nestahuje. Stav souhlasu se zapisuje do dočasné složky (RODOKMEN_SDILENE).
 """
-import builtins, contextlib, importlib.util, io, json, os, sys, tempfile, time
+import contextlib, importlib.util, io, json, os, sys, tempfile, time
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TOOLS = os.path.join(REPO, "skills", "rodokmen", "tools")
-STAV = tempfile.mkdtemp(prefix="souhlas_")
-os.environ["SOUHLAS_STAV"] = STAV
+SDILENE = os.path.join(tempfile.mkdtemp(prefix="souhlas_"), "sdilene")
+os.environ["RODOKMEN_SDILENE"] = SDILENE
+STAV = os.path.join(SDILENE, "souhlas")
 spec = importlib.util.spec_from_file_location("souhlas", os.path.join(TOOLS, "souhlas.py"))
 souhlas = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(souhlas)
@@ -23,20 +24,14 @@ def ok(nazev, podminka, detail=""):
     print(("OK   " if podminka else "CHYBA"), nazev, "" if podminka else detail)
 
 
-def kod(fn, *args, vstup=None, terminal=False):
+def kod(fn, *args):
     """Zavolá fn; vrátí (kód ukončení nebo None, stderr, stdout)."""
-    puvodni = souhlas._je_terminal, builtins.input
-    souhlas._je_terminal = lambda: terminal
-    builtins.input = lambda prompt="": vstup
     out, err, k = io.StringIO(), io.StringIO(), None
-    try:
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            try:
-                fn(*args)
-            except SystemExit as e:
-                k = e.code
-    finally:
-        souhlas._je_terminal, builtins.input = puvodni
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            fn(*args)
+        except SystemExit as e:
+            k = e.code
     return k, err.getvalue(), out.getvalue()
 
 
@@ -45,18 +40,18 @@ ARGS = ("test_portal", "Testovací portál", ZNENI, "tools/test.py souhlas")
 
 k, err, _ = kod(souhlas.vyzaduj, "test_portal", "Testovací portál", ZNENI, "tools/test.py souhlas")
 ok("bez souhlasu: vyzaduj skončí kódem 4", k == souhlas.KOD, k)
-ok("bez souhlasu: hláška říká, že souhlas potvrdí uživatel sám", "uživatel sám" in err and "tools/test.py souhlas" in err, err)
+ok("bez souhlasu: hláška říká zeptat se uživatele", "zeptej se" in err and "Nikdy nesouhlas za něj" in err and "tools/test.py souhlas" in err, err)
 
-k, err, _ = kod(souhlas.potvrd, *ARGS[:3], "https://example.org", ARGS[3], vstup="ano", terminal=False)
-ok("bez terminálu (Claude, skript): souhlas se nezapíše", k == souhlas.KOD and not os.listdir(STAV), (k, os.listdir(STAV)))
-ok("bez terminálu: hláška vysvětlí proč", "interaktivním terminálu" in err, err)
-
-k, err, out = kod(souhlas.potvrd, *ARGS[:3], "https://example.org", ARGS[3], vstup="možná", terminal=True)
-ok("jiná odpověď než „ano“: souhlas se nezapíše", k == souhlas.KOD and not os.listdir(STAV), (k, os.listdir(STAV)))
-ok("znění se uživateli zobrazí", ZNENI in out and "https://example.org" in out, out)
-
-k, err, out = kod(souhlas.potvrd, *ARGS[:3], "https://example.org", ARGS[3], vstup=" Ano ", terminal=True)
-ok("odpověď „ano“ v terminálu souhlas zapíše", k is None and os.path.exists(os.path.join(STAV, "test_portal.json")), (k, err))
+SOUHLAS = (*ARGS[:3], "https://example.org", ARGS[3])
+k, err, out = kod(souhlas.prikaz_souhlas, [], *SOUHLAS)
+ok("„souhlas“ jen ukáže znění a nic nezapíše", k is None and ZNENI in out and "https://example.org" in out and not os.path.exists(STAV), (k, out))
+k, err, out = kod(souhlas.prikaz_souhlas, ["možná"], *SOUHLAS)
+ok("jiné slovo než „ano“: souhlas se nezapíše", k and not os.path.exists(STAV), (k, os.path.exists(STAV)))
+k, err, out = kod(souhlas.prikaz_souhlas, ["ano"], *SOUHLAS)
+ok("„souhlas ano“ souhlas zapíše", k is None and os.path.exists(os.path.join(STAV, "test_portal.json")), (k, err))
+ok("první založení sdílené složky se oznámí", "Nová složka mimo projekt" in err and SDILENE in err, err)
+k, err, out = kod(souhlas.prikaz_souhlas, ["ano"], *SOUHLAS)
+ok("podruhé už se neoznamuje", k is None and not err, err)
 ok("zapsaný soubor má datum a otisk znění", set(json.load(open(os.path.join(STAV, "test_portal.json")))) >= {"cas", "datum", "otisk", "portal"})
 k, _, _ = kod(souhlas.vyzaduj, *ARGS)
 ok("po souhlasu vyzaduj projde", k is None, k)

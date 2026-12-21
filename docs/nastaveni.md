@@ -12,6 +12,7 @@ ne v projektu.
 | `RODOKMEN_SNIMKY_GB` | největší velikost mezipaměti stažených snímků v GB (smí být i desetinná, např. `"2.5"`); nad limitem se mažou nejdéle nepoužité snímky | `5` |
 | `RODOKMEN_SNIMKY` | složka mezipaměti snímků, třeba na jiném disku | `~/.cache/rodokmen_snimky` (Windows `%LOCALAPPDATA%\rodokmen_snimky`) |
 | `SLUSNE_STAV` | složka se stavem brzdy (kdy se naposledy ptala kterého archivu, pauzy po zablokování) | `~/.cache/rodokmen_slusne` (Windows `%LOCALAPPDATA%\rodokmen_slusne`) |
+| `RODOKMEN_SDILENE` | složka společná všem rodokmenům: co Claude zjistil o farách a knihách (jména předků tam nepatří) a vaše souhlasy s podmínkami portálů | `~/.rodokmen_sdilene` |
 | `SLUSNE_CURL` | cesta k programu `curl`, když ho brzda nenajde nebo najde nefunkční | `curl` z PATH, na Windows záložně `C:\Windows\System32\curl.exe` |
 
 Příklad (pokud soubor už obsahuje jiná nastavení, přidejte `"env"` vedle nich):
@@ -27,6 +28,9 @@ Změna platí po restartu Claude Code. Velikost mezipaměti ověříte příkaze
 ve složce projektu, vypíše např. „… MB z 10 GB“. Po přesunu `RODOKMEN_SNIMKY` začíná mezipaměť nanovo (starou
 složku můžete smazat nebo přesunout ručně). Po přesunu `SLUSNE_STAV` brzda zapomene probíhající pauzy, proto ho
 neměňte hned po zablokování archivem.
+
+Složka `~/.rodokmen_sdilene` není součástí projektu, takže se nezálohuje s ním. Nemažte ji, a když přecházíte na jiný
+počítač, zkopírujte ji také.
 
 ## Pro jeden projekt
 - **Web** – název, popis, patička, kontakt, rodinná otázka a odpověď pro přihlášení, úvodní text s fotkou a příběh

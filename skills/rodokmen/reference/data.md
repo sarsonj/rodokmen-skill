@@ -75,53 +75,30 @@ P = {
 `{"1a0b2337": {"archiv": "SOA Zámrsk – Sbírka matrik…", "portal": "ARON", "svazek": "N Holice 1880–1900, sign. …",
 "popis": "obce", "url": "odkaz na svazek"}}` – u ARON zapisuje `aron_img.py <apu> svazek`.
 
-## Přehled far – ves → fara → archiv po obdobích (mimo projekt)
-Ke které faře ves v kterém období patřila, ve kterém archivu knihy jsou a za které roky jsou dostupné – patří obci
-a archivu, ne rodině, proto je přehled jeden pro všechny projekty na počítači: `~/.rodokmen_sdilene/fary.json` (jinou složku nastaví
-proměnná `RODOKMEN_SDILENE`). Spravuje ho
-`tools/fary.py`: `hledej <ves>` před prvním snímkem nové vsi nebo období, `z-mza <stránky výsledků>` po hledání
-MZA podle obce (všechny stránky), `zapis <ves> pracovni/x.json` po rešerši (web, literatura, snímek), `kontrola`.
-Soubor do kontextu celý nečti. Ves se mezi farami stěhovala a po přefaření se často ještě zapisovala ve staré faře –
-proto víc období, která se mohou překrývat (výpis ukáže „PŘEKRYV“ – hledej v obou).
-```json
-{"Horní Ves": {"jine": ["Oberdorf"], "obdobi": [
-  {"od": 1700, "do": 1801, "fara": "Stará Fara", "archiv": "MZA Brno",
-   "dostupne": {"N": [[1700, 1801]], "O": [[1700, 1784]], "Z": [[1700, 1767], [1784, 1801]], "iN": [[1747, 1784]]},
-   "knihy": ["kn. 1234 N 1766–1784 (id 5678, 103 sn.)"], "rejstriky": ["kn. 1240 index N 1747–1784 (id 5690, 34 sn.)"],
-   "zdroj": "katalog MZA, hledání podle obce (1. 1. 2027)", "overeno": "katalog", "pozn": "děkanát …"},
-  {"od": 1784, "do": 1900, "fara": "Nová Lokálie", "archiv": "MZA Brno", "dostupne": {"N": [[1784, 1900]]},
-   "overeno": "katalog"}]}}
-```
-- klíč = název vsi (jak ho uvádí archiv), `jine` = další názvy (německý, dnešní obec) – hledá se i podle nich.
-- `od`, `do` = roky, kdy ves podle knih (nebo pramene) k faře patřila; `dostupne` = za které roky jsou **online**
-  knihy po druzích: `N` křty, `O` sňatky, `Z` úmrtí, `iN`/`iO`/`iZ` rejstříky – úseky let, mezery zůstanou vidět
-  (kniha bez snímků se nepočítá).
-- `overeno`: `katalog` (katalog archivu), `web`, `literatura`, `snímek` (ověřeno přímo v knize). Stejné období
-  (fara, archiv, ověření) se při dalším zápisu sloučí (roky, knihy).
-- Žádná jména předků – jen fakta o farách a knihách.
+## Společné přehledy far a knih (mimo projekt)
+`~/.rodokmen_sdilene/fary.json` a `knihy.json` sdílí všechny projekty na počítači; když je nástroj poprvé založí, řekni to uživateli.
+Patří do nich **jen fakta o vsích, farách a knihách, žádná jména předků**. Celé je nečti, používej `tools/fary.py`
+a `tools/knihy.py`; `zapis` údaje slučuje s dřívějšími.
 
-## Pomůcky ke knihám – co se o knize jednou zjistilo (mimo projekt)
-Co se o knize zjistí při listování – kde je rejstřík, kde začíná který rok, posun folia proti snímku, chybějící
-roky – se jinak ztratí v deníku jednoho projektu a příště (jiný projekt, pomocník) se to hledá znovu a pálí se
-snímky z denního limitu archivu. Proto jsou karty knih společné: `~/.rodokmen_sdilene/knihy.json`, nástroj
-`tools/knihy.py` (`hledej`, `ukaz`, `zapis`, `folio`, `kontrola`). `fary.py hledej` ukáže u knihy, že karta je.
-
+`fary.py zapis <ves> pracovni/x.json` – kam ves v kterém období patřila (jedno období, nebo seznam `[…]`; mohou se
+překrývat, pak hledej v obou farách):
 ```json
-{"mza_5678": {"archiv": "MZA Brno", "fara": "Stará Fara", "druh": "N", "roky": "1766–1784", "kniha": "1234",
-  "id": "5678", "url": "https://www.mza.cz/actapublica/matrika/detail/5678", "snimky": 103,
-  "rejstrik": "mza_5690", "razeni": "chronologicky, od 1780 po vsích",
-  "mapa": [[5, "1766"], [40, "1775"], [81, "Horní Ves 1780–1784"]], "folia": [[10, "5r"], [30, "15r"]],
-  "chybi": ["1770 leden–březen", "sn. 60 rozmazaný"], "jazyk": "latina", "pismo": "kurent",
-  "rozvrzeni": "datum | čp. | jméno | rodiče | kmotři | porodní bába", "tipy": ["ves psaná německy Oberdorf"],
-  "zdroj": "projekt X (1. 1. 2027)", "overeno": "snímek"}}
+{"od": 1700, "do": 1801, "fara": "Stará Fara", "archiv": "MZA Brno",
+ "dostupne": {"N": [[1700, 1801]], "Z": [[1700, 1767], [1784, 1801]], "iN": [[1747, 1784]]},
+ "knihy": ["kn. 1234 N 1766–1784 (id 5678, 103 sn.)"], "zdroj": "katalog MZA (1. 1. 2027)", "overeno": "katalog"}
 ```
-- Klíč `<archiv>_<id knihy na portálu>` (`mza_6018`, `aron_<8 znaků UUID>`, `pf_`…).
-- `rejstrik`: klíč karty rejstříku, nebo text („v knize, sn. 210–230“, „není“).
-- `mapa`: [snímek, co tam začíná] – rok, měsíc, ves, oddíl; `folia`: [snímek, „12r“] (s `"pagina": true` strany).
-- `chybi`: chybějící roky, vytržené listy, nečitelné snímky; `tipy`: cokoli, co ušetří čas příště.
-- `overeno`: `snímek` (viděno v knize), `katalog`, `literatura`. Zápis doplňuje: seznamy se sloučí, ostatní pole
-  přepíše nová hodnota (`--nahrad` celou kartu).
-- Žádná jména předků ani výsledky hledání osob – jen fakta o knize.
+- `dostupne` = roky, za které jsou knihy **online**: `N`, `O`, `Z`, rejstříky `iN`, `iO`, `iZ`.
+- `overeno`: `katalog`, `web`, `literatura`, `snímek` (viděno přímo v knize) – stejně u knih.
+
+`knihy.py zapis <klíč> pracovni/x.json` – co se zjistilo listováním; klíč `<archiv>_<id knihy na portálu>` (`mza_5678`,
+`aron_<8 znaků UUID>`, `pf_…`):
+```json
+{"archiv": "MZA Brno", "fara": "Stará Fara", "druh": "N", "roky": "1766–1784", "url": "https://…/detail/5678", "snimky": 103,
+ "rejstrik": "mza_5690", "mapa": [[5, "1766"], [81, "Horní Ves 1780–1784"]], "folia": [[10, "5r"], [30, "15r"]],
+ "chybi": ["1770 leden–březen"], "pismo": "kurent", "tipy": ["ves psaná německy Oberdorf"], "overeno": "snímek"}
+```
+- `rejstrik`: klíč karty rejstříku nebo text („v knize, sn. 210–230“). `mapa`: [snímek, co tam začíná]. `folia`: [snímek,
+  folio], strany s `"pagina": true`.
 
 ## `prepisy.json`
 `{"<klic>": {"orig": "[Datum] 14. února 1890\n[Dům] 112\n[Otec] …", "cs": "Český překlad celou větou…"}}`

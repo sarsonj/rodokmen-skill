@@ -2,8 +2,8 @@
 """Databáze obětí nacistické perzekuce (holocaust.cz, Terezínská iniciativa) bez prohlížeče.
 
 Použití (z kořene projektu):
-  obeti.py souhlas      -> uživatel (ne Claude!) jednou za 30 dní potvrdí „Podmínky vstupu do databáze“, které portál ukazuje při vstupu
-                           (databáze obsahuje citlivé údaje; v Claude Code `!python3 -I tools/obeti.py souhlas`). Bez souhlasu nástroj nic nestahuje.
+  obeti.py souhlas      -> vypíše „Podmínky vstupu do databáze“ (citlivé údaje). Claude je ukáže uživateli a zeptá se;
+  obeti.py souhlas ano  -> zapíše souhlas na 30 dní, jen po výslovném „ano“ uživatele. Bez souhlasu nástroj nic nestahuje.
   obeti.py hledat [--prijmeni P] [--jmeno J] [--bydliste B] [--misto-narozeni M] [--rok R] [--stran N]
         -> jméno | narození | osud (transporty, úmrtí) | odkaz; N stran po 20 oběti (výchozí 3).
            Příjmení zadávej i v ženském tvaru a s diakritikou („Neumannová“); část jména hledá jako začátek.
@@ -107,8 +107,8 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if not a:
         sys.exit(__doc__)
-    if a[0] == "souhlas" and len(a) == 1:
-        souhlas.potvrd(SOUHLAS_KLIC, SOUHLAS_PORTAL, SOUHLAS_ZNENI, SOUHLAS_URL, SOUHLAS_PRIKAZ)
+    if a[0] == "souhlas":
+        souhlas.prikaz_souhlas(a[1:], SOUHLAS_KLIC, SOUHLAS_PORTAL, SOUHLAS_ZNENI, SOUHLAS_URL, SOUHLAS_PRIKAZ)
         sys.exit(0)
     if a[0] in ("hledat", "detail"):
         souhlas.vyzaduj(SOUHLAS_KLIC, SOUHLAS_PORTAL, SOUHLAS_ZNENI, SOUHLAS_PRIKAZ)
