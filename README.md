@@ -11,7 +11,7 @@ Vznikl při skutečném hledání předků jedné rodiny.
 
 **Autor a správce:** Jindřich Šaršon ([sarsonj@gmail.com](mailto:sarsonj@gmail.com), [GitHub](https://github.com/sarsonj))
 
-**Aktuální verze: 0.12.5 (vydána 21. 12. 2026).** Skill se průběžně vyvíjí – opravuji chyby a doplňuji postupy pro další archivy
+**Aktuální verze: 0.13.0 (vydána 22. 12. 2026).** Skill se průběžně vyvíjí – opravuji chyby a doplňuji postupy pro další archivy
 podle toho, na co narazíte vy. Jak aktualizovat, najdete v části [Aktualizace](#aktualizace), přehled změn
 po verzích v [CHANGELOG.md](CHANGELOG.md).
 
@@ -67,7 +67,7 @@ s přepisem a překladem, „Co hledáme“ a deník hledání. **[Podívejte se
 AI se vyvíjí rychle a za pár měsíců může skill dávat lepší, nebo jen jiné výsledky. Proto je tu uvedeno, s čím byl
 vyzkoušený.
 
-- **Stav k 21. 12. 2026 (verze 0.12.5):** v Claude Code používejte jako hlavní model **Claude Opus 5.6**, staré písmo
+- **Stav k 22. 12. 2026 (verze 0.13.0):** v Claude Code používejte jako hlavní model **Claude Opus 5.6**, staré písmo
   čte výrazně lépe než předchozí Opus 5.5. Pomocníci, kteří hledají a čtou matriky jako první, běží na
   **Claude Sonnet 5.6**. Každý jejich nález pak hlavní model ověřuje na snímku.
 - Skill vznikal s modely Opus 5.5 a Sonnet 5.5 a je vyzkoušený na několika skutečných rodokmenech (největší má
@@ -197,11 +197,13 @@ tady v repozitáři.
 - **Kam skripty sahají:** zapisují do složky projektu rodokmenu (stažené snímky, mezivýsledky, web).
   Výjimkou jsou dočasné soubory systému, stav brzdy (pár malých souborů v `~/.cache/rodokmen_slusne`, na Windows
   v `%LOCALAPPDATA%`), mezipaměť stažených snímků (`~/.cache/rodokmen_snimky`, nejvýš 5 GB, lze kdykoli smazat),
+  složka `~/.rodokmen_sdilene` (co Claude zjistil o farách a knihách a vaše souhlasy s podmínkami portálů; tu nemažte),
   npm při instalaci webu a přihlášení nástroje pro nasazení (Cloudflare, Netlify, CapRover), pokud web zveřejňujete. Mimo
   projekt nic nemažou ani nepřepisují – kromě nejdéle nepoužitých snímků ve vlastní mezipaměti nad limitem.
 - **Na které servery chodí:** archivní portály (ARON SOA Zámrsk, SOA Třeboň, SOA Plzeň – Porta fontium, SOA Praha –
-  eBadatelna, AHMP, Národní archiv, SOA Litoměřice, Matricula), noviny (ANNO, Kramerius), OpenStreetMap (mapa
-  a souřadnice obcí) a při instalaci webu registr npm.
+  eBadatelna, AHMP, Národní archiv, SOA Litoměřice, Matricula, zayt.org), hřbitovy a oběti perzekuce
+  (cintoriny.sk, Raum der Namen v Mauthausenu, a po vašem souhlasu s podmínkami portálu holocaust.cz a Arolsen Archives),
+  Encyklopedie dějin města Brna, noviny (ANNO, Kramerius), OpenStreetMap (mapa a souřadnice obcí) a při instalaci webu registr npm.
   Na Cloudflare (nebo Netlify) jen tehdy, když web sami zveřejníte. Nikam jinam nic neposílají, ani vaše data, ani poznámky.
 - **Doporučení:** nechte v Claude Code zapnuté schvalování příkazů, aspoň dokud si nezvyknete, co Claude dělá.
   Obecně instalujte skilly a pluginy jen od lidí, kterým věříte. Skill nikdo předem nekontroluje a Claude se

@@ -6,6 +6,30 @@ dá v repozitáři **Watch → Custom → Releases**.
 
 Projekt založený starší verzí Claude sám nabídne aktualizovat (pozná to podle souboru `VERZE`).
 
+## 0.13.0 – 22. 12. 2026
+
+Nové archivy a databáze a společná paměť o farách a knihách. Formát dat se nemění. Nové nástroje se do projektu
+dostanou při aktualizaci (Claude ji nabídne sám).
+
+**Velké díky: Borda** za přípravu celého vydání – výběr příspěvků, jejich úpravy a testy (#302).
+
+**Nové**
+- Claude si pamatuje, do které fary která ves v které době patřila a za které roky jsou její knihy online. Ke knihám si
+  píše, kde je rejstřík a na kterém snímku začíná který rok, takže příště otevře rovnou správné místo. Využijí to všechny
+  vaše rodokmeny, proto je to mimo projekt, ve složce `.rodokmen_sdilene` ve vašem uživatelském účtu (#293, díky ondrajanak).
+- Židovské matriky, kontrolní matriky a familiantské knihy na zayt.org (#291, díky filiptoth94).
+- Sčítání lidu 1857–1921: návod, kde a jak ho v jednotlivých archivech najít. Západní Čechy (Porta fontium) jdou i bez
+  prohlížeče. Ukázkový projekt má nově i zápis ze sčítání 1921 (#255, díky xkraust).
+- Slovensko: sčítání 1930 na Slovakianě v prohlížeči (#199) a hroby na cintoriny.sk (#117, díky jozefizso).
+- Oběti 2. světové války: databáze obětí holocaust.cz (#123), Arolsen Archives (#124) a zemřelí v Mauthausenu (#122).
+  Holocaust.cz a Arolsen chtějí souhlas s podmínkami – Claude vám je ukáže, zeptá se a bez vašeho „ano“ nic nestáhne
+  (díky srameko).
+- Encyklopedie dějin města Brna: adresy, povolání a hroby (#121, díky srameko).
+
+**Návody**
+- Než Claude otevře první snímek, zjistí, do které fary ves v hledaném roce patřila.
+- Co z holocaust.cz a Arolsenu smí na rodinný web: přepis s citací a odkazem ano, kopie karty z Arolsenu ne.
+
 ## 0.12.5 – 21. 12. 2026
 
 Návody, dokumentace a drobnosti od přispěvatelů. Nic se nemění ve formátu dat ani šablony webu, projekty se aktualizují jako obvykle.
