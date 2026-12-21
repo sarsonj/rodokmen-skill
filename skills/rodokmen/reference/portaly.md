@@ -490,9 +490,9 @@ A když osoba „chybí“ v očekávaných matrikách (stěhovala se se službo
   – jména **německy** („Johann Nowak“, „Wenzel Dworschak“). Výřez místa: `tools/anno_snap.py <docId> "<dotaz>" pracovni/x.jpg`.
   ALEX a annoshow jsou za Cloudflare – neobcházet.
 - Kramerius NK ČR (české noviny, ročenky, adresáře): `python3 -I tools/kramerius.py 'text_ocr:"Jan Novák" AND datum_begin:[1900 TO 1910]'`.
-  Hledá jen veřejná díla: text neveřejných stran (autorská ochrana, zhruba díla po roce 1925) server nevydá, vrátí 403;
-  brzda tenhle 403 za blokaci nepovažuje a web nezastaví. Kolik neveřejných nálezů se skrylo, nástroj vypíše; `--vse` je
-  ukáže (sloupec `dostupnost`) jen jako seznam – uživatel je otevře v ndk.cz se čtenářským účtem nebo v knihovně.
+  Ukáže i neveřejná díla (autorská ochrana, zhruba po roce 1925) a označí je `NEVEŘEJNÉ`: úryvek je stopa, kterou nezahazuj,
+  ale celý text strany server nevydá, vrátí 403 (brzda ho za blokaci nepovažuje a web nezastaví). Uživatel takové dílo
+  otevře v ndk.cz se čtenářským účtem nebo v knihovně. Jen veřejná díla: `--verejna`.
   Text (`streams/TEXT_OCR`) stahuj jen u výsledků s `public`.
 - Vojenské schematismy: fulltext na archive.org (např. `militrschematis13kriegoog` = 1850).
 - **Vojáci 1. světové války – seznamy ztrát** (ANNO, plný text): `python3 -I tools/anno.py '"Příjmení Jméno"' 1914 1919 3 --snip --ztraty`

@@ -9,7 +9,9 @@ Projekt založený starší verzí Claude sám nabídne aktualizovat (pozná to 
 ## 0.12.4 – 21. 12. 2026
 
 Souhrn oprav, které do skillu přinesli přispěvatelé. Změny ve vytváření webu a v kontrole dat se projeví po aktualizaci
-projektu (Claude ji nabídne sám). Vydání z příspěvků sestavil, opravil a otestoval Borda (#302) – díky!
+projektu (Claude ji nabídne sám).
+
+**Velké díky: Borda** za přípravu celého vydání – výběr příspěvků, jejich opravy a testy (#302).
 
 **Nové**
 - Kontrola dat (`kontrola.py`) upozorní na prohozené rodiče (jméno ženy na čísle otce a naopak), osobu zapsanou
@@ -28,7 +30,9 @@ projektu (Claude ji nabídne sám). Vydání z příspěvků sestavil, opravil a
 - Snímky na čtení a přepis se stahují v plném rozlišení (#119, díky AdamFiser); když nejde stáhnout celý sken, záloha
   po dlaždicích zůstává poloviční, aby archiv nedostal 4× víc požadavků.
 - Roky „* asi 1700“ na webu už nevypadají jako přesný rok a „* asi 1633 – † 1716“ neztratí úmrtí (#297, díky mosladil).
-- Roky „před 1740“, brzda po čekání na slot a citlivé údaje v hypotézách a deníku (díky tomas-novak).
+- Úmrtí „před 1740“ se na webu a ve vějíři ukáže celé, dřív z něj zbyl jen otazník (díky tomas-novak).
+- Když archiv zastaví stahování, neodejdou už ani dotazy, které zrovna čekaly ve frontě (díky tomas-novak a svamberk).
+- Kontrola hledá citlivé údaje i v hypotézách a deníku, které jdou také na web (díky tomas-novak).
 - Export GEDCOM nespadne na stromě, kde je stejný předek zapsaný pod dvěma čísly a druhé číslo nemá řádek
   (díky pavelzbornik).
 - Zamčená verze Vite 8.3.8 proti kritické zranitelnosti (díky MichalTichy).
