@@ -43,6 +43,8 @@ Najdeš v ní `tools/` (nástroje), `template/` (šablona projektu a webu) a `re
      podle `reference/web.md` → Aktualizace staršího projektu. Odmítne-li, připomeň to až příště. Po aktualizaci ať
      uživatel restartuje Claude Code (změny v `.claude/settings.json` se jinak nemusí projevit). Hlásí-li výpis
      „Hlídač sítě: vypnutý“, zeptej se, jestli ho zapnout (`--hlidac`, vysvětlení v `reference/instalace.md`).
+     Po aktualizaci spusť `python3 -I tools/aron_img.py odkazy`: odkazy na ARON z dřívějších verzí otevírají knihu na
+     jiném snímku – opraví je `… odkazy --opravit`.
    - Hlídač sítě kontrolu zamítne (starší projekt) → spusť ji přes brzdu: `python3 -I tools/slusne.py SKILL_DIR/tools/verze.py <složka projektu>`.
 2. Projekt ještě není → **Fáze 0**.
 
@@ -249,12 +251,21 @@ a `zdroje/` (výřezy pro web / plné rozlišení), `dokumenty/` (originály od 
 `poznamky_pro_skill.md`, `tools/` (kopie ze skillu – aktualizuje se celý projekt přes `novy_projekt.py`), `web/`.
 
 ## Nástroje (`tools/`, z kořene projektu `python3 -I tools/<nástroj>`, skripty `.sh` přes `bash`; přepínače vypíše `--help`)
+Snímky, které čteš nebo přepisuješ, stahuj v nejvyšším rozlišení, které portál dá jedním požadavkem (ARON úroveň `0`, Porta
+fontium bez `nahled`, Opava `soal_zoomify.py … 0`). Zmenšené snímky jsou rozmazané a ruka se z nich špatně čte – hodí se jen
+na rychlé hledání stránky. Claude navíc větší obrázky před čtením zmenší (podle modelu zhruba nad 1500 až 2500 px na delší
+straně), takže celá stránka ve velkém rozlišení se stejně zmenší: čti z výřezů (`x0,y0,x1,y1`) z plného rozlišení, ne ze
+zvětšeného zmenšeného snímku. Portály, kde se každá dlaždice stahuje zvlášť (eBadatelna, Opava a MZA v prohlížeči), mají vlastní
+postup v `reference/portaly.md` – celou stránku tam v plném rozlišení neotvírej a plné rozlišení použij jen na těžko čitelné
+místo, jinak archiv zablokuje požadavky.
+
 | Nástroj | K čemu |
 |---|---|
-| `aron_search.py`, `aron_img.py` | ARON (SOA Zámrsk): hledání svazků; snímek, trvalý odkaz, zápis svazku |
+| `aron_search.py`, `aron_img.py` | ARON (SOA Zámrsk): hledání svazků; snímek, trvalý odkaz, zápis svazku; `aron_img.py odkazy [--opravit]` opraví staré odkazy, které otevřou jiný snímek |
 | `portafontium.py` | SOA Plzeň (Porta fontium) bez prohlížeče – matriky i gruntovní knihy |
 | `ebadatelna.py` | SOA Praha: trvalý odkaz, náhled a výřez ze snímku uloženého z prohlížeče (stahovat nesmí) |
 | `ahmp_search.sh`, `ahmp_scan.py` | matriky Prahy (AHMP) – jen do 30. 11. 2026, pak prohlížeč (`portaly.md`) |
+| `ahmp_odkaz.py` | převod starých odkazů AHMP (`permalink?xid=…&scan=…`) na nový tvar `permalink/<kniha>/<uuid snímku>` podle mapy |
 | `policie_prihlasky.py` | pražské policejní přihlášky 1850–1914 |
 | `soal_zoomify.py` | snímek SOA Litoměřice (knihu najdi v prohlížeči); ZA Opava jen v prohlížeči (`portaly.md`) |
 | `matricula_dl.sh`, `matricula_batch.sh` | snímky z Matriculy (Rakousko, Bavorsko, Polsko…) |

@@ -29,12 +29,15 @@ Adresy u nevyzkoušených portálů ověř při prvním použití (portály se m
 - **Hledání svazků:** `python3 -I tools/aron_search.py "Holice"` → řádky `apu_id | signatura, roky | druh, obce`.
   Popis obsahuje druh knihy (NAROZENÝCH / ODDANÝCH / ZEMŘELÝCH, index) a všechny obce farnosti.
 - **Informace o svazku:** `python3 -I tools/aron_img.py <apu_id> info` → název a počet snímků.
-- **Stažení snímku:** `python3 -I tools/aron_img.py <apu_id> <snímek> 1 pracovni/holice_n_57.jpg`
-  (úroveň 1 = poloviční rozlišení – stačí na orientaci; 0 = plné rozlišení – na čtení a výřez).
+- **Stažení snímku:** `python3 -I tools/aron_img.py <apu_id> <snímek> 0 pracovni/holice_n_57.jpg`
+  (0 = plné rozlišení – vždy na čtení a výřez; 1 = poloviční jen na rychlou orientaci, např. hledání stránky podle záhlaví).
   Jen část stránky v plném rozlišení: `… <snímek> 0 pracovni/detail.jpg 0.0,0.4,1.0,0.7`.
   Nástroj stáhne celý sken jedním požadavkem (jako tlačítko „stáhnout“ v ARONu) a zmenšení i výřez dělá z disku;
-  další výřezy téže stránky už na archiv nejdou. Dlaždice (desítky pomalých požadavků) jen jako záloha.
+  další výřezy téže stránky už na archiv nejdou. Dlaždice (desítky pomalých požadavků) jen jako záloha; bez výslovně
+  zadané úrovně a bez výřezu se pak stahuje poloviční rozlišení (plné by bylo asi 4× víc požadavků, např. 391 místo 108 dlaždic).
 - **Odkaz na snímek** (pole `odkaz` v `zaznamy.json`): `python3 -I tools/aron_img.py <apu_id> link <snímek>`.
+  Odkazy z dřívějších verzí (id souboru PUBLISHED) otevřou knihu na jiném snímku – najde je
+  `aron_img.py odkazy`, opraví `aron_img.py odkazy --opravit` (v `data/`, pak znovu `npm run data`).
 - **Svazek do dat:** `python3 -I tools/aron_img.py <apu_id> svazek` (klíč = prvních 8 znaků apu_id → pole `svazek` v zápisu).
 - V ARON jsou i další fondy (sčítání lidu, některé gruntovní knihy, kroniky) – `aron_search.py "Obec" "název fondu"`.
 - Stejnojmenných obcí bývá víc (Vinice u Hořic × Vinice u Velké Jesenice). Výsledky jsou seřazené podle farnosti;
@@ -179,8 +182,8 @@ Adresy u nevyzkoušených portálů ověř při prvním použití (portály se m
 z 25. 8. 2026); nástroje pak skončí hláškou. Do té doby:
 - `bash tools/ahmp_search.sh "Smíchov"` → svazky Sbírky matrik: popis | farnost | (XID, id, počet snímků).
 - `python3 -I tools/ahmp_scan.py <XID> <snímek> pracovni/x.jpg [1] [x0,y0,x1,y1]` → snímek (1 = poloviční rozlišení).
-- Trvalý odkaz `https://katalog.ahmp.cz/pragapublica/permalink?xid=<XID>&scan=<N>` – archiv slibuje, že staré odkazy
-  přesměruje do nového katalogu (zatím neověřeno, jestli i na stejný snímek).
+- Starý tvar odkazu `permalink?xid=<XID>&scan=<N>` (i `katalog.ahmp.cz/...`) archiv od 12. 12. 2026 ve všech případech
+  hlásí oknem „POUŽÍVÁTE ZASTARALÝ ZPŮSOB ODKAZOVÁNÍ!“ – **nepoužívej ho ani pro otevírání, ani do dat** (viz níže).
 
 **Nový Archivní katalog `https://digi.ahmp.cz/pragapublica/`** – stejný software jako ZA Opava (platí tamní postup
 a pasti: `vysledekDetail` přímou adresou, `showZoomifySeparate`, tlačítko „Uložit obrázek“ nefunguje). Nástroje
@@ -193,6 +196,17 @@ v poli „Místo / Lokalita“; ID snímků a entitu zjistíš jako u ZA Opava. 
 zápisu**; celý snímek složí `cache.py z-chromu` (dlaždice z `digi-images.ahmp.cz` drží Chrome jen **1 hodinu** –
 skládej hned po projití stránky). Správnou farnost najdeš podle seznamů na https://www.ahmp.cz/index.html?mid=75
 (vnitřní Praha podle čísla popisného, vnější obvody podle obce); odkazy v nich vedou přímo na svazky.
+- **Odkazy AHMP (nový tvar, ověřeno 12. 12. 2026):** na knihu `https://digi.ahmp.cz/pragapublica/permalink/<UUID knihy>`
+  (UUID knihy = dosavadní `xid`; velikost písmen nech, jak ji dává archiv – u knihy zapsané malými písmeny se
+  velká písmena nepřijala), na snímek `https://digi.ahmp.cz/pragapublica/permalink/<UUID knihy>/<UUID snímku>`
+  (UUID snímku malými písmeny). **UUID snímku se z čísla neodvodí.** Zjistíš ho z DOM stránky knihy: otevři knihu
+  novým odkazem (`permalink/<UUID knihy>`, případně `entityDetail/<UUID knihy>?actualDetailTab=attachmentsImg` až po
+  načtení `permalink/…` v téže relaci, nebo klikni na ikonu „Obrazové přílohy“ `#attachmentsImg`); v prohlížečce je
+  rozbalovací seznam čísel snímků `select[name=imageNumber]` s hodnotami `<pořadí> <uuid snímku>` pro **všechny snímky
+  knihy najednou** (stejné UUID je v odkazu `showZoomifySeparate?imageNumberSeparate=<pořadí>&myEntityUuid=<kniha>&myImageUuid=<uuid>`).
+  Jedno načtení stránky knihy tedy stačí na celý svazek. Tlačítko s řetízkem dává jen odkaz
+  na celou knihu. Staré odkazy v datech převede `python3 -I tools/ahmp_odkaz.py mapa.json data/zaznamy.json … [--zapis]`
+  podle mapy `{xid: {pořadí: uuid}}`; chybí-li kniha či snímek v mapě, odkaz zůstane a nástroj ho vypíše.
 - Pražské matriky 1890–1940 většinou **nemají rejstříky** a farností je mnoho – bez přesného data a farnosti
   (z úmrtí/sňatku nebo od rodiny) je hledání velmi drahé.
 
@@ -227,7 +241,9 @@ svazek, výstup JavaScriptu bez parametrů v Claude in Chrome).
   Složka v cestě (`…/images/0046/…`, `…/NAD-856/dao/images/0701/…`) se liší mezi knihami i uvnitř jedné knihy –
   adresu nikdy neskládej, vždy celou z výstupu.
 - Snímky stahuj nástrojem: `python3 -I tools/soal_zoomify.py "<celá adresa>" 0 pracovni/x.jpg` (0 = plné rozlišení,
-  1 = poloviční, 2 = čtvrtinové na orientaci). Obrázkový server images.soalitomerice.cz neomezuje a cookies nepotřebuje.
+  1 = poloviční, 2 = čtvrtinové na orientaci). Obrázkový server images.soalitomerice.cz cookies nepotřebuje, ale **omezuje**: po sérii snímků bez pauzy vrací 429,
+  jednou i první požadavek hned po vypršení dvouhodinové blokace dostal 503 (blokace pak 8 h) – jak dlouho si server
+  adresu pamatuje, nevíme. Stahovat po jednom snímku s pauzou ≥ 8 s; po vypršení blokace začít jedním snímkem a pak pomalu.
 - **POZOR na blokaci aplikace** (obrázky ne): přijde už po 25–100 rychlých krocích (listování výsledky, Zpět, rychlé
   `fetch`). Ohlásí ji stránka „!“ s **HTTP 200** (asi 116 bajtů) – kontroluj obsah, ne stavový kód. Dotazy jen postupně
   (žádné `Promise.all`), pauza aspoň 3 s, vždy jen jedna smyčka; po blokaci 35 minut nic (další pokusy ji prodlužují).
@@ -474,6 +490,10 @@ A když osoba „chybí“ v očekávaných matrikách (stěhovala se se službo
   – jména **německy** („Johann Nowak“, „Wenzel Dworschak“). Výřez místa: `tools/anno_snap.py <docId> "<dotaz>" pracovni/x.jpg`.
   ALEX a annoshow jsou za Cloudflare – neobcházet.
 - Kramerius NK ČR (české noviny, ročenky, adresáře): `python3 -I tools/kramerius.py 'text_ocr:"Jan Novák" AND datum_begin:[1900 TO 1910]'`.
+  Hledá jen veřejná díla: text neveřejných stran (autorská ochrana, zhruba díla po roce 1925) server nevydá, vrátí 403;
+  brzda tenhle 403 za blokaci nepovažuje a web nezastaví. Kolik neveřejných nálezů se skrylo, nástroj vypíše; `--vse` je
+  ukáže (sloupec `dostupnost`) jen jako seznam – uživatel je otevře v ndk.cz se čtenářským účtem nebo v knihovně.
+  Text (`streams/TEXT_OCR`) stahuj jen u výsledků s `public`.
 - Vojenské schematismy: fulltext na archive.org (např. `militrschematis13kriegoog` = 1850).
 - **Vojáci 1. světové války – seznamy ztrát** (ANNO, plný text): `python3 -I tools/anno.py '"Příjmení Jméno"' 1914 1919 3 --snip --ztraty`
   (jen `vll` Verlustliste, `vlv` abecední rejstřík s číslem seznamu, `nvv` Nachrichten über Verwundete; jiné listy
@@ -495,7 +515,7 @@ Nástroje pro ně hotové nejsou. Postupuj takto a výsledek zapiš do `STAV.md`
 2. **Snímek:** většina prohlížečů má tlačítko ke stažení obrázku – ulož do `pracovni/`. Když ne, podívej se v síťovém
    provozu, odkud se načítají dlaždice/obrázky (IIIF, DeepZoom, Zoomify), a stáhni celý obrázek touto cestou – jednotlivě,
    jen snímky, které čteš, a jen když to archiv nezakazuje (`<portál>/robots.txt`, podmínky užití). Krajní možnost: požádej uživatele, ať snímek uloží a dá do `pracovni/`.
-3. **Trvalý odkaz** na snímek (tlačítko „trvalý odkaz“/permalink, jinak URL svazku + číslo snímku) dej do `odkaz` v zápisu.
+3. **Trvalý odkaz** na snímek (tlačítko „trvalý odkaz“/permalink, jinak URL svazku + číslo snímku; u AHMP viz odstavec „Odkazy AHMP“ výše) dej do `odkaz` v zápisu.
 4. Svazek zapiš přes nástroj: objekt `{"archiv": "SOA Třeboň", "portal": "digi.ceskearchivy.cz",
    "svazek": "N Volary 1784–1820, sign. …", "popis": "obce…", "url": "<odkaz na svazek>"}` napiš do `pracovni/svazek.json`
    a spusť `python3 -I tools/zapis.py svazky <klíč> pracovni/svazek.json` (ručně ani skriptem `svazky.json` neupravuj).

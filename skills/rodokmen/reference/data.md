@@ -27,7 +27,7 @@ P = {
 }
 ```
 - `n` jméno (ženy rodným příjmením), `y` roky pro přehledy (`"* 1895"`, `"1890–1944"`, `"asi 1720–1785"`, `"1680 – před 1740"`,
-  `"† 1940"` když známe jen úmrtí; nic nevíme → `""`).
+  `"† 1940"` když známe jen úmrtí; jen odhad narození `"* asi 1700"`; nic nevíme → `""`). Odhad („asi“) se na webu ukáže jako ≈.
 - `f` fakta: začínají `*` (narození), `×` (sňatek), `†` (úmrtí) nebo jsou volný text (řemeslo, bydliště).
   Názvy obcí ve faktech používá mapa (`mista.json` → `re`).
   Tvar: **`značka datum místo [čp. N], doplněk (poznámka)`** – doplněk vždy **za čárkou**: u sňatku partner
@@ -37,7 +37,8 @@ P = {
   Starší zápisy bez čárky `kontrola.py` vypíše s opravou. Sňatek jmenuje partnera; `kontrola.py` hlásí, když žádný sňatek nejmenuje osobu
   na sousedním čísle (manžel 2k, manželka 2k+1, i přes `SAME`). U `doc` hlásí `čp.`, které není v žádném citovaném
   zápisu (`shrnuti`, přepis) jako číslo domu (`čp. 23`, `No 23`, `N. 23`, `[Dům] 23`, `z Ostřetína 23`; datum, věk ani
-  číslo zápisu, strany či snímku neplatí); číslo převzaté odjinud označ ve faktu zdrojem: `* 1862 Ostřetín čp. 23 (podle stromu)`.
+  číslo zápisu, strany či snímku neplatí); číslo převzaté odjinud označ ve faktu zdrojem: `* 1862 Ostřetín čp. 23 (podle stromu)`; za zdroj platí
+  i pozemková kniha, kronika, kniha či literatura v závorce a citace matriky `(N … pag./str./sn. …)`.
 - `ged`, `uid` – ID osoby v původním stromu (GEDCOM z MyHeritage…) a jeho `_UID`; doplňuje `ged_import.py`
   (`--osoby`, `--ged-id`) nebo `zapis.py ged`, ručně je neměň.
 - `r` klíče zápisů ze `zaznamy.json`; přidávej je `python3 -I tools/zapis.py odkaz <číslo> <klíč> [<klíč> …]` (u `SIDE`

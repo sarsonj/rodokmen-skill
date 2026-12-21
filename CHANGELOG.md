@@ -6,6 +6,32 @@ dá v repozitáři **Watch → Custom → Releases**.
 
 Projekt založený starší verzí Claude sám nabídne aktualizovat (pozná to podle souboru `VERZE`).
 
+## 0.12.4 – 18. 12. 2026
+
+Souhrn oprav, které do skillu přinesli přispěvatelé. Změny ve vytváření webu a v kontrole dat se projeví po aktualizaci
+projektu (Claude ji nabídne sám).
+
+**Nové**
+- Kontrola dat (`kontrola.py`) upozorní na prohozené rodiče (jméno ženy na čísle otce a naopak), osobu zapsanou
+  dvakrát a předka, který by byl svým vlastním předkem. Strom a vějíř na webu jdou do 14. generace (díky ochaloup).
+- Mapa na webu ukazuje jen obce, kde osoba sama žila; kontrola vypíše všechny předky, kterým se obec určit nepodařilo
+  (díky tomas-novak).
+- Export webu je rychlý: po přidání jednoho rámečku se překreslí jen ten snímek, ne stovky velkých skenů (díky kukulich).
+- Tabulky generací na stránce Předci mají stejné sloupce, i na mobilu (díky tomaskuthan).
+- Hledání v Kramerius ukáže jen veřejně dostupná díla; neveřejné nálezy jen spočítá a ukáže je `--vse` (díky dominikvoda).
+- Trvalé odkazy na snímky AHMP v novém tvaru a převod starých odkazů nástrojem `ahmp_odkaz.py` (díky ondrajanak).
+
+**Opravy**
+- Odkaz na snímek ARON otevře správný snímek, ne první (#18, díky dplachetka a ondrajanak); `aron_img.py odkazy --opravit`
+  opraví starší odkazy v projektu.
+- Snímky na čtení a přepis se stahují v plném rozlišení (#119, díky AdamFiser); když nejde stáhnout celý sken, záloha
+  po dlaždicích zůstává poloviční, aby archiv nedostal 4× víc požadavků.
+- Roky „* asi 1700“ na webu už nevypadají jako přesný rok a „* asi 1633 – † 1716“ neztratí úmrtí (#243, díky mosladil).
+- Roky „před 1740“, brzda po čekání na slot a citlivé údaje v hypotézách a deníku (díky tomas-novak).
+- Export GEDCOM nespadne na stromě, kde je stejný předek zapsaný pod dvěma čísly a druhé číslo nemá řádek
+  (díky pavelzbornik).
+- Zamčená verze Vite 8.3.8 proti kritické zranitelnosti (díky MichalTichy).
+
 ## 0.12.3 – 9. 12. 2026
 
 **Nové**

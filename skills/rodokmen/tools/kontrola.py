@@ -5,12 +5,19 @@ Použití: kontrola.py
 Vypíše CHYBY (rozbijí web nebo jsou věcně špatně) a UPOZORNĚNÍ (něco chybí, doplnit).
 Návratový kód 1, pokud jsou chyby.
 """
-import datetime, json, os, re, sys, unicodedata
+import ast, datetime, json, os, re, sys, unicodedata
 if sys.argv[1:2] in (["-h"], ["--help"]):   # nápověda místo pádu
     sys.exit(__doc__.strip())
 for _s in (sys.stdout, sys.stderr):   # UTF-8 výstup i na Windows bez -X utf8 (cp1250 neumí třeba „→“)
     if hasattr(_s, "reconfigure"):
         _s.reconfigure(encoding="utf-8", errors="replace")
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:   # stejná pravidla jako mapa na webu
+    from export_web import vlastni_text, zil_v
+except Exception:   # noqa: BLE001 – starší nebo místně upravený export_web.py (i s chybou při načtení): obce ze všech údajů jako dřív
+    def vlastni_text(fakty, muz): return " ".join(fakty)   # noqa: E704
+    def zil_v(text, rx): return bool(rx.search(text))   # noqa: E704
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
@@ -35,6 +42,62 @@ def slova_obce(fakty):
     return list(dict.fromkeys(OBEC_RE.findall(" ".join(fakty))))[:4]
 
 
+# Křestní jména, u kterých koncovka -a/-e neurčí pohlaví: mužská na -a, ženská bez -a/-e a jména mužská i ženská.
+JMENA_MUZ = {"Ilja", "Kuba", "Honza", "Jura", "Míla", "Jirka", "Sáva", "Toma", "Ota", "Franta", "Jarda", "Fanda", "Tonda",
+             "Vilda", "Uwe", "Luka", "Barnaba", "Kosma"}
+JMENA_ZENA = {"Elisabeth", "Elisabet", "Agnes", "Ruth", "Gertrud", "Edith", "Judith", "Judit", "Miriam", "Ingrid", "Dagmar",
+              "Carmen", "Margareth", "Margit", "Hedwig", "Theres", "Hildegard", "Karin", "Ester", "Esther", "Adelheid",
+              "Brigitt", "Lisbeth", "Elsbeth", "Irmgard", "Mechthild", "Walburg", "Notburg", "Kriemhild", "Beatrix",
+              "Lilith", "Sibyl"}
+JMENA_OBOJI = {"Nikola", "Andrea", "Saša", "Sasa", "Luca", "Mika", "Kim", "Jona", "Elia", "Noa"}   # rozhodne příjmení
+
+
+def vypada_na_zenu(jmeno):
+    """Podle prvního křestního jména (a příjmení na -ová): True žena, False muž, None nejde poznat (zkratka, „N. N.“,
+    „neuveden“, jméno mužské i ženské bez příjmení na -ová, mužské jméno s příjmením na -ová)."""
+    slova = re.sub(r"\(.*?\)", "", jmeno or "").split()
+    if not slova or "neuveden" in jmeno or not slova[0].isalpha() or len(slova[0]) < 2:
+        return None
+    krestni = slova[0]
+    zensky_tvar = len(slova) > 1 and slova[-1].endswith("ová")   # Nováková × Novák
+    if krestni in JMENA_OBOJI:
+        return True if zensky_tvar else None
+    if krestni in JMENA_MUZ:
+        tip = False
+    elif krestni in JMENA_ZENA:
+        tip = True
+    else:
+        tip = krestni[-1] in "aeáé"   # Anna, Marie, Kateřina × Jan, Jiří, Matěj
+    return None if zensky_tvar and not tip else tip   # mužské jméno s příjmením na -ová: nelze rozhodnout
+
+
+def dvojita_cisla(zdroj):
+    """Čísla osob zapsaná v `P = {…}` víckrát (druhý zápis tiše přepíše první); čte se strom Pythonu, ne text."""
+    try:
+        strom = ast.parse(zdroj)
+    except SyntaxError:
+        return []
+    for uzel in strom.body:
+        if isinstance(uzel, ast.Assign) and isinstance(uzel.value, ast.Dict) \
+                and any(isinstance(t, ast.Name) and t.id == "P" for t in uzel.targets):
+            klice = [k.value for k in uzel.value.keys if isinstance(k, ast.Constant) and isinstance(k.value, int)]
+            return sorted({k for k in klice if klice.count(k) > 1})
+    return []
+
+
+# Závorka, která u čp. označuje jiný zdroj než zápis (strom, vyprávění, pozemková kniha, kronika, literatura, PK) nebo
+# cituje matriku „(N 1780 sn. 5)“; obecná „(kniha …)“ ani „(z Hořic str. 3)“ čp. neomluví.
+ZDROJ_CP = re.compile(r"\([^)]*\b(?:strom|vyprávění|rodin)|\((?:podle |dle |z )?(?:pozemkov\w* knih\w*|kronik\w*|literatur\w*|PK\s*\d)", re.I)
+CITACE_MATRIKY = re.compile(r"\([NOZ] \d[^)]*\b(?:pag|str|sn)\.")
+
+
+def je_predek(p, d):
+    """Je číslo p týmž číslem jako d, nebo jeho předkem (Kekuléovo číslo: rodič má číslo děleno dvěma)?"""
+    while d > p:
+        d //= 2
+    return d == p
+
+
 def main():
     err, warn, info = [], [], []
     ns = {}
@@ -43,6 +106,9 @@ def main():
     except Exception as e:  # noqa: BLE001
         sys.exit(f"CHYBA: data/osoby.py nejde načíst: {e}")
     P, SIDE, LINES, SAME = ns.get("P", {}), ns.get("SIDE", []), ns.get("LINES", {}), ns.get("SAME", {})
+    dvoji = dvojita_cisla(open(os.path.join(DATA, "osoby.py"), encoding="utf-8-sig").read())
+    if dvoji:
+        err.append(f"osoba je v data/osoby.py dvakrát (druhý zápis tiše přepíše první): {', '.join(map(str, dvoji))}")
     zaz = jload("zaznamy.json", [])
     svazky, prep, hl = jload("svazky.json", {}), jload("prepisy.json", {}), jload("zvyrazneni.json", {})
     keys = [z.get("klic") for z in zaz]
@@ -59,6 +125,10 @@ def main():
             continue
         if k > 1 and k // 2 not in P and k not in SAME:
             warn.append(f"osoba {k} ({p.get('n')}): v rodokmenu chybí její dítě {k // 2} – je číslo správně?")
+        zena = vypada_na_zenu(p.get("n", "")) if k > 1 else None
+        if zena is not None and zena != (k % 2 == 1):
+            warn.append(f"osoba {k} ({p.get('n')}): sudé číslo je otec, liché matka, ale jméno vypadá na "
+                        f"{'ženu' if zena else 'muže'} – nejsou rodiče prohození?")
         st = p.get("st", "unk")
         if st not in ("doc", "prob", "fam", "mh", "unk"):
             err.append(f"osoba {k}: neznámý stav '{st}'")
@@ -76,7 +146,9 @@ def main():
         if not (s.get("t") or "").strip():
             warn.append(f"boční příbuzný '{s.get('n')}' nemá text (t) – na webu bude jen jméno")
     for a, c in SAME.items():
-        if c not in P:
+        if isinstance(a, int) and isinstance(c, int) and (je_predek(a, c) or je_predek(c, a)):
+            err.append(f"SAME: {a} -> {c}, ale jedno číslo je předkem druhého – osoba by byla svým vlastním předkem")
+        elif c not in P:
             err.append(f"SAME: {a} -> {c}, ale osoba {c} neexistuje")
         elif not P[c].get("n") or P[c]["n"] in ("?",) or P[c]["n"].startswith(("otec neuveden", "matka neuvedena")):
             err.append(f"SAME: {a} -> {c}, ale osoba {c} je zástupná (bez jména) – alias musí ukazovat na skutečnou osobu")
@@ -153,13 +225,25 @@ def main():
             vzory += [re.compile(e.get("re") or re.escape(n))] if "lat" in e else []
         except re.error:   # špatný výraz hlásí kontrola míst níž
             pass
+    muz = lambda k, p: p.get("sex", "M") == "M" if k == 1 else k % 2 == 0   # noqa: E731
+    schvaleno = jload("web.json", {}).get("mapa_bez_obce_schvaleno") or []   # obec v zápisu nejistá
+    if not isinstance(schvaleno, list):
+        err.append("web.json: mapa_bez_obce_schvaleno má být seznam čísel osob, např. [370, 586]")
+        schvaleno = []
+    bez_obce_ok = set()
+    for x in schvaleno:
+        if isinstance(x, int) and not isinstance(x, bool) or isinstance(x, str) and x.isdigit():
+            bez_obce_ok.add(int(x))
+        else:
+            err.append(f"web.json: mapa_bez_obce_schvaleno obsahuje „{x}“ – má to být číslo osoby")
     bez_mista = [k for k, p in sorted(P.items()) if isinstance(k, int) and p.get("st") == "doc" and p.get("f")
-                 and not any(rx.search(" ".join(p["f"])) for rx in vzory)]
-    if bez_mista:   # mapa na webu ukáže jen obce z data/mista.json
-        ukazka = ", ".join(f"{k} {P[k].get('n', '?')}" + (f" [{', '.join(s)}]" if (s := slova_obce(P[k]["f"])) else "")
-                           for k in bez_mista[:3])
-        warn.append(f"mapa: {len(bez_mista)} doložených předků nemá v údajích žádnou obec z data/mista.json (např. {ukazka})"
-                    " – přidej jejich obce: tools/mista.py pridej \"Obec\", pak tools/mista.py")
+                 and k not in bez_obce_ok and not any(zil_v(vlastni_text(p["f"], muz(k, p)), rx) for rx in vzory)]
+    if bez_mista:   # mapa na webu ukáže jen obce z data/mista.json, kde osoba sama žila (ne obec matky, fara…)
+        seznam = ", ".join(f"{k} {P[k].get('n', '?')}" + (f" [{', '.join(s)}]" if (s := slova_obce(P[k]["f"])) else "")
+                           for k in bez_mista)   # všechny – ukázka tří schovala obce, které chyběly
+        warn.append(f"mapa: {len(bez_mista)} doložených předků nemá v údajích žádnou svou obec z data/mista.json ({seznam})"
+                    " – přidej jejich obce: tools/mista.py pridej \"Obec\", pak tools/mista.py; když obec v zápisu"
+                    " nejde určit, přidej číslo osoby do web.json → mapa_bez_obce_schvaleno")
 
     def kmeny(s):   # první 4 písmena slov bez diakritiky; text v závorce se nepočítá
         s = "".join(c for c in unicodedata.normalize("NFD", re.sub(r"\(.*?\)", "", s).lower())
@@ -306,7 +390,7 @@ def main():
         dolozena = set().union(*(cisla_zaz.get(r, set()) | cisla_domu(str(prep.get(r, {}).get("orig", "")))
                                  | cisla_domu(str(prep.get(r, {}).get("cs", ""))) for r in zapisy))
         fakta = [f for f in p.get("f", []) if isinstance(f, str)   # „(podle stromu)“, „(z vyprávění)“ = zdroj označený
-                 and not re.search(r"\([^)]*\b(?:strom|vyprávění|rodin)", f, re.I)]
+                 and not ZDROJ_CP.search(f) and not CITACE_MATRIKY.search(f)]
         for c in sorted(set(re.findall(r"čp\.\s*(\d+)", " ".join(fakta))) - dolozena, key=int):
             warn.append(f"osoba {k} ({p.get('n')}): čp. {c} není v žádném citovaném zápisu – ověřit, "
                         "nebo označit zdroj (strom, vyprávění)")
@@ -361,10 +445,33 @@ def main():
         if os.path.exists(os.path.join(DATA, f)):
             obsah = open(os.path.join(DATA, f), encoding="utf-8-sig").read()
             texty += [(f, odst) for odst in re.split(r"\n\s*\n|\n(?=#)", obsah)]   # odstavce i oddíly „## …“
+    # na web jdou i hypotézy (stránky rodů) a deník
+    for h in ns.get("HYPOTEZY", []):   # web ukazuje nadpis, text i položky „jméno – text“ (chybnou položku hlásí kontrola výš)
+        if isinstance(h, dict):
+            polozky = " ".join(f"{x[0]} {x[1]}" for x in h.get("polozky", [])
+                               if isinstance(x, (tuple, list)) and len(x) == 2 and all(isinstance(y, str) for y in x))
+            texty.append((f"hypotéza {h.get('nadpis', '')}", f"{h.get('nadpis', '')} {h.get('text', '')} {polozky}"))
+    log = os.path.join(DATA, "research_log.md")
+    if os.path.exists(log):   # na web jde celý soubor; v řádku tabulky bez sloupců č. a datum (datum hledání není rok události)
+        for n, l in enumerate(open(log, encoding="utf-8-sig"), 1):
+            m = re.match(r"^\|\s*(\d+)\s*\|[^|]*\|(.*)$", l)
+            texty.append((f"deník ř. {m.group(1)}" if m else f"deník (řádek {n} souboru)", m.group(2) if m else l))
+    for i in ns.get("ISSUES", []):   # „Co hledáme“ bere štítek stavu z textu před dvojtečkou
+        if isinstance(i, str):
+            nazev, t = i, i
+        elif isinstance(i, (tuple, list)) and len(i) == 2 and all(isinstance(y, str) for y in i):
+            nazev, t = i
+        else:
+            continue   # chybný záznam už hlásí kontrola výš
+        if t and not re.match(r"(Otevřené|Částečně vyřešeno|Vyřešeno|Hypotéza):", t):
+            warn.append(f"ISSUES: „{nazev[:60]}“ – text nezačíná stavem (Otevřené: / "
+                        "Částečně vyřešeno: / Vyřešeno: / Hypotéza:), na webu bude bez štítku")
     for kde, text in texty:
-        if not recent(text):
+        denik = kde.startswith("deník")   # řádek deníku míchá roky z různých století – rozhoduje jen okolí nálezu
+        if not denik and not recent(text):
             continue
-        m = next((m for m in citlive.finditer(text) if not schvalene(text, m) and not popreno(text, m)), None)
+        m = next((m for m in citlive.finditer(text) if not schvalene(text, m) and not popreno(text, m)
+                  and (not denik or recent(text[max(0, m.start() - 80):m.end() + 80]))), None)
         if m:
             warn.append(f"CITLIVÉ ({kde}): „…{text[max(0, m.start() - 40):m.end() + 40].strip()}…“ – jde na web; "
                         f"zeptej se uživatele, jestli to tam smí být (reference/soukromi.md); když ano, "
