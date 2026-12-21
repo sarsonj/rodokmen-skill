@@ -30,7 +30,8 @@ def spust(*argv):
         dotazy.append(q)
         n = 7 if "dostupnost:public" in q else 10
         doc = {"PID": "uuid:1", "root_title": "Kniha", "datum_str": "1907", "details": ["1"], "dostupnost": "public"}
-        return Odpoved(json.dumps({"response": {"numFound": n, "docs": [doc]}, "highlighting": {}}).encode())
+        docs = [doc] if n == 7 else [doc, dict(doc, PID="uuid:2", dostupnost="private")]
+        return Odpoved(json.dumps({"response": {"numFound": n, "docs": docs}, "highlighting": {}}).encode())
 
     puvodni, sys.argv = urllib.request.urlopen, [NASTROJ, *argv]
     urllib.request.urlopen = urlopen
@@ -47,14 +48,11 @@ def spust(*argv):
 
 
 vystup, dotazy, kod = spust('text_ocr:"Holice" OR text_ocr:"Novák"')
-check("výchozí dotaz: jen veřejná díla a původní dotaz v závorce (OR nepřebije filtr)",
-      dotazy[0] == '(text_ocr:"Holice" OR text_ocr:"Novák") AND fedora.model:page AND dostupnost:public', dotazy)
-check("výchozí: vypíše počet skrytých neveřejných nálezů", "found 7" in vystup and "skryto 3 neveřejných nálezů" in vystup, vystup)
-vystup, dotazy, kod = spust('text_ocr:"Holice"', "5", "--vse")
-check("--vse: bez filtru dostupnosti a bez zprávy o skrytých", len(dotazy) == 1 and "dostupnost:public" not in dotazy[0]
-      and "found 10" in vystup and "skryto" not in vystup, (dotazy, vystup))
-vystup, dotazy, kod = spust('text_ocr:"Holice"', "--vše")
+check("výchozí: jediný dotaz bez filtru, původní dotaz v závorce", dotazy == ['(text_ocr:"Holice" OR text_ocr:"Novák") AND fedora.model:page'], dotazy)
+check("výchozí: neveřejné dílo je ve výpisu označené, veřejné ne", "uuid:2 | NEVEŘEJNÉ (private)" in vystup and "uuid:1 | public" in vystup, vystup)
+vystup, dotazy, kod = spust('text_ocr:"Holice"', "5", "--verejna")
+check("--verejna: jen veřejná díla, jediný dotaz", len(dotazy) == 1 and dotazy[0].endswith("AND dostupnost:public")
+      and "found 7" in vystup and "NEVEŘEJNÉ" not in vystup, (dotazy, vystup))
+vystup, dotazy, kod = spust('text_ocr:"Holice"', "--veřejná")
 check("neznámá volba ukončí program s použitím a nic nehledá", kod != 0 and not dotazy and "Usage" in vystup, (kod, dotazy, vystup))
-vystup, dotazy, kod = spust("--vse")
-check("--vse na místě dotazu se bere jako dotaz, ne jako volba", len(dotazy) >= 1 and dotazy[0].startswith("(--vse)") and "dostupnost:public" in dotazy[0], dotazy)
 sys.exit(0 if all(V) else 1)

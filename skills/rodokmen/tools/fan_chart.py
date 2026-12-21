@@ -25,11 +25,14 @@ exec(open(os.path.join(ROOT, "data", "osoby.py"), encoding="utf-8-sig").read(), 
 P, LINES = ns["P"], ns.get("LINES", {})
 WEBCFG = json.load(open(os.path.join(ROOT, "data", "web.json"), encoding="utf-8-sig")) if os.path.exists(os.path.join(ROOT, "data", "web.json")) else {}
 
-W, H = (5200, 5200) if WEB else (4600, 5650)
-CX, CY = (2600, 2600) if WEB else (W / 2, 2760)
+# Web lze přibližovat – má i generace 11–13 v tenkých prstencích s drobným písmem. Větší plátno jen když takové předky
+# známe, jinak by se menší rodokmen zbytečně zmenšil.
+HLUBOKY = WEB and any(isinstance(k, int) and k >= 2 ** 11 for k in P)
+W, H = ((5200, 5200) if HLUBOKY else (4520, 4520)) if WEB else (4600, 5650)
+CX, CY = (W / 2, 2760) if not WEB else (W // 2, H // 2)
 RINGS = [(0, 240), (240, 440), (440, 650), (650, 880), (880, 1100), (1100, 1380),
          (1380, 1640), (1640, 1870), (1870, 2010), (2010, 2130), (2130, 2240)]
-if WEB:   # web lze přibližovat – generace 11–13 v tenkých prstencích s drobným písmem
+if HLUBOKY:
     RINGS += [(2240, 2370), (2370, 2480), (2480, 2580)]
 BASE = {8: "#EFB45F", 9: "#F09A78", 10: "#E58AA6", 11: "#B99AE0",
         12: "#86B8E8", 13: "#6FCBB9", 14: "#9CD17A", 15: "#D3D46A"}

@@ -9,11 +9,11 @@ import { Content as Dotazy } from '../generated/dotazy.md';
   <h2>Otevřené otázky</h2>
   <div class="grid2">
     {issues.filter((i) => !i.text.startsWith('Vyřešeno')).map((i) => {
-      const m = i.text.match(/^(Otevřené|Částečně vyřešeno|Hypotéza): */);
+      const m = i.text.match(/^(Otevřené|Částečně vyřešeno|Hypotéza)(\s*\([^)]*\))?: */);
       return (
         <div class="card">
           <h3>{i.title}</h3>
-          <p class="small">{m && <span class={`chip ${m[1] === 'Otevřené' ? 'st-unk' : m[1] === 'Hypotéza' ? 'st-prob' : 'st-fam'}`}>{m[1]}</span>} {m ? i.text.slice(m[0].length) : i.text}</p>
+          <p class="small">{m && <span class={`chip ${m[1] === 'Otevřené' ? 'st-unk' : m[1] === 'Hypotéza' ? 'st-prob' : 'st-fam'}`}>{m[1]}{m[2]}</span>} {m ? i.text.slice(m[0].length) : i.text}</p>
         </div>
       );
     })}

@@ -17,7 +17,7 @@ try:   # stejná pravidla jako mapa na webu
     from export_web import vlastni_text, zil_v
 except Exception:   # noqa: BLE001 – starší nebo místně upravený export_web.py (i s chybou při načtení): obce ze všech údajů jako dřív
     def vlastni_text(fakty, muz): return " ".join(fakty)   # noqa: E704
-    def zil_v(text, rx): return bool(rx.search(text))   # noqa: E704
+    def zil_v(text, rx, fary=False): return bool(rx.search(text))   # noqa: E704
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
@@ -226,6 +226,7 @@ def main():
         except re.error:   # špatný výraz hlásí kontrola míst níž
             pass
     muz = lambda k, p: p.get("sex", "M") == "M" if k == 1 else k % 2 == 0   # noqa: E731
+    fary = jload("web.json", {}).get("mapa_fary") is True   # stejná volba jako v export_web.py
     schvaleno = jload("web.json", {}).get("mapa_bez_obce_schvaleno") or []   # obec v zápisu nejistá
     if not isinstance(schvaleno, list):
         err.append("web.json: mapa_bez_obce_schvaleno má být seznam čísel osob, např. [370, 586]")
@@ -237,7 +238,7 @@ def main():
         else:
             err.append(f"web.json: mapa_bez_obce_schvaleno obsahuje „{x}“ – má to být číslo osoby")
     bez_mista = [k for k, p in sorted(P.items()) if isinstance(k, int) and p.get("st") == "doc" and p.get("f")
-                 and k not in bez_obce_ok and not any(zil_v(vlastni_text(p["f"], muz(k, p)), rx) for rx in vzory)]
+                 and k not in bez_obce_ok and not any(zil_v(vlastni_text(p["f"], muz(k, p)), rx, fary) for rx in vzory)]
     if bez_mista:   # mapa na webu ukáže jen obce z data/mista.json, kde osoba sama žila (ne obec matky, fara…)
         seznam = ", ".join(f"{k} {P[k].get('n', '?')}" + (f" [{', '.join(s)}]" if (s := slova_obce(P[k]["f"])) else "")
                            for k in bez_mista)   # všechny – ukázka tří schovala obce, které chyběly
@@ -463,7 +464,7 @@ def main():
             nazev, t = i
         else:
             continue   # chybný záznam už hlásí kontrola výš
-        if t and not re.match(r"(Otevřené|Částečně vyřešeno|Vyřešeno|Hypotéza):", t):
+        if t and not re.match(r"(Otevřené|Částečně vyřešeno|Vyřešeno|Hypotéza)(\s*\([^)]*\))?:", t):
             warn.append(f"ISSUES: „{nazev[:60]}“ – text nezačíná stavem (Otevřené: / "
                         "Částečně vyřešeno: / Vyřešeno: / Hypotéza:), na webu bude bez štítku")
     for kde, text in texty:

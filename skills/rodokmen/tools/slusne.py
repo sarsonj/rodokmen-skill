@@ -205,7 +205,14 @@ def _uloz(path, data):
     tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f)
-    os.replace(tmp, path)   # atomicky – souběžné procesy nikdy nenačtou rozepsaný soubor
+    for pokus in range(40):   # atomicky – souběžné procesy nikdy nenačtou rozepsaný soubor
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:   # Windows: stav má právě otevřený proces, který ho čte bez zámku (pockej po čekání)
+            if pokus == 39:
+                raise
+            time.sleep(0.025)
 
 
 def _cas(t):
@@ -265,8 +272,9 @@ def pockej(url_nebo_host, obrazek=None):
         _uloz(path, st)
     if slot > ted:
         time.sleep(slot - ted)
-        with _Zamek(path + ".lock"):   # během čekání mohl web zastavit jiný proces nebo vlákno
-            st = _nacti(path)
+        # Během čekání mohl web zastavit jiný proces nebo vlákno. Čte se bez zámku (zápis je atomický): zámek by na Windows
+        # čekal i celou vteřinu, dotaz by odešel pozdě a sešel se s dalším, který odchází včas.
+        st = _nacti(path)
         if st.get("stop", 0) > time.time():
             _ohlas(skupina, st)
             raise Zastaveno(KOD)

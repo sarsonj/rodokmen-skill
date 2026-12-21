@@ -64,6 +64,37 @@ except sl.Zastaveno:
 t.join(10)
 ok("brzda: zastavení během čekání na slot", vysledek == ["zastaven"], f"druhý dotaz: {vysledek}")
 
+# po čekání se stav čte bez zámku: držený zámek (na Windows čekání až 1 s) nesmí dotaz zdržet
+sl2 = "www.portafontium.eu"
+sl.pockej(sl2, obrazek=False)
+konec = []
+t = threading.Thread(target=lambda: (sl.pockej(sl2, obrazek=False), konec.append(time.time())))
+zacatek = time.time()
+t.start()
+time.sleep(0.3)   # rezervace slotu už proběhla
+with sl._Zamek(sl._cesta(sl._skupina(sl2)[0]) + ".lock"):
+    t.join(15)
+    ok("brzda: držený zámek po čekání dotaz nezdrží", bool(konec), "dotaz čekal na zámek")
+t.join(15)
+# zápis stavu přežije krátké PermissionError (Windows: soubor má otevřený čtenář)
+puvodni, pokusy = sl.os.replace, []
+
+
+def replace(a, b):
+    pokusy.append(1)
+    if len(pokusy) < 3:
+        raise PermissionError("obsazeno")
+    return puvodni(a, b)
+
+
+sl.os.replace = replace
+try:
+    cesta = os.path.join(os.environ["SLUSNE_STAV"], "zkouska.json")
+    sl._uloz(cesta, {"a": 1})
+finally:
+    sl.os.replace = puvodni
+ok("brzda: zápis stavu zopakuje obsazený soubor", sl._nacti(cesta) == {"a": 1} and len(pokusy) == 3, pokusy)
+
 # 3) kontrola: citlivé slovo v hypotéze a v deníku, ISSUES bez stavu
 d = tempfile.mkdtemp(prefix="drobne_kontrola_")
 try:
@@ -74,7 +105,7 @@ try:
     P = {1: dict(n="Petr Novák", st="doc", f=["* 1990"])}
     with open(os.path.join(d, "data", "osoby.py"), "w", encoding="utf-8") as f:
         f.write(f"P = {P!r}\n"
-                "ISSUES = [('Kde se narodil Jan?', 'Hledáme křest v Hořicích.'), ('Otec Anny', 'Otevřené: nevíme.')]\n"
+                "ISSUES = [('Kde se narodil Jan?', 'Hledáme křest v Hořicích.'), ('Otec Anny', 'Otevřené: nevíme.'), ('Matka Anny', 'Otevřené (12. 11. 2026): nevíme.')]\n"
                 "HYPOTEZY = [dict(nadpis='Rozvod 1975', text='Anna se v roce 1975 rozvedla a odstěhovala.')]\n")
     with open(os.path.join(d, "data", "research_log.md"), "w", encoding="utf-8") as f:
         f.write("| # | datum | zdroj | rozsah | hledáno | výsledek | citace |\n|---|---|---|---|---|---|---|\n"
@@ -87,6 +118,7 @@ try:
     ok("kontrola: CITLIVÉ v deníku u nedávného roku", "CITLIVÉ (deník ř. 2)" in out, out)
     ok("kontrola: deník – starý zápis citlivý není", "CITLIVÉ (deník ř. 1)" not in out, out)
     ok("kontrola: ISSUES bez stavu", "ISSUES: „Kde se narodil Jan?“" in out and "„Otec Anny“" not in out, out)
+    ok("kontrola: ISSUES se stavem a datem v závorce je v pořádku", "„Matka Anny“" not in out, out)
     # chybné záznamy nesmí kontrolu shodit; citlivé slovo v položce hypotézy a v těsně zapsaném řádku deníku se zachytí
     with open(os.path.join(d, "data", "osoby.py"), "w", encoding="utf-8") as f:
         f.write(f"P = {P!r}\n"
