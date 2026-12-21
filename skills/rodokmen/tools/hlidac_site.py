@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hlídač síťových příkazů (volitelný hook PreToolUse v .claude/settings.json projektu).
+"""Hlídač síťových příkazů (volitelný hook PreToolUse v .claude/settings.json a .devin/hooks.v1.json projektu).
 
 Zapíná se příkazem `novy_projekt.py <projekt> --hlidac`, vypíná `--bez-hlidace`.
 Než Claude spustí příkaz v Bash nebo PowerShellu, hlídač zkontroluje, jestli nejde na web archivu mimo brzdu
@@ -105,12 +105,13 @@ def python_kod(cmd, od):
 
 def posoudit(tool, cmd, cwd, url=""):
     """Vrátí důvod zamítnutí, nebo None (pustit)."""
-    if tool == "WebFetch":
+    if tool in ("WebFetch", "webfetch"):   # Claude, resp. Devin
         m = URL.match(url.strip())
         return f"WebFetch na web archivu ({m.group(1)})" if m and archiv(m.group(1)) else None
-    if tool == "Monitor":   # spouští příkaz v bashi stejně jako Bash
+    ps = tool in ("PowerShell", "exec")   # "exec" (Devin) může na Windows bez Git Bashe jet v PowerShellu
+    if tool in ("Monitor", "exec"):   # Monitor spouští v bashi jako Bash; "exec" je shellový nástroj Devinu
         tool = "Bash"
-    if tool == "PowerShell":
+    if ps:
         if PS.search(cmd) and "slusne.py" not in cmd and not jen_volne(cmd):
             return "PowerShell stahuje z webu mimo brzdu"
         tool = "Bash"   # python a curl.exe v PowerShellu posoudit stejně
@@ -155,14 +156,15 @@ def main():
         tool = vstup.get("tool_name", "")
         ti = vstup.get("tool_input") or {}
         cmd = ti.get("command", "") or ""
-        duvod = posoudit(tool, cmd, vstup.get("cwd") or os.getcwd(), ti.get("url", "") or "")
+        duvod = posoudit(tool, cmd, vstup.get("cwd") or os.getcwd(), ti.get("url", "") or "")   # payload Devinu "cwd" nemusí mít
     except Exception:          # rozbitý hlídač příkaz pustí
         return 0
-    if duvod:
-        print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse", "permissionDecision": "deny",
-            "permissionDecisionReason": f"Hlídač sítě: {duvod}.\n{RADA_WEBFETCH if tool == 'WebFetch' else RADA}"}}))
-        # json.dumps píše \uXXXX: čeština projde i v cp1250
+    if duvod:   # oba formáty: Claude Code čte "permissionDecision" v hookSpecificOutput, Devin "decision"/"reason"
+        zprava = f"Hlídač sítě: {duvod}.\n{RADA_WEBFETCH if tool in ('WebFetch', 'webfetch') else RADA}"
+        print(json.dumps({"decision": "block", "reason": zprava,
+                          "hookSpecificOutput": {
+                              "hookEventName": "PreToolUse", "permissionDecision": "deny",
+                              "permissionDecisionReason": zprava}}))   # \uXXXX: čeština projde i v cp1250
     return 0
 
 
