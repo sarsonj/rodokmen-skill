@@ -145,6 +145,20 @@ def main():
                 err.append(f"boční příbuzný '{s.get('n')}' cituje neexistující zápis '{r}'")
         if not (s.get("t") or "").strip():
             warn.append(f"boční příbuzný '{s.get('n')}' nemá text (t) – na webu bude jen jméno")
+    # vztahy pro stránku Strom (id / v / koho / rodice, viz reference/data.md)
+    side_ids = [s["id"] for s in SIDE if s.get("id")]
+    for i in sorted({i for i in side_ids if side_ids.count(i) > 1}):
+        err.append(f"boční příbuzní: id '{i}' je víckrát – musí být jedinečné (Strom by je slil)")
+    for s in SIDE:
+        n = s.get("n")
+        if s.get("v") not in (None, "sour", "manz", "dite"):
+            warn.append(f"boční příbuzný '{n}': neznámý vztah v='{s.get('v')}' – Strom zná sour (výchozí), manz, dite")
+        if s.get("koho") and s["koho"] not in side_ids:
+            err.append(f"boční příbuzný '{n}': koho='{s['koho']}' – takové id v SIDE není")
+        if s.get("rodice") not in (None, "otec", "matka"):
+            warn.append(f"boční příbuzný '{n}': rodice='{s.get('rodice')}' – jen 'otec' nebo 'matka'")
+        if not s.get("id") and any(s.get(x) for x in ("v", "koho", "rodice")):
+            warn.append(f"boční příbuzný '{n}' má vztah pro Strom, ale chybí mu id – do Stromu se nenakreslí")
     for a, c in SAME.items():
         if isinstance(a, int) and isinstance(c, int) and (je_predek(a, c) or je_predek(c, a)):
             err.append(f"SAME: {a} -> {c}, ale jedno číslo je předkem druhého – osoba by byla svým vlastním předkem")
