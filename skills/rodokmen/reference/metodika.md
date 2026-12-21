@@ -110,9 +110,8 @@ z nich brát snímky: `portaly.md`, formát dat: `data.md`.
   (Kriegsarchiv uvádí totéž), starší ročníky ve Vídni (Kriegsarchiv, asi 1820–1864 i na mikrofilmech FamilySearch),
   **ročníky 1887–1898 z velké části skartované** – tam hledej v seznamech ztrát a matrikách.
 - **Nalezenec:** záznamy nalezince → fara kojné. Spojuje číslo nalezince.
-- **Sourozenci a dům po konci veřejných matrik (po ~1900–1910):** sčítání lidu 1900, 1910, 1921 (Morava a Slezsko
-  na FamilySearch, `portaly.md`; Slovensko 1930/1940 na Slovakianě) ukáže celé domácnosti s čp., povoláním
-  a dětmi, i když křty online nejsou.
+- **Sourozenci a dům po konci veřejných matrik (po ~1900–1910):** sčítání lidu – Morava a Slezsko na FamilySearch
+  (`portaly.md`), Slovensko 1930/1940 na Slovakianě.
 - **Zápis 20. století ještě neveřejný:** matriční úřad (ČR: zápisy starší lhůty kdokoli, mladší rodina; SK: jen
   rodina), Standesamt (DE, AT),
   kartotéka HOK (sudetští Němci), policejní přihlášky. Do `archivni_dotazy.md`.

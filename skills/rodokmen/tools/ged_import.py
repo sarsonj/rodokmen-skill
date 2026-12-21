@@ -320,11 +320,11 @@ def main():
     if as_py:
         print("}")
         return
-    print("\nFRONTA ZÁPISŮ (nejmladší známá událost s místem; lhůty pro archiv: narození 100, sňatky 75, úmrtí 30 let):")
+    print("\nFRONTA ZÁPISŮ (nejmladší známá událost s místem; lhůty pro archiv: narození 100, sňatky a úmrtí 75 let):")
     now = datetime.date.today().year
     for k, n, what, d, p in queue:
         y = year(d)
-        limit = {"úmrtí": 30, "sňatek": 75}.get(what, 100)
+        limit = {"úmrtí": 75, "sňatek": 75}.get(what, 100)
         where = "" if not y else ("  → matriky online" if now - y > limit else "  → zatím jen matriční úřad (lhůta)")
         print(f"  {k:>4} {n}: {what} {d} {p}".rstrip() + where)
 

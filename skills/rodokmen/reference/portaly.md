@@ -56,20 +56,12 @@ Adresy u nevyzkoušených portálů ověř při prvním použití (portály se m
   stránkami, výslovným krokem čekání (SKILL.md, Šetrně k archivům), jen stránky, které čteš, žádní pomocníci; záložku
   NÁHLEDY (asi 15 miniatur naráz) otevírej jen výjimečně. Bez prohlížeče ať pošle snímky
   obrazovky uživatel.
-- **Čti vždy v přiblížení.** Úvodní pohled (zoom ~25 %) je na rukopis málo: jména, čísla domů i data se čtou chybně
-  a „v knize nic není“ z něj neplatí. Odkaz s parametry otevře snímek rovnou přiblížený (bez JS úryvku níže):
-  `https://digi.ceskearchivy.cz/<kniha>/<snímek>/<x>/<y>/<zoom>/0` (x, y = střed pohledu v px snímku, celý snímek
-  je asi 4550 × 3350 px; zoom v %). Po načtení počkej asi 4 s, než se dlaždice doostří, teprve pak čti (to je čekání na obraz; 10 s mezi dvěma načteními
-  z SKILL.md, Šetrně k archivům, platí dál).
-  Pohledy: **strana** ~45–55 % (levá strana `…/1300/1000/45/0`, další řady `y` ≈ 2200; kurent, jména i čísla domů
-  jsou čitelné), **jeden zápis** 80–100 % (ověření příjmení matky, čísel domů, okrajových poznámek).
-  Čti přiblíženou oblast obrazovky v plném rozlišení (ne snímek celého okna) a ten ulož jako zdroj výřezu. Úsek
-  prošlý jen v malém zvětšení zapiš do deníku jako nespolehlivý, ne jako „prošlé s dokladem“, a do `odkaz` dej adresu
-  s přiblížením na zápis.
-- **Varování archivu „Příliš mnoho požadavků – Listujete příliš rychle, varování 1 z 5“** se objevilo po sérii
-  osmi přiblížených pohledů s odstupem asi 4 s (příliš rychlý postup, ne chyba). Je to výstraha před blokací: hned
-  přestaň, zapiš ji brzdě (`slusne.py zastav digi.ceskearchivy.cz "varování v prohlížeči"`), řekni to uživateli
-  a na tomto archivu ten den nepokračuj. Neobcházej to. Dopředu drž tempo: nejvýš jeden snímek (2 pohledy) za ~20 s.
+- **Čti vždy v přiblížení**, z úvodního pohledu (~25 %) se rukopis čte chybně a „v knize nic není“ z něj neplatí. Snímek
+  rovnou přiblížený: `https://digi.ceskearchivy.cz/<kniha>/<snímek>/<x>/<y>/<zoom>/0` (x, y = střed pohledu v px, celý
+  snímek asi 4550 × 3350; levá strana `…/1300/1000/45/0`, další řady `y` ≈ 2200). Strana 45–55 %, jeden zápis 80–100 %.
+  Počkej asi 4 s na doostření. Tuto adresu dej i do `odkaz`.
+- **Tempo: nejvýš jeden snímek (2 pohledy) za ~20 s.** Po osmi pohledech po 4 s přišlo „Příliš mnoho požadavků, varování
+  1 z 5“ – co s ním, je v SKILL.md → Šetrně k archivům.
 - **Podmínky archivu (listopad 2026):** při otevření knihy vyskočí „Podmínky použití“ (totéž v Nápovědě, kap. 2,
   `https://digi.ceskearchivy.cz/help/2`), které upřesňují podmínky využití AI. Správce skillu je vykládá tak, že
   omezují **stahování snímků** (skripty, dlaždice, `fetch`, export za uživatele), ne čtení v prohlížeči a snímek
@@ -186,10 +178,8 @@ Adresy u nevyzkoušených portálů ověř při prvním použití (portály se m
   3. Jiný náhled nebo výřez z uloženého snímku bez sítě: `python3 -I tools/ebadatelna.py snimek <matrikaId> <snímek>
      pracovni/x.jpg [nahled] [x0,y0,x1,y1]` (archiválie `a-snimek`), dál `vyrez.py` jako u jiných archivů.
   Bez Playwrightu (Claude in Chrome neumí výsledek uložit do souboru) ať snímek uloží uživatel (snímek obrazovky).
-- **Rejstříky hledej i vedle knihy:** samostatné knihy rejstříků leží pod sousedními `matrikaId` a v seznamu knih
-  snadno zaniknou (popis „kniha obsahuje jen rejstřík“, pole „Narození / index“) – před listováním knihy bez rejstříku
-  projdi popisy `matrikaId` ±5. Rejstřík bývá rozdělený na části (písmeno B 1784–1819, pak znovu B 1820–1880); projdi
-  všechny, než napíšeš „není“. Rejstříky uvádějí i roky, pro které kniha online ještě není.
+- **Rejstříky hledej i vedle knihy:** bývají samostatně pod sousedními `matrikaId` (projdi popisy ±5) a rozdělené na víc
+  částí (B 1784–1819, B 1820–1880); projdi všechny, než napíšeš „není“.
 - Starší snímky bývají z mikrofilmu nebo silně vybledlé – výřez dělej s `--kontrast` (`vyrez.py`, `overit.py`;
   viz `matriky.md`, Čtení písma) a poznamenej to v přepisu.
 - Svazek do `svazky.json` přes `zapis.py` (Ostatní portály, krok 4, klíč `ebad_<matrikaId>`, archiválie `ebad_a_<id>`).
@@ -492,34 +482,17 @@ svazek, výstup JavaScriptu bez parametrů v Claude in Chrome).
   (nebo ho se souhlasem stáhneš ty) – soubor přijde do `~/Downloads` jako `<id snímku>.jpg`, chvíli může mít
   příponu `.tmp`. Přesuň **jen soubor s očekávaným názvem**, nikdy „nejnovější soubor ve Stažených“ (je tam i cizí).
   Žádné vlastní přijímače na localhostu ani jiné obcházení ochran prohlížeče.
-- **Vestavěný prohlížeč aplikace Claude** (desktop, i z cloudového vlákna propojeného s počítačem): FamilySearch
-  v něm funguje, když se uživatel v panelu jednou přihlásí (přihlášení vydrží dny). Vyzkoušeno 11/2026:
-  - **Vypršené přihlášení** se nehlásí chybou: `$dist` vrací 403, `personas` s filtrem sbírky 401 a bez filtru 200,
-    ale jen sčítání USA 1950. Před větším hledáním ověř, že na stránce není „SIGN IN“, a případně požádej uživatele.
-  - `personas` jde volat obyčejným `fetch` ze stránky FS (cookie stačí). Hlavičku s tokenem z cookie si nevyráběj –
-    bezpečnostní kontrola nástrojů to správně zablokuje; výsledky pak čti z tabulky stránky hledání.
-  - Snímek: když `fetch` na `$dist` vrátí 401 (stránka je přitom přihlášená), funguje `new Image()` se `src` na `$dist`,
-    `await img.decode()` a `drawImage` do plátna přes celé okno; plátno je „tainted“, pro snímek obrazovky to nevadí.
-    Uložit snímek do souboru tudy nejde – zápis pak ulož bez výřezu a výřez doplň později (Playwright, Download).
-  - **Jeden snímek obrazovky na stránku matriky:** do plátna slož vedle sebe jen sloupce datum + jméno + rodiče
-    z horní a dolní půlky stránky. Snímek obrazovky skrytého panelu bývá napoprvé starý nebo nedokreslený – po změně
-    obsahu počkej 1–2 s a udělej dva (první zahoď). Při velkém plátně (přes 4000 px) to brzdí, zmenši ho na ~1600 px.
-  - Přehled knihy bez prohlížeče FS: dlaždice `…/deepzoomcloud/dz/v1/<ark>/image_files/<úroveň>/<x>_<y>.jpg`
-    (256 px; úroveň 8 ≈ náhled, 10 ≈ celá dvojstrana, 11–12 ke čtení) vložené jako `<img>`. Hlavičky mnoha snímků
-    vedle sebe rychle najdou rok nebo čp. Film předtím jednou otevři v prohlížeči FS. Tempo jako výše (429).
-- **Index:** příjmení bývají silně zkomolená (Novák/Nowak/Nowacsek, Kolář → Kolá). Sourozence hledej přes
-  rodiče (`q.motherSurname`, `q.fatherGivenName`) bez příjmení dítěte, nebo se zástupným znakem
-  (`q.givenName=Franciscus&q.surname=Nov*`) s rozsahem let a bez místa. Rodiče ve výsledku hned ukážou, zda jde o naši rodinu.
-- **Katalog přeceňuje i plete:** rozsah let v názvu nemusí na filmu být (sňatky „1742–1912“ na filmu až od 1826),
-  na konci filmu bývají jiné fary a stejnojmenné obce se pletou („<Obec>, census“ byla stejnojmenná obec v jiném okrese). Před hledáním
-  projdi film po desítkách snímků (karty „ITEM“) a zkontroluj úvodní list (okres). Knihy po ~1910 hlásí „Snímek
-  s omezeným přístupem“ – online nejsou. Slovenské filmy mívají vzadu knihu biřmovaných s věkem a rodiči.
-- **Sčítání lidu Moravy a Slezska** (ZA Opava; katalog „<Obec>, census, 1857–1946“, sbírka Czech Republic Census)
-  jsou na FamilySearch po obcích 1857, 1869, 1880, 1890, 1900, 1910, 1921 – neindexované, ale volně ke čtení.
-  Po konci veřejných matrik (asi 1910) jsou nejlepší cestou k **sourozencům, číslu domu a povolání**: kdo v domě
-  bydlel, kdo byl na výměnku, u koho žily děti, když rodiče odešli. Na dům připadají 2–4 snímky; číslo domu je
-  na obálce domu (1910, i se jménem majitele) nebo vpravo nahoře na seznamu osob. Nejdřív si udělej mapu
-  „snímek → čp.“ z výřezů záhlaví, pak čti jen domy, které potřebuješ. Data narození se od matrik liší o dny.
+- **Vestavěný prohlížeč aplikace Claude** funguje také, když se v něm uživatel jednou přihlásí. Vypršené přihlášení se
+  nehlásí chybou (`$dist` 403, `personas` bez filtru jen sčítání USA 1950) – ověř, že na stránce není „SIGN IN“.
+- **Když snímek nejde načíst (401, 403), neobcházej to:** ať ho uživatel stáhne tlačítkem Download, nebo ho přečti
+  z obrazovky a výřez doplň později.
+- **Index:** příjmení bývají silně zkomolená (Novák/Nowak/Nowacsek). Hledej přes rodiče (`q.motherSurname`,
+  `q.fatherGivenName`) bez příjmení dítěte, nebo se zástupným znakem (`q.surname=Nov*`), s rozsahem let a bez místa.
+- **Katalog přeceňuje roky a plete stejnojmenné obce:** nejdřív projdi film po desítkách snímků (karty „ITEM“) a na úvodním
+  listu zkontroluj okres. Knihy po ~1910 online nejsou („Snímek s omezeným přístupem“).
+- **Sčítání lidu Moravy a Slezska** (ZA Opava; katalog „<Obec>, census, 1857–1946“) po obcích 1857–1921, neindexované,
+  volně ke čtení: domácnosti s čísly domů, povoláním a dětmi. Číslo domu je na obálce domu nebo vpravo nahoře na
+  seznamu osob; udělej si mapu „snímek → čp.“ a čti jen potřebné domy.
 
 ## Hroby a hřbitovy
 - Kde jsou předci pohřbeni, víš z rozhovoru s rodinou (Fáze 1). Fotky náhrobků (jména, data, rodná příjmení) jsou
@@ -579,29 +552,17 @@ Nástroje pro ně hotové nejsou. Postupuj takto a výsledek zapiš do `STAV.md`
   u obce, ke které je přiřazená – hledej i u sídla panství), **ZA Opava** urbáře a pozemkové knihy v Digitální
   badatelně (snímky na stejném serveru jako matriky). Část knih z Třeboně a Opavy je i na FamilySearch („Czech Republic,
   Land Records, 1450–1889“). Ostatní archivy spíš badatelna. Fond „Velkostatek <panství>“.
-- **Další písemnosti vrchnosti (fond „Velkostatek <panství>“, do 1850)** – když matrika nestačí (původ přistěhovalce,
-  vojáka, chybějící rodiče): soupisy poddaných (po letech, celé domácnosti s věkem), knihy svatebních smluv a kontraktů,
-  sirotčí knihy a pozůstalostní spisy (dědici, jejich věk a bydliště), protokoly invalidů a propuštěných vojáků,
-  výhostní (propouštěcí) listy, urbáře. Postup: najdi panství z matričního zápisu („poddaný panství X“) → kartu fondu
-  v katalogu archivu (ARON / Digitální badatelna) → inventář otevři jako strom. Fond bývá i v **jiném** archivu než
-  matriky; „Index ne“ v katalogu neznamená, že kniha nemá místní rejstřík (zkus začátek i konec knihy). Karta bez
-  skenů neznamená, že kniha neexistuje → zapiš do `archivni_dotazy.md`. Stopu na vrchnostenský soud dávají i výzvy
-  dědicům v novinách (ANNO, Prager Zeitung: „Edikt … Herrschaft X“).
-- **Zemské desky** (Národní archiv; Morava MZA Brno) – evidence **deskových statků**: šlechta, svobodníci, majitelé
-  deskových dvorů a některá města. Pro poddané sedláky a chalupníky v nich nic nebude (ti jsou v gruntovních knihách).
-  Vyplatí se jen u předka-svobodníka nebo majitele statku; středověké a raně novověké zápisy částečně jako edice
-  v Czech Medieval Sources (sources.cms.flu.cas.cz, kategorie „Desky zemské“). Originály jen v badatelně.
-- **Mlýny a mlynáři – vodnimlyny.cz** (pozor: `databaze.vodnimlyny.cz` neexistuje, databáze je na
-  `www.vodnimlyny.cz/mlyny/objekty/`). Karta mlýna má sekci **Historie** s držiteli mlýna v chronologickém sledu
-  (často z gruntovních knih, urbářů, katastrů), prameny a fotky. Vyplatí se, když je předek mlynář nebo se narodil
-  „ve mlýně“ / v čp. mlýna: potvrdí rod na mlýně přes generace, dá příběh a obrázky na web. Hledá se podle obce,
-  katastru, toku i jména mlynáře (pole jsou dobrovolně vyplněná – „nenalezeno“ nic nedokazuje). Bez prohlížeče:
-  GET `/mlyny/objekty/` (cookies), pak POST tamtéž s hlavičkou `X-Requested-With: XMLHttpRequest` a poli
-  `_do=filter-form-submit`, `city=<Obec>` (nebo `miller=<Příjmení>`), `send=Filtrovat` → JSON, výsledky v
-  `snippets["snippet--items"]` (asi 4 kB; bez té hlavičky přijde celá HTML stránka, asi 25× větší); přesný název obce
-  dá `?do=citySuggestions&q=<Obec>` (JSON `items` s `id` a `name`, např. „Holice“, „Olomouc - Holice“). Stránky „Prameny k poznávání vodních mlýnů“ na témže webu popisují, kde hledat dál
-  (soupis mlýnů 1704, vodní knihy, kroniky mlynářských rodů). Údaje z karty ber jako odkaz na pramen, ne jako doklad –
-  předka ověř v matrice / gruntovní knize.
+- **Další písemnosti vrchnosti** (týž fond, do 1850; původ přistěhovalce nebo vojáka, chybějící rodiče): soupisy
+  poddaných, svatební smlouvy, sirotčí a pozůstalostní spisy, výhostní listy, protokoly vojáků. Panství zjisti
+  z matriky („poddaný panství X“), pak karta fondu v katalogu → inventář. Fond bývá i v jiném archivu než matriky; bez
+  skenů ho zapiš do `archivni_dotazy.md`. Na vrchnostenský soud ukazují i výzvy dědicům v novinách (Prager Zeitung).
+- **Zemské desky** (Národní archiv; Morava MZA Brno) – jen svobodníci, šlechta a majitelé deskových statků, poddaní v nich
+  nejsou. Část starších zápisů vyšla jako edice na sources.cms.flu.cas.cz, originály v badatelně.
+- **Mlynáři: www.vodnimlyny.cz** – karta mlýna má historii, někdy i jména mlynářů, prameny a fotky. Jen konkrétní mlýn
+  předka, databázi neprocházej (web si vyhrazuje práva proti vytěžování). Hledání podle obce, vrátí JSON s odkazy na karty:
+  `python3 -I tools/slusne.py curl -s -H 'X-Requested-With: XMLHttpRequest' -d _do=filter-form-submit --data-urlencode
+  'city=<Obec>' -d send=Filtrovat https://www.vodnimlyny.cz/mlyny/objekty/`; kartu stáhni stejně přes `slusne.py curl`.
+  „Nenalezeno“ nic nedokazuje a údaj je jen stopa, ověř ho v matrice. Fotky jsou cizí – na web je bez svolení nedávej.
 - **Mapy stabilního katastru (1824–43)** – kde stál dům s číslem popisným: ags.cuzk.gov.cz/archiv (Archiv ČÚZK; stará adresa archivnimapy.cuzk.cz už nefunguje).
   Na **císařských otiscích** chybí u části listů barvy a čísla domů. Lepší jsou **indikační skici**: mají čísla domů
   a u pozemků jméno majitele („N. 13“ = patří k domu čp. 13). Dům bez pozemků mimo ves = domkář bez polí.

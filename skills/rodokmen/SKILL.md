@@ -60,12 +60,9 @@ Cíl: znát co nejvíc o 3–4 generacích nazpět, než sáhneš do matrik.
 - Ptej se postupně (ne dotazníkem naráz): výchozí osoba (pro koho rodokmen je – on sám, partner, dítě?), rodiče,
   prarodiče, pradědečci: **jména, rodná příjmení žen, roky a místa narození, sňatky, úmrtí (a kde jsou pohřbeni), řemesla, domy (čísla popisná!)**.
 - Požádej o dokumenty: rodné a oddací listy, domovské listy, parte, fotky (i náhrobků), rodinné kroniky, paměti, staré dopisy,
-  výpisy z MyHeritage/Geni od příbuzných. Originály ukládej lokálně do `dokumenty/originaly/` (je ignorované gitem –
-  u projektu založeného dřív doplň řádek `dokumenty/originaly/` do jeho `.gitignore`; v gitu originály nebudou, proto
-  uživateli řekni, ať je zálohuje jinak), pracovní převody do `pracovni/`; na web patří jen samostatně schválené výřezy.
-  Přečti dokumenty celé (PDF/fotky) a vytěž.
-  Soubor `.doc` nejdřív zkontroluj lokálně: pokud začíná RTF hlavičkou `{\rtf`, otevři nebo převeď ho ve Wordu či
-  LibreOffice. Nepoužívej online převodníky a originál ani pracovní převod neposílej na web.
+  výpisy z MyHeritage/Geni od příbuzných. Originály dej do `dokumenty/originaly/` (git je
+  přeskočí, uživatel ať je zálohuje jinak; ve starším projektu doplň řádek do `.gitignore`). Přečti je celé (PDF/fotky)
+  a vytěž. Starý `.doc` převeď místně (Word, LibreOffice), nikdy online. Na web jen schválené výřezy.
 - Doporuč zeptat se nejstarších žijících příbuzných – teď, dokud to jde. Nabídni seznam otázek.
 - **Příbuzenství ber doslova, jak ho rodina řekla** („pradědeček babičky“ ≠ „otec babičky“) – nikdy ho neopravuj podle
   toho, co se ti hodí do dat. Při nejasnosti se zeptej. Ztotožnění jen podle křestního jména veď jako `prob` s poznámkou.
@@ -74,8 +71,6 @@ Cíl: znát co nejvíc o 3–4 generacích nazpět, než sáhneš do matrik.
 - **Rodinný strom** (GEDCOM `.ged`, záloha MyHeritage `.ftb`): `tools/ged_import.py`, `tools/ftb_export.py` – postup
   v `reference/data.md` → Import rodinného stromu. Pole `ged`/`uid` z importu u osob nech (vazba pro sloučení s MyHeritage). Strom, který si rodina vede sama, má stav `fam`; cizí stromy
   z internetu (MyHeritage, Geni, FamilySearch, Smart Match) jsou **jen vodítko**, stav `mh`, nikdy `doc`.
-  Při shodných jménech vyber kořen podle GEDCOM ID (`@I42@`) z výpisu osob, ne jen podle jména. Nedoloženou samostatnou
-  rodinu nepřipojuj do `P` ani `LINES`; jako `SIDE` ji veď jen jako výslovně označenou stopu u možného příbuzného.
 - **Export do GEDCOM** (rodokmen do MyHeritage, Gramps a jiných programů; do vlastního stromu na MyHeritage
   rozdílově `--rozdil`, přehled změn projdi s uživatelem před importem): `tools/ged_export.py` – postup
   a soukromí v `reference/data.md` → Export do GEDCOM. Předtím `kontrola.py` a oprav tvar faktů (čárka, obec v `mista.json`).
@@ -113,8 +108,7 @@ Základní smyčka pro každou osobu:
    6. osobu/osoby do `data/osoby.py` (`f` fakta, `r` klíč zápisu, `st="doc"`), sourozence a kmotry-příbuzné do `SIDE`;
       klíč zápisu k existující osobě přidej `python3 -I tools/zapis.py odkaz <číslo osoby | část jména z SIDE> <klíč>`.
    Nová obec předků → `tools/mista.py pridej "Obec"` (mapa), nový pradědeček nebo prababička (8–15) → rod do `LINES`.
-   Při převzetí staršího výzkumu bez původních snímků nevytvářej náhradní výřezy ani rámečky. Zachovej informaci,
-   že podklad chybí; souhrn obsahu není doslovný přepis a chybějící výřez či rámeček dál hlásí `kontrola.py`.
+   Převzatý výzkum bez snímků: nic nedomýšlej, postup v `data.md` → `zaznamy.json`.
 6. **Zapiš hledání do deníku** `data/research_log.md` – i neúspěšné, s rozsahem (které roky / snímky jsi prošel)
    a u neúspěšného, jestli s dokladem, nebo jen orientačně (Pomocníci níže).
    **Zjevně související výskyt** po cestě (vzácné příjmení rodu, stejný dům, jméno z rodinného vyprávění) zapiš do
@@ -129,12 +123,10 @@ Pravidla, která chrání kvalitu:
   `tools/zapis.py odkaz` (ohlídá uvozovky a čárky), ostatní úpravy `osoby.py` a markdown nástrojem pro úpravu souborů.
   Nikdy `sed -i` ani skript, který soubor přepíše celý – rozbije formát a v historii je pak změněný celý soubor.
 - **`doc` jen to, co jsi četl přímo na snímku.** Shoda jména a doby bez přímého dokladu = `prob` + poznámka proč.
-- **Při čtení jde o správnost, ne o rychlost.** Raději méně zápisů přečtených jistě než mnoho přečtených zběžně.
-  Jména a letopočty čti ze zvětšeného výřezu a počáteční písmeno příjmení ověř (`matriky.md` → Čtení písma),
-  i když to zdržuje – chybně přečtené příjmení zavede hledání k cizímu rodu.
+- **Při čtení jde o správnost, ne o rychlost.** Jména a letopočty čti ze zvětšeného výřezu a první písmeno příjmení
+  ověř vždy (`matriky.md` → Čtení písma) – chybné příjmení zavede hledání k cizímu rodu.
 - **Nic nedomýšlej.** Nejisté čtení „(?)“, rozpory zapiš do `ISSUES`. Písaři se pletli (jména sourozenců, věk, Anna/Františka).
-- Při změně Kekulého čísel zkontroluj a aktualizuj i odkazy na čísla osob: `SIDE.k`, klíče `LINES`,
-  číselné odkazy v `web.json`, `SAME` a odkazy na osoby v příbězích.
+- Po přečíslování předků oprav i odkazy na jejich čísla (`data.md` → Odkazy na osoby).
 - **Když čtení nejde** (hodně „[…]“, nečteš jména a obce) – i u jediného obrázku od uživatele – zjisti příčinu
   (rozlišení, kontrast, písmo, kontext), zkus ji odstranit a uživateli napiš proč a co pomůže
   (`matriky.md` → Když se zápis nedaří přečíst).
@@ -144,13 +136,8 @@ Pravidla, která chrání kvalitu:
   „bey Hohenelbe“ = u Vrchlabí).
 - U úředníků, vojáků, lékařů, učitelů, farářů zkus noviny a ročenky (`portaly.md` → Noviny); pro 17. století soupis
   poddaných 1651, berní rulu a gruntovní knihy (`portaly.md` → Starší prameny) – matriky před ~1650 skoro nejsou.
-- **Když matrika nestačí** (původ přistěhovalce či vojáka, chybějící rodiče): písemnosti vrchnosti – soupisy poddaných,
-  svatební smlouvy, sirotčí a pozůstalostní spisy (fond „Velkostatek <panství>“); u mlynářů karta mlýna na vodnimlyny.cz;
-  zemské desky jen u svobodníků a majitelů statků (`reference/portaly.md` → Starší prameny).
-- **Sporná čtení nejdřív projdi sám, silnějším modelem** (`matriky.md` → Sporná čtení): celý zápis znovu z plného
-  rozlišení při 200–400 %, sporné písmeno nebo číslici porovnej s jiným výskytem u téhož písaře, čtení, které „sedí“
-  s očekáváním, ověř stejně přísně jako to, které nesedí; otazník sundej jen s druhým dokladem. Většinu tak rozhodneš
-  bez uživatele.
+- **Když matrika nestačí** (původ přistěhovalce či vojáka, chybějící rodiče, mlynář, svobodník): `portaly.md` → Starší prameny.
+- **Sporná čtení nejdřív projdi sám, silnějším modelem** (`matriky.md` → Sporná čtení). Většinu tak rozhodneš bez uživatele.
 - **Spornou věc**, kterou ani tak nerozhodneš (dvě čtení, dva kandidáti), ukaž uživateli s výřezem a nech ho
   rozhodnout; do té doby `prob`. Desítky sporných čtení po velkém kole nedávej do chatu po jednom: sesbírej je do
   `pracovni/sporna_cteni.json` (klíč zápisu, výřez, otázka, možnosti, tvůj návrh) a udělej jednu stránku, kde
@@ -167,8 +154,8 @@ pro každý web pro všechny procesy na počítači.
 - **Hláška „slusne: … je zastavený“ (kód 3)** = archiv dal najevo, že ho zatěžujeme (429/503/403, stránka
   „zablokováno“, spojení odmítnuto). Nezkoušej to znovu, neobcházej to (jiný nástroj, prohlížeč, jiná síť, VPN,
   mobilní data), řekni to uživateli a dělej jinou práci. Stav: `slusne.py stav`. `slusne.py odblokuj` jen když víš, že šlo o tvou chybu (špatná adresa).
-- **Varování v prohlížeči** („Příliš mnoho požadavků“, „varování x z 5“ apod.) ber stejně jako zastavení brzdou: přestaň,
-  zapiš to (`slusne.py zastav <web> "…"`), řekni to uživateli, neobcházej. Zrychlené listování snímků je častá příčina.
+- **Varování v prohlížeči** („Příliš mnoho požadavků“, „varování 1 z 5“) ber stejně: přestaň, zapiš ho
+  (`slusne.py zastav <web> "…"`), řekni to uživateli a na tom archivu ten den nepokračuj.
 - **Výpadky** (večer a v noci, údržba, prošlý certifikát): nástroj hlásí „neodpovídá“ a brzda po 3 neúspěšných
   spojeních za sebou web zastaví. Přepni na jiný archiv nebo práci. Kontrolu certifikátu nikdy nevypínej, na prošlý jen počkej.
 - **V prohlížeči brzda neplatí, hlídáš se sám:** mezi načtením dvou stránek nebo snímků archivu (i přiblížení, které
@@ -187,9 +174,8 @@ pro každý web pro všechny procesy na počítači.
 - **Na jeden archiv nejvýš jeden pomocník.** Víc projektů na jednom počítači má jednu IP adresu.
 - **Mezipaměť obrázků:** co se stáhne přes brzdu, uloží se a příště se vezme z disku (`tools/cache.py`, společná pro
   všechny projekty; `cache.py stav` ukáže úsporu). Snímky eBadatelny ukládej z prohlížeče (`portaly.md`).
-  Nejvýš 5 GB; chce-li uživatel jiný limit nebo jinou složku, doplň (se souhlasem) do uživatelského
-  `~/.claude/settings.json` – ne do projektu, mezipaměť je společná – `"env": {"RODOKMEN_SNIMKY_GB": "<GB>"}`,
-  případně `"RODOKMEN_SNIMKY": "<složka>"`; ostatní obsah souboru zachovej. Pak ať restartuje Claude Code.
+  Nejvýš 5 GB; jiný limit nebo složku zapiš se souhlasem do `~/.claude/settings.json` (ne do projektu):
+  `"env": {"RODOKMEN_SNIMKY_GB": "<GB>", "RODOKMEN_SNIMKY": "<složka>"}`, ostatní obsah zachovej, pak restart.
 
 ### Pomocníci (subagenti) – šetrně
 Na velké kolo (např. „projdi 5 svazků a najdi všechny Nováky“) můžeš pustit 2–4 pomocníky paralelně, každého na
@@ -211,8 +197,7 @@ tolik neubývají.
   (hledání naslepo) dej silnějšímu modelu, ne levnějšímu.
 - **Jejich čtení vždy ověř sám na snímku** (`python3 -I tools/overit.py <snímek> x0,y0,x1,y1 pracovni/over`, zlomky
   0–1, rozdělí zápis na dvě čitelné poloviny), než ho zapíšeš jako `doc`. Uživateli to vysvětli správně: je to stejný
-  model, jde o princip čtyř očí – pomocník nemá kontext (dvě rodiny stejného jména ve vsi). Čtení, která po kole
-  zůstanou sporná, nech na silnější model (`matriky.md` → Sporná čtení), ne na dalšího pomocníka.
+  model, jde o princip čtyř očí – pomocník nemá kontext (dvě rodiny stejného jména ve vsi).
 - Na špatně čitelné knihy (kurent 1. poloviny 19. století, vybledlé snímky) pomocníky nepouštěj, nebo jim dej přesný
   snímek; ARON a Porta fontium zvládají dobře. Prohlížeč může mít najednou jen jeden pomocník, proto dávej přednost
   nástrojům bez prohlížeče.

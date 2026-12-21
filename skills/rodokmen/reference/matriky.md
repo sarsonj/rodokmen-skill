@@ -127,33 +127,20 @@ písma 20 px – na kurent málo“) a **co pomůže** (plné rozlišení, obec,
 a obec“ bez vysvětlení nestačí.
 
 ## Sporná čtení – projdi je sám, než se zeptáš uživatele
-Po větším kole (zvlášť s pomocníky na levnějším modelu) zůstanou desítky otazníků: dvě možná čtení příjmení, číslo
-domu, jméno otce. Uživatel bez zkušeností s písmem je nerozhodne líp než ty – většinu jde rozhodnout novým, pečlivým
-čtením snímků, které už jsou na disku (bez dalšího stahování z archivu). Zkušenost z jednoho projektu (jedna dávka
-13 sporných zápisů 17.–19. století, ne měření): 11 jich rozhodl silnější model sám, u pěti se ukázala skutečná chyba
-dřívějšího čtení, dvě zůstala nerozhodnutá kvůli malému rozlišení.
-1. **Nejdřív silnější model, až potom uživatel.** Sporná čtení neověřuj levnějším modelem (ani pomocníkem na něm).
-   Běží-li hlavní konverzace na levnějším modelu, sesbírej je do `pracovni/sporna_cteni.json` a navrhni uživateli, ať
-   je nechá projít silnějším modelem; teprve zbytek mu předlož k rozhodnutí.
-2. **Čti z plného rozlišení při 200–400 %**, sporné slovo zvlášť (`magick … -crop … -resize 300%`), vybledlé místo
-   s kontrastem (`-colorspace Gray -level 55%,92%` nebo `--kontrast`). Snímek okna prohlížeče pod 100 % na jména nestačí.
-3. **Čti celý zápis znovu, ne jen sporné slovo.** Chyba bývá i jinde než tam, kam míří otázka (otázka „dům 10, nebo
-   20?“ – a ve skutečnosti byl špatně přečtený stav i číslo domu otce o řádek níž).
-4. **Sporné písmeno nebo číslici porovnej s jiným výskytem u téhož písaře**, nejlépe v témže zápisu: číslice se
-   smyčkou (2 čtená jako 3 – porovnej s dvojkou ve věku nebo datu na stejném řádku), ozdobné velké M čtené jako „Mn“
-   (porovnej s M ve slově „Manželé“), počáteční písmeno příjmení s týmž písmenem ve křestním jménu o řádek dál.
-   V latině rozliš 2. pády *Mathaei* (Matouš) × *Mathiae* (Matěj) podle pořadí „ae“ a „i“.
-5. **Čtení, které „sedí“ s tím, co čekáš, ověř stejně přísně jako to, které nesedí.** Nejčastější chyba je slovo
-   doplněné podle jiných zápisů téže rodiny: kantor „zdejší“ místo „z jiné vsi“, „podruh z č. 10“ místo „sedlák
-   z č. 40“ (protože tam později bydlel syn). Týká se hlavně údajů, na kterých stojí ztotožnění osoby – číslo domu,
-   stav (sedlák / chalupník / podruh), jméno otce, ves.
-6. **Když si dva zápisy protiřečí, nejdřív znovu přečti oba ve zvětšení**, teprve potom stav hypotézy (dvě osoby
-   stejného jména, stěhování, omyl písaře). Rozpor bývá jen v našem čtení.
-7. **Otazník sundej jen s druhým dokladem** – rejstřík, poznámka na okraji, jiný zápis téže osoby, porovnání tvaru
-   písmen podle bodu 4. Bez něj nech „(?)“ a `prob`, i když ti čtení připadá jisté; nové čtení silnějšího modelu je
-   pořád jedno čtení. Do shrnutí zápisu napiš, čím je čtení ověřené a co se dříve četlo jinak.
-Co nejde rozhodnout ze snímků na disku (malé rozlišení, chybí výřez), zapiš jako úkol s číslem knihy a snímku
-a zvětšením, při kterém se má číst – ne jako otázku pro uživatele.
+Po větším kole zůstanou desítky otazníků. Uživatel bez zkušeností s písmem je nerozhodne líp než ty; většinu rozhodne
+nové pečlivé čtení snímků, které už jsou na disku.
+1. **Nejdřív silnější model, až potom uživatel.** Běží-li hlavní konverzace na levnějším modelu, sesbírej sporná čtení
+   do `pracovni/sporna_cteni.json` a navrhni uživateli, ať je nechá projít silnějším.
+2. **Čti z plného rozlišení při 200–400 %**, sporné slovo zvlášť, vybledlé s kontrastem (`--kontrast`).
+3. **Čti celý zápis znovu, ne jen sporné slovo** – chyba bývá i jinde, než kam míří otázka.
+4. **Sporné písmeno nebo číslici porovnej s jiným výskytem u téhož písaře**, nejlépe v témže zápisu (2 × 3 podle data
+   na stejném řádku, velké M podle „Manželé“). V latině rozliš *Mathaei* (Matouš) × *Mathiae* (Matěj).
+5. **Čtení, které „sedí“, ověř stejně přísně jako to, které nesedí.** Nejčastější chyba je slovo doplněné podle jiných
+   zápisů rodiny („podruh z č. 10“ místo „sedlák z č. 40“). Platí hlavně pro číslo domu, stav, jméno otce a ves.
+6. **Když si dva zápisy protiřečí, nejdřív znovu přečti oba**, teprve potom stav hypotézy.
+7. **Otazník sundej jen s druhým dokladem** (rejstřík, okraj, jiný zápis osoby, tvar písmen podle bodu 4). Jinak nech
+   „(?)“ a `prob`. Do shrnutí napiš, čím je čtení ověřené a co se dřív četlo jinak.
+Co ze snímků na disku rozhodnout nejde, zapiš jako úkol (kniha, snímek, potřebné zvětšení), ne jako otázku pro uživatele.
 
 ## Čtení písma
 - **Rejstřík čti po sloupcích, ne celou dvoustranu naráz.** Při rychlém čtení sloupce příjmení se jméno snadno přehlédne
@@ -167,26 +154,14 @@ a zvětšením, při kterém se má číst – ne jako otázku pro uživatele.
   i písmena, pod která mohl písař jméno zařadit.
 - Kurentový rejstřík: totéž, plné rozlišení a pruhy (`--sloupce`). **Dopisované řádky** se snadno přečtou špatně
   (Franziska × Heinrich, strana 131 × 151) – údaj z rejstříku vždy ověř v matrice.
-- **Š na začátku jména bývá psané jako dvě dlouhá „ſſ“ – vypadá to jako velké P.** České zápisy starým pravopisem
-  (poznáš ho podle w = v a g = j: Pawel, Matěg) píšou š spřežkou „ſſ“ i na začátku příjmení (ſſawelka = Šavelka),
-  bez velkého písmene. Háček nahoře na druhém „ſ“ vypadá jako bříško P (skutečná chyba: v kurentovém rejstříku
-  přečteno devět řádků „ſſawelka“ jako Pavelka; vyšlo běžné příjmení, takže čtení nevzbudilo podezření).
-  Počáteční písmeno příjmení proto ověřuj **vždy**, i když si jsi jistý:
-  1. čti ho z výřezu zvětšeného asi 3×, ne z celé stránky, a spočítej tahy (dva vysoké tahy pod linku = „ſſ“);
-  2. porovnej ho se známým slovem téže ruky na stránce – koncové „-ſſ“ ve jménech Tomáš, Lukáš, Matouš a skutečné
-     velké P ve jménech Petr, Pavel, Prokop;
-  3. v rejstříku zkontroluj, pod kterým písmenem položka stojí (nadpis oddílu, sousední jména).
-  Že vyšlo běžné příjmení, není doklad. Bez těchto kontrol piš počáteční písmeno s „(?)“ a uveď obě možnosti.
-- **Velké písmeno „se dvěma dříky“ bývají dvě písmena.** Než určíš počáteční písmeno příjmení, zkus začátek slova
-  rozdělit jinak: druhý vysoký tah se smyčkou nahoře může být samostatné malé „l“ (nebo k, h, b) napojené na velké
-  písmeno (Sl-, obdobně Kl-, Bl-, Hl-). Smyčka takového „l“ leží skoro naplocho, protože náběh nezačíná na lince,
-  ale nahoře u velkého písmene – vypadá pak jako rameno K nebo břevno T (skutečná chyba: pět řádků „Slama / Slamowa“
-  přečteno jako „Kama / Kawa“, S nebylo mezi kandidáty; správně Sláma). Postup:
-  1. vypiš všechna možná dělení prvních tahů (jedno velké písmeno × velké + malé) a ke každému celé jméno;
-  2. druhý tah porovnej s „l“, „k“, „h“ téže ruky na stránce (v křestních jménech: Waczlaw, Wogtěch, Karel);
-  3. vycházejí-li jen neobvyklá příjmení, ber to jako znamení chybného dělení, ne jako nález – a zkus dělení, které
-     dá běžné příjmení. Běžné příjmení pak ověř stejně přísně (viz „ſſ“ × P).
-  Dokud dělení neověříš, uveď v přepisu všechny varianty i s tím, čím se liší, ne jen tu nejpravděpodobnější.
+- **Počáteční písmeno příjmení ověřuj vždy**, i když si jsi jistý – chybné čtení bývá sebejisté a běžné příjmení není
+  doklad. Čti ho z výřezu zvětšeného asi 3×, porovnej s jistým slovem téže ruky (Tomáš, Petr, Waczlaw, Karel)
+  a v rejstříku zkontroluj, pod kterým písmenem stojí. Bez toho piš „(?)“ a všechny možnosti. Časté záměny:
+  - **„ſſ“ = Š, ne P:** starý pravopis (w = v, g = j) píše Š jako dvě dlouhá s; háček vypadá jako bříško P
+    (skutečná chyba: devět řádků „ſſawelka“ = Šavelka přečteno jako Pavelka).
+  - **Písmeno „se dvěma dříky“ bývají dvě:** velké písmeno + „l“ (Sl-, Kl-, Bl-, Hl-), smyčka „l“ vypadá jako rameno K
+    (skutečná chyba: „Slama“ přečteno jako „Kama“). Vypiš všechna dělení tahů; vychází-li jen neobvyklé příjmení,
+    je nejspíš špatné dělení.
 - **Vybledlé písmo** (mikrofilm, propiska nebo tužka 1945–1949, celé knihy hlavně v eBadatelně): je-li písmo zápisu
   světlé nebo stránka vypadá skoro prázdná, čti z výřezu s `--kontrast` (`vyrez.py … --kontrast`,
   `overit.py … --kontrast`; jinak `magick x.jpg -colorspace Gray -contrast-stretch 2%x35% x_k.jpg`). Stránku
@@ -201,7 +176,6 @@ a zvětšením, při kterém se má číst – ne jako otázku pro uživatele.
 - Názvy obcí mívají staré tvary, třeba s předsunutým „V“ („Volešnice“ = Olešnice); při hledání obce zkus i ty.
 - Kurent: dlouhé „ſ“ vypadá jako „f“, „e“ jako „n“, „h“ s kličkou dolů. Při nejistotě porovnej se stejným písmenem
   jinde na stránce stejné ruky – i u „divného“ příjmení (koncové „k“ psané skoro jako „r“: „-ek“ vypadá jako „-er“).
-  U počátečního písmene příjmení porovnávej vždy, ne jen při nejistotě (viz „ſſ“ výše) – chybné čtení bývá sebejisté.
   Slovo rozdělené přes konec řádku („Urlau-“ / „ber“) dočti na začátku dalšího řádku.
 - Daty bývají svátky (*Dominica*, *festum S. Joannis*) – v nejasných případech dopočítej: *feria* = den v týdnu
   (*feria 2da* = pondělí), neděle se jmenují podle introitu (*Dominica Laetare* = 4. neděle postní), takže
