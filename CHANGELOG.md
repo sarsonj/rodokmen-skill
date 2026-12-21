@@ -6,6 +6,33 @@ dá v repozitáři **Watch → Custom → Releases**.
 
 Projekt založený starší verzí Claude sám nabídne aktualizovat (pozná to podle souboru `VERZE`).
 
+## 0.12.5 – 21. 12. 2026
+
+Návody, dokumentace a drobnosti od přispěvatelů. Nic se nemění ve formátu dat ani šablony webu, projekty se aktualizují jako obvykle.
+
+**Nové**
+- Jednodušší instalace a aktualizace: stačí o ně požádat Clauda („Nainstaluj mi plugin rodokmen z…“), nebo použít
+  jeden příkaz v terminálu (díky Borda).
+- Doporučené modely: hlavní Claude Opus 5.6 (staré písmo čte výrazně lépe než Opus 5.5), pro pomocníky Sonnet 5.6.
+- Přehled všeho, co jde nastavit (velikost a složka mezipaměti snímků, složka brzdy, cesta k `curl`), je
+  v `docs/nastaveni.md` (díky AdamFiser).
+- Návod ke sporným čtením: nejdřív je znovu projde silnější model ze snímků na disku, uživateli jde jen zbytek
+  (díky ondrejcitek-star); u příjmení se vždy ověřuje první písmeno (ſſ × P, Sl- × K, díky svamberk).
+- Nové prameny v návodech: písemnosti vrchnosti, zemské desky a databáze vodních mlýnů (díky mandmi92); FamilySearch
+  ve vestavěném prohlížeči a sčítání lidu (díky zdenekhejl); SOA Třeboň čti v přiblížení a při varování
+  archivu „Příliš mnoho požadavků“ přestaň (díky elhombreforestal).
+- Kontrola dat počítá řádky deníku s ID jako `BA-1` a upozorní na opakovaná ID; návody k předání výzkumu a GEDCOM
+  (díky vlapacek). eBadatelna hlásí, že čeká na další pokus (díky vlapacek).
+
+**Opravy**
+- Knihy úmrtí jdou do archivu po 75 letech od posledního zápisu, ne po 30 (§ 23 zákona 301/2000 Sb.); 30 let platí jen
+  pro vydání jednotlivého zápisu na úřadě. Opraveno v návodech, v README i ve výpisu
+  `ged_import.py` (díky jirihajek).
+- README správně uvádí, že pražské matriky (AHMP) a ZA Opava jdou jen přes Claude in Chrome.
+- Brzda zná limity krajských Krameriů (kramerius.cbvk.cz, kramerius.svkpk.cz); nový projekt ignoruje složky
+  `.playwright-mcp/` a `dokumenty/originaly/` (díky jirihajek a vlapacek).
+- Překlep ve větě o dotazech na uživatele (díky chrabros).
+
 ## 0.12.4 – 21. 12. 2026
 
 Souhrn oprav, které do skillu přinesli přispěvatelé. Změny ve vytváření webu a v kontrole dat se projeví po aktualizaci

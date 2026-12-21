@@ -14,7 +14,8 @@ berní rula 1654 (jen hospodáři), gruntovní/pozemkové knihy (kdo vlastnil kt
 vojenské záznamy, domovské listy, parte. Viz `portaly.md` a `metodika.md` (prameny mimo ČR).
 
 ## Lhůty (zákon 301/2000 Sb.)
-Do archivu (a tedy online) jde svazek, až od jeho **posledního** zápisu uplyne: narození **100 let**, sňatky **75**, úmrtí **30**.
+Do archivu (a tedy online) jde svazek, až od jeho **posledního** zápisu uplyne: narození **100 let**, sňatky **75**, úmrtí **75**
+(§ 23; lhůta 30 let u úmrtí platí jen pro vydání jednotlivého zápisu na úřadě, viz níže).
 Mladší knihy jsou na matričním úřadě obce s rozšířenou působností / pověřeném úřadě. **Matriční úřad ale počítá lhůtu
 u každého zápisu zvlášť** (§ 25b zákona 301/2000 Sb.): zápis starší 100 / 75 / 30 let (narození / sňatek / úmrtí) vydá
 **komukoli** i ze svazku, který je ještě na úřadě, a dovolí do knihy nahlédnout. Mladší zápis dostane jen osoba, které
@@ -125,6 +126,35 @@ Když to ani pak nejde, napiš uživateli krátce: co jsi přečetl, **proč zby
 písma 20 px – na kurent málo“) a **co pomůže** (plné rozlišení, obec, hledané jméno). Samotné „napište mi jméno
 a obec“ bez vysvětlení nestačí.
 
+## Sporná čtení – projdi je sám, než se zeptáš uživatele
+Po větším kole (zvlášť s pomocníky na levnějším modelu) zůstanou desítky otazníků: dvě možná čtení příjmení, číslo
+domu, jméno otce. Uživatel bez zkušeností s písmem je nerozhodne líp než ty – většinu jde rozhodnout novým, pečlivým
+čtením snímků, které už jsou na disku (bez dalšího stahování z archivu). Zkušenost z jednoho projektu (jedna dávka
+13 sporných zápisů 17.–19. století, ne měření): 11 jich rozhodl silnější model sám, u pěti se ukázala skutečná chyba
+dřívějšího čtení, dvě zůstala nerozhodnutá kvůli malému rozlišení.
+1. **Nejdřív silnější model, až potom uživatel.** Sporná čtení neověřuj levnějším modelem (ani pomocníkem na něm).
+   Běží-li hlavní konverzace na levnějším modelu, sesbírej je do `pracovni/sporna_cteni.json` a navrhni uživateli, ať
+   je nechá projít silnějším modelem; teprve zbytek mu předlož k rozhodnutí.
+2. **Čti z plného rozlišení při 200–400 %**, sporné slovo zvlášť (`magick … -crop … -resize 300%`), vybledlé místo
+   s kontrastem (`-colorspace Gray -level 55%,92%` nebo `--kontrast`). Snímek okna prohlížeče pod 100 % na jména nestačí.
+3. **Čti celý zápis znovu, ne jen sporné slovo.** Chyba bývá i jinde než tam, kam míří otázka (otázka „dům 10, nebo
+   20?“ – a ve skutečnosti byl špatně přečtený stav i číslo domu otce o řádek níž).
+4. **Sporné písmeno nebo číslici porovnej s jiným výskytem u téhož písaře**, nejlépe v témže zápisu: číslice se
+   smyčkou (2 čtená jako 3 – porovnej s dvojkou ve věku nebo datu na stejném řádku), ozdobné velké M čtené jako „Mn“
+   (porovnej s M ve slově „Manželé“), počáteční písmeno příjmení s týmž písmenem ve křestním jménu o řádek dál.
+   V latině rozliš 2. pády *Mathaei* (Matouš) × *Mathiae* (Matěj) podle pořadí „ae“ a „i“.
+5. **Čtení, které „sedí“ s tím, co čekáš, ověř stejně přísně jako to, které nesedí.** Nejčastější chyba je slovo
+   doplněné podle jiných zápisů téže rodiny: kantor „zdejší“ místo „z jiné vsi“, „podruh z č. 10“ místo „sedlák
+   z č. 40“ (protože tam později bydlel syn). Týká se hlavně údajů, na kterých stojí ztotožnění osoby – číslo domu,
+   stav (sedlák / chalupník / podruh), jméno otce, ves.
+6. **Když si dva zápisy protiřečí, nejdřív znovu přečti oba ve zvětšení**, teprve potom stav hypotézy (dvě osoby
+   stejného jména, stěhování, omyl písaře). Rozpor bývá jen v našem čtení.
+7. **Otazník sundej jen s druhým dokladem** – rejstřík, poznámka na okraji, jiný zápis téže osoby, porovnání tvaru
+   písmen podle bodu 4. Bez něj nech „(?)“ a `prob`, i když ti čtení připadá jisté; nové čtení silnějšího modelu je
+   pořád jedno čtení. Do shrnutí zápisu napiš, čím je čtení ověřené a co se dříve četlo jinak.
+Co nejde rozhodnout ze snímků na disku (malé rozlišení, chybí výřez), zapiš jako úkol s číslem knihy a snímku
+a zvětšením, při kterém se má číst – ne jako otázku pro uživatele.
+
 ## Čtení písma
 - **Rejstřík čti po sloupcích, ne celou dvoustranu naráz.** Při rychlém čtení sloupce příjmení se jméno snadno přehlédne
   (skutečná chyba: „v rejstříku oddaných 1686–1739 není“, a bylo tam třikrát – rod se pak dohledal o tři generace dál).
@@ -137,6 +167,26 @@ a obec“ bez vysvětlení nestačí.
   i písmena, pod která mohl písař jméno zařadit.
 - Kurentový rejstřík: totéž, plné rozlišení a pruhy (`--sloupce`). **Dopisované řádky** se snadno přečtou špatně
   (Franziska × Heinrich, strana 131 × 151) – údaj z rejstříku vždy ověř v matrice.
+- **Š na začátku jména bývá psané jako dvě dlouhá „ſſ“ – vypadá to jako velké P.** České zápisy starým pravopisem
+  (poznáš ho podle w = v a g = j: Pawel, Matěg) píšou š spřežkou „ſſ“ i na začátku příjmení (ſſawelka = Šavelka),
+  bez velkého písmene. Háček nahoře na druhém „ſ“ vypadá jako bříško P (skutečná chyba: v kurentovém rejstříku
+  přečteno devět řádků „ſſawelka“ jako Pavelka; vyšlo běžné příjmení, takže čtení nevzbudilo podezření).
+  Počáteční písmeno příjmení proto ověřuj **vždy**, i když si jsi jistý:
+  1. čti ho z výřezu zvětšeného asi 3×, ne z celé stránky, a spočítej tahy (dva vysoké tahy pod linku = „ſſ“);
+  2. porovnej ho se známým slovem téže ruky na stránce – koncové „-ſſ“ ve jménech Tomáš, Lukáš, Matouš a skutečné
+     velké P ve jménech Petr, Pavel, Prokop;
+  3. v rejstříku zkontroluj, pod kterým písmenem položka stojí (nadpis oddílu, sousední jména).
+  Že vyšlo běžné příjmení, není doklad. Bez těchto kontrol piš počáteční písmeno s „(?)“ a uveď obě možnosti.
+- **Velké písmeno „se dvěma dříky“ bývají dvě písmena.** Než určíš počáteční písmeno příjmení, zkus začátek slova
+  rozdělit jinak: druhý vysoký tah se smyčkou nahoře může být samostatné malé „l“ (nebo k, h, b) napojené na velké
+  písmeno (Sl-, obdobně Kl-, Bl-, Hl-). Smyčka takového „l“ leží skoro naplocho, protože náběh nezačíná na lince,
+  ale nahoře u velkého písmene – vypadá pak jako rameno K nebo břevno T (skutečná chyba: pět řádků „Slama / Slamowa“
+  přečteno jako „Kama / Kawa“, S nebylo mezi kandidáty; správně Sláma). Postup:
+  1. vypiš všechna možná dělení prvních tahů (jedno velké písmeno × velké + malé) a ke každému celé jméno;
+  2. druhý tah porovnej s „l“, „k“, „h“ téže ruky na stránce (v křestních jménech: Waczlaw, Wogtěch, Karel);
+  3. vycházejí-li jen neobvyklá příjmení, ber to jako znamení chybného dělení, ne jako nález – a zkus dělení, které
+     dá běžné příjmení. Běžné příjmení pak ověř stejně přísně (viz „ſſ“ × P).
+  Dokud dělení neověříš, uveď v přepisu všechny varianty i s tím, čím se liší, ne jen tu nejpravděpodobnější.
 - **Vybledlé písmo** (mikrofilm, propiska nebo tužka 1945–1949, celé knihy hlavně v eBadatelně): je-li písmo zápisu
   světlé nebo stránka vypadá skoro prázdná, čti z výřezu s `--kontrast` (`vyrez.py … --kontrast`,
   `overit.py … --kontrast`; jinak `magick x.jpg -colorspace Gray -contrast-stretch 2%x35% x_k.jpg`). Stránku
@@ -151,6 +201,7 @@ a obec“ bez vysvětlení nestačí.
 - Názvy obcí mívají staré tvary, třeba s předsunutým „V“ („Volešnice“ = Olešnice); při hledání obce zkus i ty.
 - Kurent: dlouhé „ſ“ vypadá jako „f“, „e“ jako „n“, „h“ s kličkou dolů. Při nejistotě porovnej se stejným písmenem
   jinde na stránce stejné ruky – i u „divného“ příjmení (koncové „k“ psané skoro jako „r“: „-ek“ vypadá jako „-er“).
+  U počátečního písmene příjmení porovnávej vždy, ne jen při nejistotě (viz „ſſ“ výše) – chybné čtení bývá sebejisté.
   Slovo rozdělené přes konec řádku („Urlau-“ / „ber“) dočti na začátku dalšího řádku.
 - Daty bývají svátky (*Dominica*, *festum S. Joannis*) – v nejasných případech dopočítej: *feria* = den v týdnu
   (*feria 2da* = pondělí), neděle se jmenují podle introitu (*Dominica Laetare* = 4. neděle postní), takže
@@ -227,6 +278,8 @@ a obec“ bez vysvětlení nestačí.
   matky (dítě se často narodilo u jejích rodičů).
 - Nevěsta mívala 18–28, ženich 22–32; děti po 1,5–3 letech.
 - „Vdovec“ u ženicha = hledej první manželství a děti z něj.
+- Při přepisu křtu ověř měsíc podle záhlaví příslušného sloupce a nepopleť číslo domu porodní báby
+  (*obstetrix*, *Hebamme*) s rodištěm dítěte.
 
 ## Stavy údajů v datech
 | stav | kdy |

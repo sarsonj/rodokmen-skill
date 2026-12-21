@@ -6,6 +6,7 @@ Použití (z kořene projektu):
   python3 -I tools/ged_import.py dokumenty/strom.ged "Jméno Příjmení" -> předci této osoby s Kekulého čísly
                                                                         (1 = ona, 2 = otec, 3 = matka…), všechny
                                                                         události, poznámky a FRONTA ZÁPISŮ k vyhledání
+  Při shodných jménech zadej místo jména GEDCOM ID osoby z výpisu (např. @I42@).
   … "Jméno Příjmení" --osoby   -> totéž jako kostra pro data/osoby.py (stav "fam", ke kontrole a doplnění);
                                  u každé osoby i ged="@I…@" a uid (_UID) – vazba na tento strom pro pozdější
                                  sloučení s MyHeritage (ged_export.py)

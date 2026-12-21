@@ -98,6 +98,26 @@ def je_predek(p, d):
     return d == p
 
 
+def research_log_stats(path):
+    """Počet řádků deníku s číslem nebo textovým ID (1, BA-1, STR-10) a ID, která se opakují (bez ohledu na velikost písmen)."""
+    id_re = re.compile(r"^\|\s*(\d+|[A-Za-z][A-Za-z0-9]*-\d+)\s*\|")
+    videno, duplicity, radku = {}, set(), 0
+    if not os.path.exists(path):
+        return radku, []
+    with open(path, encoding="utf-8-sig") as f:
+        for l in f:
+            m = id_re.match(l)
+            if not m:
+                continue
+            radku += 1
+            klic = m.group(1).casefold()
+            if klic in videno:
+                duplicity.add(videno[klic])
+            else:
+                videno[klic] = m.group(1)
+    return radku, sorted(duplicity, key=str.casefold)
+
+
 def main():
     err, warn, info = [], [], []
     ns = {}
@@ -489,8 +509,10 @@ def main():
             warn.append(f"rod {jmeno} má už {n} generací – je čas napsat příběh rodu "
                         f"(data/pribeh.md, reference/pribehy.md); koncept nejdřív ukaž uživateli v chatu")
 
-    log = os.path.join(DATA, "research_log.md")
-    rows = sum(1 for l in open(log, encoding="utf-8-sig") if re.match(r"^\| \d+ \|", l)) if os.path.exists(log) else 0
+    rows, duplicity_deniku = research_log_stats(os.path.join(DATA, "research_log.md"))
+    if duplicity_deniku:
+        warn.append(f"deník obsahuje opakovaná čísla řádků: {', '.join(duplicity_deniku)} – při slučování deníků "
+                    f"zachovej původní ID nebo je přečísluj, ať je v celém deníku jedinečné")
     print(f"{len(P)} osob, {len(zaz)} zápisů, {len(svazky)} svazků, {rows} řádků deníku")
     for e in err:
         print("CHYBA:", e)
