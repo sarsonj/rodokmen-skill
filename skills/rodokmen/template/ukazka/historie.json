@@ -1,0 +1,311 @@
+{
+ "_popis": "Data pro stránku Časová osa (reference/web.md, formát v reference/data.md). pasy = období od–do, udalosti = body. druh: obecne (dějiny), mistni (událost v obci, \"misto\" jako v mista.json), rodina (událost rodiny, přes \"zaznam\"). Každá položka musí mít zdroj: URL (\"zdroj\") nebo klíč zápisu (\"zaznam\"). Bez zdroje sem nic nepatří. Obecné české dějiny jsou předvyplněné – místní a rodinné události doplňuj se zdrojem.",
+ "pasy": [
+  {
+   "od": "1526",
+   "do": "1918",
+   "nazev": "Habsburská monarchie",
+   "popis": "Od zvolení Ferdinanda I. (1526) až do roku 1918 vládnou v českých zemích Habsburkové; země jsou součástí jejich podunajské říše.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Habsbursk%C3%A1_monarchie"
+  },
+  {
+   "od": "1618",
+   "do": "1648",
+   "nazev": "Třicetiletá válka",
+   "popis": "Válka začala českým stavovským povstáním a skončila vestfálským mírem. Čechy a Morava přišly o velkou část obyvatel; vsi pustly a vojska je opakovaně plenila.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/T%C5%99icetilet%C3%A1_v%C3%A1lka"
+  },
+  {
+   "od": "1627",
+   "do": "1781",
+   "nazev": "Nevolnictví po Bílé hoře",
+   "popis": "Po porážce stavů jediné povolené náboženství katolické; poddaní připoutáni k půdě – bez svolení vrchnosti se nesmějí stěhovat, ženit ani dát děti na řemeslo – a robota roste. Konec přinesl až patent Josefa II. 1781.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Nevolnictv%C3%AD"
+  },
+  {
+   "od": "1740",
+   "do": "1748",
+   "nazev": "Válka o rakouské dědictví",
+   "popis": "Pruský král Bedřich II. napadl Marii Terezii; Prusové a Francouzi táhli i Čechami a Moravou, Slezsko (vyjma Těšínska a Opavska) Habsburkové ztratili.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/V%C3%A1lka_o_rakousk%C3%A9_d%C4%9Bdictv%C3%AD"
+  },
+  {
+   "od": "1756-08-29",
+   "do": "1763-02-15",
+   "nazev": "Sedmiletá válka",
+   "popis": "Pruský král Fridrich II. vtrhl do Saska; začala válka s Rakouskem o Slezsko. Bojovalo se i v Čechách (Praha, Kolín 1757), pohraničí trpělo odvody, kontribucemi a průchody vojsk. Mír byl uzavřen na zámku Hubertusburg 15. února 1763.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Sedmiletá_válka"
+  },
+  {
+   "od": "1781",
+   "do": "1848",
+   "nazev": "Poddanství a robota",
+   "popis": "Po zrušení nevolnictví (1781) zůstávají vesničané poddanými vrchnosti a odvádějí robotu – až do roku 1848.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Robota_(feudalismus)"
+  },
+  {
+   "od": "1803",
+   "do": "1815",
+   "nazev": "Napoleonské války",
+   "popis": "Války koalic evropských mocností proti Napoleonově Francii. Rakousko prohrálo v prosinci 1805 u Slavkova na Moravě a znovu válčilo roku 1809; konec přinesla až porážka Napoleona u Waterloo v červnu 1815.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Napoleonsk%C3%A9_v%C3%A1lky"
+  },
+  {
+   "od": "1826",
+   "do": "1843",
+   "nazev": "Měření stabilního katastru",
+   "popis": "Kvůli pozemkové dani zeměměřiči zaměřili každý pozemek a dům – v Čechách v letech 1826–1830 a 1837–1843, na Moravě a ve Slezsku 1824–1830 a 1833–1836.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Stabiln%C3%AD_katastr"
+  },
+  {
+   "od": "1867-06-08",
+   "do": "1918-10-31",
+   "nazev": "Rakousko-Uhersko",
+   "popis": "Po prohrané válce s Pruskem (1866) se monarchie rakousko-uherským vyrovnáním změnila ve dvojstát; české země patří k rakouské polovině (Předlitavsku).",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Rakousko-Uhersko"
+  },
+  {
+   "od": "1914-07-28",
+   "do": "1918-11-11",
+   "nazev": "1. světová válka",
+   "popis": "Muži z českých zemí narukovali do rakousko-uherské armády; doma byl nedostatek a rekvizice.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Prvn%C3%AD_sv%C4%9Btov%C3%A1_v%C3%A1lka"
+  },
+  {
+   "od": "1918-03",
+   "do": "1920-04",
+   "nazev": "Španělská chřipka",
+   "popis": "Celosvětová pandemie chřipky; nejničivější byla druhá vlna na podzim a začátkem zimy 1918, poslední vlna dozněla v dubnu 1920.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/%C5%A0pan%C4%9Blsk%C3%A1_ch%C5%99ipka"
+  },
+  {
+   "od": "1918-10-28",
+   "do": "1938-09-30",
+   "nazev": "První republika",
+   "popis": "Samostatné Československo. Vzniká Církev československá (1920) – kdo k ní přestoupil, má křty a svatby v jejích matrikách, ne ve farních.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Prvn%C3%AD_republika"
+  },
+  {
+   "od": "1939-03-15",
+   "do": "1945-05-08",
+   "nazev": "Protektorát Čechy a Morava",
+   "popis": "Německá okupace zbytku českých zemí; pohraničí (Sudety) patřilo od října 1938 Německu.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Protektor%C3%A1t_%C4%8Cechy_a_Morava"
+  },
+  {
+   "od": "1939-09-01",
+   "do": "1945-05-08",
+   "nazev": "2. světová válka",
+   "popis": "Začala německým přepadením Polska 1. září 1939, v Evropě skončila bezpodmínečnou kapitulací Německa 8. května 1945. České země byly okupované už od 15. března 1939 (protektorát); okupace přinesla útlak, koncentrační tábory a odvlékání lidí na nucené práce.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Druh%C3%A1_sv%C4%9Btov%C3%A1_v%C3%A1lka"
+  },
+  {
+   "od": "1948-02-25",
+   "do": "1989-11-17",
+   "nazev": "Komunistický režim",
+   "popis": "Znárodnění, kolektivizace venkova (JZD), omezení svobod.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Komunistick%C3%BD_re%C5%BEim_v_%C4%8Ceskoslovensku"
+  },
+  {
+   "od": "1948-06",
+   "do": "1960",
+   "nazev": "Kolektivizace venkova",
+   "popis": "Komunisté nutili sedláky i menší rolníky vstoupit do jednotných zemědělských družstev (JZD) – propagandou, ekonomickým nátlakem, soudy i vystěhováním rodin (Akce K, 1951–1954). Kolem roku 1960 obhospodařovala JZD drtivou většinu půdy.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Kolektivizace_v_%C4%8Ceskoslovensku"
+  },
+  {
+   "od": "1968-08-21",
+   "do": "1991-06-21",
+   "nazev": "Sovětská vojska v Československu",
+   "popis": "Okupace po invazi vojsk Varšavské smlouvy; poslední sovětští vojáci odešli v červnu 1991.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Invaze_vojsk_Var%C5%A1avsk%C3%A9_smlouvy_do_%C4%8Ceskoslovenska"
+  }
+ ],
+ "udalosti": [
+  {
+   "datum": "1526",
+   "nazev": "Habsburkové na českém trůně",
+   "popis": "Ferdinand I. Habsburský zvolen českým králem.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Ferdinand_I._Habsbursk%C3%BD"
+  },
+  {
+   "datum": "1620-11-08",
+   "nazev": "Bitva na Bílé hoře",
+   "popis": "Porážka českých stavů; následují konfiskace majetků, rekatolizace a odchod nekatolíků ze země.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Bitva_na_B%C3%ADl%C3%A9_ho%C5%99e"
+  },
+  {
+   "datum": "1627-05-10",
+   "nazev": "Obnovené zřízení zemské",
+   "popis": "Katolictví jediným povoleným vyznáním; nekatoličtí šlechtici a měšťané musí přestoupit nebo odejít (mezi nimi i Jan Amos Komenský, biskup Jednoty bratrské).",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Obnoven%C3%A9_z%C5%99%C3%ADzen%C3%AD_zemsk%C3%A9"
+  },
+  {
+   "datum": "1654",
+   "nazev": "Berní rula",
+   "popis": "První soupis všech poddaných hospodářů v Čechách (jménem, s výměrou polí a dobytkem) – nejstarší seznam, kde mohou být předkové hospodařící kolem roku 1650.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Bern%C3%AD_rula"
+  },
+  {
+   "datum": "1680-06-28",
+   "nazev": "Selské povstání a robotní patent",
+   "popis": "Po velké morové epidemii se v Čechách vzbouřili poddaní; povstání bylo potlačeno a robotní patent Leopolda I. omezil robotu na tři dny v týdnu (prakticky se nedodržoval).",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Selsk%C3%A9_povst%C3%A1n%C3%AD_v_roce_1680"
+  },
+  {
+   "datum": "1713",
+   "nazev": "Poslední velký mor",
+   "popis": "Morová epidemie 1713–1715 zasáhla Čechy i Moravu; na památku vznikají morové sloupy.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Morov%C3%A1_epidemie"
+  },
+  {
+   "datum": "1770-02",
+   "nazev": "Domy dostávají čísla popisná",
+   "popis": "Číslování domů nařídila Marie Terezie v únoru 1770, ve většině obcí proběhlo od podzimu 1770 do roku 1771. Na vesnicích se čísla většinou už neměnila, a tak se podle čísla domu dají rodiny v matrikách sledovat po generace.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/%C4%8C%C3%ADslo_popisn%C3%A9"
+  },
+  {
+   "datum": "1771",
+   "nazev": "Velký hladomor v Čechách",
+   "popis": "Po neúrodách let 1770–1771 přišel hladomor a tyfus; v Čechách zemřelo snad 250 tisíc lidí, asi desetina obyvatel. Bída vedla Marii Terezii k omezení roboty (robotní patent 1775) a k zavádění brambor.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Hladomor_v_%C4%8Cech%C3%A1ch_(1770%E2%80%931772)"
+  },
+  {
+   "datum": "1781-10-13",
+   "nazev": "Toleranční patent",
+   "popis": "Josef II. povolil vedle katolického vyznání i luterské (augšpurské), helvetské a pravoslavné; jejich kostely nesměly mít věže ani zvony a musely stát mimo hlavní ulice. Do roku 1787 se k nim v Čechách a na Moravě přihlásilo 78 tisíc lidí.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Toleran%C4%8Dn%C3%AD_patent"
+  },
+  {
+   "datum": "1781-11-01",
+   "nazev": "Zrušení nevolnictví",
+   "popis": "Patent Josefa II. – poddaní se mohou stěhovat, ženit a učit řemeslu bez svolení vrchnosti.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Patent_o_zru%C5%A1en%C3%AD_nevolnictv%C3%AD"
+  },
+  {
+   "datum": "1784",
+   "nazev": "Jednotné vedení matrik",
+   "popis": "Reformy Josefa II. z let 1781 a 1784 zavedly jednotné vedení matrik (předtím byla jejich podoba značně roztříštěná); matriky museli vést i evangeličtí faráři a rabíni židovských obcí.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Matrika"
+  },
+  {
+   "datum": "1816",
+   "nazev": "Rok bez léta",
+   "popis": "Léto 1816 bylo v Evropě mimořádně chladné, nejspíš kvůli sopečným erupcím (sopka Tambora, duben 1815); následovala neúroda a velký nedostatek potravin.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Rok_bez_l%C3%A9ta"
+  },
+  {
+   "datum": "1848-09-07",
+   "nazev": "Zrušení roboty a poddanství",
+   "popis": "Konec vrchnostenské správy; obce se samy spravují.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Robota_(feudalismus)"
+  },
+  {
+   "datum": "1866",
+   "nazev": "Prusko-rakouská válka a cholera",
+   "popis": "Prusové táhnou Čechami; s vojáky se šíří cholera, která v Čechách zabila desetitisíce lidí.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Prusko-rakousk%C3%A1_v%C3%A1lka"
+  },
+  {
+   "datum": "1918-10-28",
+   "nazev": "Vznik Československa",
+   "popis": "",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Vznik_%C4%8Ceskoslovenska"
+  },
+  {
+   "datum": "1929-10",
+   "nazev": "Velká hospodářská krize",
+   "popis": "Po krachu na newyorské burze v říjnu 1929 přišla krize i do Československa, které žilo z vývozu; prudce rostla nezaměstnanost, nejhůř bylo v Sudetech.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Velk%C3%A1_hospod%C3%A1%C5%99sk%C3%A1_krize"
+  },
+  {
+   "datum": "1938-09-30",
+   "nazev": "Mnichovská dohoda",
+   "popis": "Pohraničí připadá Německu.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Mnichovsk%C3%A1_dohoda"
+  },
+  {
+   "datum": "1945-05-08",
+   "nazev": "Konec 2. světové války v Evropě",
+   "popis": "",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Konec_druh%C3%A9_sv%C4%9Btov%C3%A9_v%C3%A1lky_v_Evrop%C4%9B"
+  },
+  {
+   "datum": "1950",
+   "nazev": "Matriky vede stát",
+   "popis": "V 50. letech 20. století se zavedla povinná veřejná matrika pro všechny; farní matriky ztratily občanskoprávní význam.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Matrika"
+  },
+  {
+   "datum": "1953-06-01",
+   "nazev": "Měnová reforma",
+   "popis": "Komunistická vláda provedla měnovou reformu, která měla vyřešit přídělový systém a černý trh; znehodnotila úspory, vázané vklady obyvatel propadly a životní úroveň klesla.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/%C4%8Ceskoslovensk%C3%A1_m%C4%9Bnov%C3%A1_reforma_(1953)"
+  },
+  {
+   "datum": "1968-08-21",
+   "nazev": "Invaze vojsk Varšavské smlouvy",
+   "popis": "",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Invaze_vojsk_Var%C5%A1avsk%C3%A9_smlouvy_do_%C4%8Ceskoslovenska"
+  },
+  {
+   "datum": "1989-11-17",
+   "nazev": "Sametová revoluce",
+   "popis": "",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Sametov%C3%A1_revoluce"
+  },
+  {
+   "datum": "1993-01-01",
+   "nazev": "Vznik České republiky",
+   "popis": "",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Rozd%C4%9Blen%C3%AD_%C4%8Ceskoslovenska"
+  },
+  {
+   "datum": "2004-05-01",
+   "nazev": "Vstup do Evropské unie",
+   "popis": "Česká republika vstoupila do Evropské unie spolu s dalšími devíti státy – šlo o dosud největší rozšíření unie.",
+   "druh": "obecne",
+   "zdroj": "https://cs.wikipedia.org/wiki/Vstup_%C4%8Cesk%C3%A9_republiky_do_Evropsk%C3%A9_unie"
+  }
+ ]
+}
