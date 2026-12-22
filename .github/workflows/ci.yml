@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash   # stejné příkazy na Linuxu, macOS i Windows (Git Bash)
+
+jobs:
+  testy:
+    name: Testy (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Testy si staví lokální servery na 127.0.0.2 až .4; macOS má jen 127.0.0.1, ostatní je třeba přidat
+      # (stejně jako v tests/brzda/README.md).
+      - name: Přidat loopback adresy (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          sudo ifconfig lo0 alias 127.0.0.2 up
+          sudo ifconfig lo0 alias 127.0.0.3 up
+          sudo ifconfig lo0 alias 127.0.0.4 up
+      # Všechny tests/*/test_*.py (včetně tests/repo: verze na všech místech, manifesty, hlavička SKILL.md).
+      - run: python -I tests/spust_vse.py
+
+  web:
+    name: Web (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: skills/rodokmen/template/web/package-lock.json
+      - name: Založit projekt s ukázkovými daty
+        run: python -I skills/rodokmen/tools/novy_projekt.py "$RUNNER_TEMP/projekt" --ukazka
+      - name: Zkontrolovat data
+        working-directory: ${{ runner.temp }}/projekt
+        run: python -I tools/kontrola.py
+      - name: Nainstalovat závislosti webu
+        working-directory: ${{ runner.temp }}/projekt/web
+        run: npm ci --no-audit --no-fund
+      - name: Připravit data a postavit web
+        working-directory: ${{ runner.temp }}/projekt/web
+        run: |
+          npm run data
+          npm run build
+          test -f dist/index.html
