@@ -3,6 +3,30 @@
 Kvůli tomuhle rodina web čte. Tabulka jmen a dat nikoho nechytí, ale „prapradědeček se narodil 267 dní po svatbě“
 nebo „rod žil sto let v jednom domě“ ano. Nečekej s tím až na konec výzkumu.
 
+## Jak psát, aby se to četlo
+Platí pro vyprávění u osob, zajímavosti, příběhy, popisy rodů v `LINES` i úvod webu. Přesné údaje mají své místo ve
+faktech, tady jen překážejí.
+- Místo dne a měsíce **roční doba, věk nebo odstup**: „na jaře 1835“, „bylo jí devatenáct“, „o dva roky později“. V odstavci
+  nejvýš jeden dva letopočty. Přesný den jen tehdy, když je sám pointou (zemřel v den synových narozenin).
+- Krátké věty, jedna myšlenka v každé. Závorky, pomlčky, značky `* × †`, zkratky „roz.“ a „č. p.“ do vyprávění nepatří.
+- Kmotři, svědci, kněží, signatury a různé podoby jména jen tehdy, když o nich příběh je.
+- Začni tím, co je na člověku zvláštní, ne narozením. Řekni, co údaj znamenal („na plnoletost to nestačilo, svatbu musel povolit otec“).
+- **Nic nedomýšlej**: pocity, počasí ani důvody, které v zápisu nejsou. Nejistotu řekni slovem („nejspíš“, „podle rodiny“).
+- Věk a odstupy spočítej z dat, neodhaduj. O smrti piš prostě a citlivě.
+- **Přepisuješ-li starší text, nic neztrať:** než z něj přesný údaj vypustíš, ověř, že je ve faktech osoby, v `SIDE`, a chybí-li, doplň ho tam.
+
+## Vyprávění u osob
+Stránka osoby má dvě části: nahoře **Příběh** (vyprávění), pod ním **Fakta** bod po bodu. Vyprávění
+píšeš do `data/vypraveni.md` (formát v hlavičce `tools/vypraveni.py`), fakta v `osoby.py` kvůli němu neměň – web z nich
+čte data strojově.
+- Každý předek kromě žijících: 1–3 krátké odstavce, u osob s málo údaji stačí dvě věty.
+- Odkazy na jména a čísla faktů nepiš, web je doplní sám (`web.md`). Pomůže mu celé jméno, nebo příbuzenství před křestním
+  jménem („syn Josef“).
+- Piš ho hned s nálezem, a když přibude něco podstatného, uprav ho. Bez vyprávění stránka funguje, začíná fakty.
+- Podklady: `python3 -I tools/vypraveni.py podklady 16-31`, komu chybí: `… chybi`, kontrola čísel, jmen a dat:
+  `… kontrola` (volá ji i `kontrola.py`).
+- Ve starším projektu piš po generacích od nejmladších; velké množství rozděl na dávky a po každé spusť kontrolu.
+
 ## Zajímavosti („fun facts“) – sbírej průběžně
 Kdykoli při čtení zápisu narazíš na něco neobvyklého, **hned** to napiš do `data/zajimavosti.md` jako krátký odstavec
 a řekni to uživateli jako příběh. Po každém větším kole spusť `python3 -I tools/napady.py`. Nástroj projde data

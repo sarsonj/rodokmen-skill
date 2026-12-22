@@ -462,7 +462,7 @@ def main():
         roky = [int(y) for y in re.findall(r"\b1[5-9]\d\d|20\d\d\b", p.get("y", "") + " " + text)]
         texty.append((f"osoba {k}", text + (f" {hranice}" if roky and min(roky) >= 1870 or k < 8 else "")))
     texty += [(f"boční příbuzný {s.get('n')}", s.get("n", "") + " " + s.get("t", "")) for s in SIDE]
-    for f in ("zajimavosti.md", "pribeh.md"):
+    for f in ("zajimavosti.md", "pribeh.md", "vypraveni.md"):
         if os.path.exists(os.path.join(DATA, f)):
             obsah = open(os.path.join(DATA, f), encoding="utf-8-sig").read()
             texty += [(f, odst) for odst in re.split(r"\n\s*\n|\n(?=#)", obsah)]   # odstavce i oddíly „## …“
@@ -508,6 +508,12 @@ def main():
         if n >= 6:
             warn.append(f"rod {jmeno} má už {n} generací – je čas napsat příběh rodu "
                         f"(data/pribeh.md, reference/pribehy.md); koncept nejdřív ukaž uživateli v chatu")
+
+    if os.path.exists(os.path.join(DATA, "vypraveni.md")):   # vyprávění u osob: číslo a jméno, přesná data, komu chybí
+        import vypraveni
+        e_v, w_v = vypraveni.kontrola(P, SAME, open(os.path.join(DATA, "vypraveni.md"), encoding="utf-8-sig").read())
+        err += e_v
+        warn += w_v
 
     rows, duplicity_deniku = research_log_stats(os.path.join(DATA, "research_log.md"))
     if duplicity_deniku:
