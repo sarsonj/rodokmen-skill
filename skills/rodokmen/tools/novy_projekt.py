@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Založí nový projekt rodokmenu ze šablony skillu.
 
-Použití: python3 <skill>/tools/novy_projekt.py <cílová složka> [--ukazka] [--hlidac | --bez-hlidace]
+Použití: python3 <skill>/tools/novy_projekt.py <cílová složka> [--ukazka] [--hlidac | --bez-hlidace] [--codex]
   --ukazka        nakopíruje i vymyšlená ukázková data (rodina Novákových), aby šel web hned vyzkoušet
+  --codex         povolí Codexu v projektu síť a zápis do společných složek (.codex/config.toml)
   --hlidac        zapne hlídač sítě (hook v .claude/settings.json, tools/hlidac_site.py): zamítne příkazy,
                   které jdou na web archivu mimo brzdu tools/slusne.py; --bez-hlidace ho vypne
        python3 <skill>/tools/novy_projekt.py <složka projektu> --vyreseno <soubor> [--vyreseno <soubor> …]
@@ -10,7 +11,7 @@ Použití: python3 <skill>/tools/novy_projekt.py <cílová složka> [--ukazka] [
                   novou verzi šablony jako základ; soubor v projektu nezmění a další aktualizace ho už nehlásí
 
 Vytvoří: data/ (prázdné kostry nebo ukázka), web/ (Astro web), tools/ (kopie nástrojů),
-vyrezy/, zdroje/, dokumenty/, pracovni/, CLAUDE.md, .gitignore, .gitattributes (konce řádků LF i na Windows)
+vyrezy/, zdroje/, dokumenty/, pracovni/, CLAUDE.md, AGENTS.md (pro Codex odkaz na CLAUDE.md), .gitignore, .gitattributes (konce řádků LF i na Windows)
 a .claude/launch.json (náhled v Claude desktop). Do .claude/settings.json doplní zákaz přímého curl/wget
 (stahování z archivů jde přes brzdu tools/slusne.py); ostatní nastavení v souboru nechá beze změny.
 Existující data nepřepisuje.
@@ -368,7 +369,31 @@ def nastaveni(dst, hlidac):
     if json.dumps(data, sort_keys=True) != puvodni or os.path.islink(path):
         zapis(path, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))   # odkaz nahradí, nepíše přes něj
     zapnuty = any("hlidac_site.py" in json.dumps(h) for h in data.get("hooks", {}).get("PreToolUse", []))
-    print("Hlídač sítě:", "zapnutý" if zapnuty else "vypnutý (zapnout: --hlidac)")
+    print("Hlídač sítě:", "zapnutý" if zapnuty else "vypnutý (zapnout: --hlidac)", "– platí jen v Claude Code")
+
+
+def nastaveni_codex(dst):
+    """--codex: povolí Codexu v tomto projektu síť a zápis do společných složek (.codex/config.toml). Bez toho jeho sandbox
+    stahování z archivů i společnou brzdu zablokuje. Platí až poté, co uživatel projekt v Codexu označí za důvěryhodný."""
+    sys.path.insert(0, os.path.join(SKILL, "tools"))
+    import cache, sdilena_slozka, slusne
+    slozky = [os.path.abspath(p) for p in (slusne.STAV, cache.KOREN, sdilena_slozka.SLOZKA)]
+    obsah = ("# Codex: síť pro archivy a zápis do složek společných všem rodokmenům (brzda, mezipaměť snímků, přehledy)\n"
+             "[sandbox_workspace_write]\nnetwork_access = true\nwritable_roots = "
+             + json.dumps(slozky, ensure_ascii=False) + "\n")
+    path = os.path.join(dst, ".codex", "config.toml")
+    if mimo(dst, path) or kolize(dst, path):
+        print("POZOR: .codex/config.toml nejde bezpečně zapsat – nastavení pro Codex jsem nedoplnil.")
+        return
+    for p in slozky[:2]:
+        os.makedirs(p, exist_ok=True)
+    sdilena_slozka.zaloz()
+    if os.path.lexists(path):
+        if cti(path) != obsah.encode("utf-8"):
+            print(f"POZOR: {path} už existuje, nechávám ho. Pro Codex v něm má být:\n{obsah}")
+        return
+    zapis(path, obsah.encode("utf-8"))
+    print("Codex: síť a společné složky povolené v .codex/config.toml (platí po restartu Codexu v důvěryhodném projektu).")
 
 
 def _verze(text):
@@ -430,11 +455,13 @@ def main():
     for d in ("vyrezy", "zdroje", "dokumenty", "pracovni"):
         os.makedirs(os.path.join(dst, d), exist_ok=True)
     os.makedirs(os.path.join(dst, ".claude"), exist_ok=True)
-    for name in ("CLAUDE.md", ".gitignore", ".gitattributes", "poznamky_pro_skill.md", os.path.join(".claude", "launch.json")):
+    for name in ("CLAUDE.md", "AGENTS.md", ".gitignore", ".gitattributes", "poznamky_pro_skill.md", os.path.join(".claude", "launch.json")):
         out = os.path.join(dst, name)
         if not os.path.lexists(out) and not mimo(dst, out) and not kolize(dst, out):   # ne přes odkaz mimo projekt
             copy(os.path.join(SKILL, "template", name), out)
     nastaveni(dst, True if "--hlidac" in sys.argv else False if "--bez-hlidace" in sys.argv else None)
+    if "--codex" in sys.argv:
+        nastaveni_codex(dst)
     if not kolize(dst, os.path.join(dst, ".skill_verze")):   # SKILL.md podle něj nabídne aktualizaci; odkaz nahradí
         zapis(os.path.join(dst, ".skill_verze"), cti(os.path.join(SKILL, "VERZE")))
     print("Projekt připraven:", dst)

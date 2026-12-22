@@ -11,9 +11,12 @@ Vznikl při skutečném hledání předků jedné rodiny.
 
 **Autor a správce:** Jindřich Šaršon ([sarsonj@gmail.com](mailto:sarsonj@gmail.com), [GitHub](https://github.com/sarsonj))
 
-**Aktuální verze: 0.13.0 (vydána 22. 12. 2026).** Skill se průběžně vyvíjí – opravuji chyby a doplňuji postupy pro další archivy
+**Aktuální verze: 0.13.1 (vydána 22. 12. 2026).** Skill se průběžně vyvíjí – opravuji chyby a doplňuji postupy pro další archivy
 podle toho, na co narazíte vy. Jak aktualizovat, najdete v části [Aktualizace](#aktualizace), přehled změn
 po verzích v [CHANGELOG.md](CHANGELOG.md).
+
+**Nově i v Codexu (zkušebně).** Skill vzniká pro Claude Code, od verze 0.13.1 ho ale nainstalujete i do Codexu, viz
+[Instalace](#instalace). Kde se dál píše o Claudovi, platí to i pro Codex, pokud není uvedeno jinak.
 
 > **Než začnete**
 >
@@ -51,6 +54,7 @@ s přepisem a překladem, „Co hledáme“ a deník hledání. **[Podívejte se
   dlouhá práce – počítejte s několika večery a s tím, že spotřebuje dost kreditů. Nejlevnější tarif **Pro bude
   nejspíš málo** (stačí na vyzkoušení), na celý rodokmen počítejte aspoň s nejnižším tarifem **Max**.
   Po dokončení můžete předplatné zase snížit nebo zrušit, web i data vám zůstanou.
+  Zkušebně jde místo něj použít i **Codex** s vlastním předplatným.
 - **Počítač s macOS nebo Windows** (obojí vyzkoušeno; Windows 11 s Pythonem z python.org a Git Bashem).
   Linux by měl fungovat, ale vyzkoušený není.
 - Programy **Python 3, Node.js, ImageMagick a git**. Nemusíte je instalovat předem – Claude zkontroluje, co chybí,
@@ -67,32 +71,37 @@ s přepisem a překladem, „Co hledáme“ a deník hledání. **[Podívejte se
 AI se vyvíjí rychle a za pár měsíců může skill dávat lepší, nebo jen jiné výsledky. Proto je tu uvedeno, s čím byl
 vyzkoušený.
 
-- **Stav k 22. 12. 2026 (verze 0.13.0):** v Claude Code používejte jako hlavní model **Claude Opus 5.6**, staré písmo
+- **Stav k 22. 12. 2026 (verze 0.13.1):** v Claude Code používejte jako hlavní model **Claude Opus 5.6**, staré písmo
   čte výrazně lépe než předchozí Opus 5.5. Pomocníci, kteří hledají a čtou matriky jako první, běží na
   **Claude Sonnet 5.6**. Každý jejich nález pak hlavní model ověřuje na snímku.
+- **V Codexu** (zkušebně) doporučuji na čtení matrik model **GPT-6.3-Astra**.
 - Skill vznikal s modely Opus 5.5 a Sonnet 5.5 a je vyzkoušený na několika skutečných rodokmenech (největší má
   243 předků v 11 generacích a 192 matričních zápisů). Výsledek se porovnával s větví, kterou jsme léta dělali ručně.
 
 S jiným nebo slabším modelem počítejte s víc chybami ve čtení starého písma.
 
 ## Instalace
-V Claude Code napište:
+V Claude Code nebo v Codexu napište:
 ```
 Nainstaluj mi plugin rodokmen z https://github.com/sarsonj/rodokmen-skill
 ```
-Claude se postará o zbytek a poradí, kdyby něco chybělo. Pak Claude Code restartujte.
+AI se postará o zbytek a poradí, kdyby něco chybělo. Pak aplikaci restartujte.
+
+Skill vzniká a zkouší se hlavně v Claude Code, podpora Codexu je zkušební. Codex standardně blokuje internet, proto se vás
+zeptá, jestli ho pro složku rodokmenu povolit. Hlídač sítě v něm nefunguje.
 
 Radši to uděláte sami? V terminálu stačí (potřebujete git):
 ```
 claude plugin install rodokmen --marketplace sarsonj/rodokmen-skill
 ```
+V Codexu `codex plugin marketplace add sarsonj/rodokmen-skill` a pak `codex plugin add rodokmen@rodokmen-skill`.
 
 ### Aktualizace
-Řekněte Claudovi **„Aktualizuj plugin rodokmen“** a pak Claude Code restartujte. Rozpracovaný projekt Claude při další
+Napište **„Aktualizuj plugin rodokmen“** a pak aplikaci restartujte. Rozpracovaný projekt vám AI při další
 práci sám nabídne aktualizovat na novou verzi (vaše data i vlastní úpravy webu a nástrojů zůstanou, změny šablony se
 do nich sloučí).
 
-Aby se nové verze stahovaly samy, zapněte jednou v `/plugin` na kartě **Marketplaces** u `rodokmen-skill`
+Aby se nové verze v Claude Code stahovaly samy, zapněte jednou v `/plugin` na kartě **Marketplaces** u `rodokmen-skill`
 **Enable auto-update**.
 
 ## První spuštění

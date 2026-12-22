@@ -48,7 +48,7 @@ def falesny_skill(koren):
         zapis(os.path.join(s, "template", "web", "src", n), text(RADKY))
     zapis(os.path.join(s, "template", "web", "node_modules", "x.js"), "nekopirovat\n")
     zapis(os.path.join(s, "template", "data", "STAV.md"), "# Stav\n")
-    for n in ("CLAUDE.md", ".gitignore", ".gitattributes", "poznamky_pro_skill.md", os.path.join(".claude", "launch.json")):
+    for n in ("CLAUDE.md", "AGENTS.md", ".gitignore", ".gitattributes", "poznamky_pro_skill.md", os.path.join(".claude", "launch.json")):
         zapis(os.path.join(s, "template", n), "{}\n" if n.endswith(".json") else "x\n")
     return s
 

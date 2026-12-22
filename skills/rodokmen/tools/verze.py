@@ -10,7 +10,7 @@ bez sítě nebo při chybě se ho prostě nezeptá. Poslední řádek začíná 
   PROJEKT_NOVEJSI     projekt vznikl novějším skillem než ten nainstalovaný (stará kopie skillu) – projekt neměnit
   SKILL_NEZJISTEN     spuštěno z kopie v projektu a nainstalovaný skill se nenašel – verze skillu neověřena
   AKTUALNI            vše sedí
-Kopie v tools/ projektu najde nainstalovaný skill sama (registr pluginů Claude Code, ~/.claude/skills/rodokmen).
+Kopie v tools/ projektu najde nainstalovaný skill sama (registr pluginů Claude Code, ~/.claude/skills/rodokmen, Codex).
 Kód je vždy 0 (kontrola nesmí zastavit práci).
 """
 import glob, json, os, re, sys, time, urllib.request
@@ -98,7 +98,22 @@ def nainstalovany(projekt_dir):
     verze = cti(os.path.join(rucne, "VERZE"))
     if cislo(verze):
         return verze, rucne
-    return desktop()
+    v, d = codex()
+    return (v, d) if v else desktop()
+
+
+def codex():
+    """Skill v Codexu: plugin (~/.codex/plugins/cache/…/<verze>/), nebo ruční kopie ~/.codex/skills/rodokmen."""
+    cfg = os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
+    slozky = glob.glob(os.path.join(glob.escape(cfg), "plugins", "cache", "rodokmen-skill", "rodokmen", "*", "skills", "rodokmen"))
+    nalez = [(cislo(v), v, d) for d in slozky + [os.path.join(cfg, "skills", "rodokmen")]
+             for v in [cti(os.path.join(d, "VERZE"))] if cislo(v)]
+    return max(nalez)[1:] if nalez else (None, None)
+
+
+def je_codex(cesta):
+    cfg = os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
+    return os.path.realpath(cesta).startswith(os.path.realpath(cfg) + os.sep)
 
 
 def desktop():
@@ -139,7 +154,12 @@ def main():
 
     s, p, g = cislo(skill), cislo(projekt), cislo(gh)
     if g and s and g > s:
-        if os.sep + "plugins" + os.sep in SKILL:   # nainstalovaný jako plugin (…/.claude/plugins/…)
+        if je_codex(SKILL):
+            jak = "v Codexu: `codex plugin marketplace upgrade rodokmen-skill`, pak restart Codexu"
+            if os.sep + "plugins" + os.sep not in SKILL:   # ruční kopie ~/.codex/skills/rodokmen
+                jak = (f"v Codexu je ručně nakopírovaný ({SKILL}): tu složku smazat a nainstalovat plugin\n"
+                       "  `codex plugin marketplace add sarsonj/rodokmen-skill` a `codex plugin add rodokmen@rodokmen-skill`, pak restart Codexu")
+        elif os.sep + "plugins" + os.sep in SKILL:   # nainstalovaný jako plugin (…/.claude/plugins/…)
             jak = ("jako plugin: `claude plugin marketplace update rodokmen-skill` a `claude plugin update\n"
                    "  rodokmen@rodokmen-skill`, pak restart Claude Code (natrvalo: v /plugin zapnout automatické aktualizace;\n"
                    "  když příkaz `claude` nejde spustit, stejné příkazy jdou v Claude Code přes /plugin)")

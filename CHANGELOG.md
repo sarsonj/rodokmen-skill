@@ -6,6 +6,20 @@ dá v repozitáři **Watch → Custom → Releases**.
 
 Projekt založený starší verzí Claude sám nabídne aktualizovat (pozná to podle souboru `VERZE`).
 
+## 0.13.1 – 22. 12. 2026
+
+Skill jde nově používat i v Codexu, zatím zkušebně. V Claude Code se nic nemění.
+
+**Nové**
+- Codex: nainstalujete ho stejnou větou jako v Claude Code („Nainstaluj mi plugin rodokmen z …“) a aktualizujete větou
+  „Aktualizuj plugin rodokmen“.
+- Codex standardně blokuje internet, takže by nešlo stahovat z archivů. Při zakládání projektu se vás proto zeptá,
+  jestli ho smí pro složku rodokmenu povolit (#42, díky xsigik).
+- Kontrola verze pozná i skill nainstalovaný v Codexu a poradí, jak ho aktualizovat.
+
+**Dobré vědět**
+- Hlídač sítě funguje jen v Claude Code. V Codexu brzdí stahování samotné nástroje.
+
 ## 0.13.0 – 22. 12. 2026
 
 Nové archivy a databáze a společná paměť o farách a knihách. Formát dat se nemění. Nové nástroje se do projektu

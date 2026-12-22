@@ -2,6 +2,7 @@
 pracovni/
 dokumenty/originaly/
 .playwright-mcp/
+.codex/
 __pycache__/
 .DS_Store
 Thumbs.db
