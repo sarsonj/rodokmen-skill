@@ -158,7 +158,7 @@ def pripady(koren):
     vlastni_uvod = zmen(RADKY, 2, "radek 3 vlastni")
     zapis(proj("web", "src", "uvod.astro"), text(vlastni_uvod))
     zapis(sab("src", "uvod.astro"), text(zmen(RADKY, 17, "radek 18 novy")))
-    out = spust(s, p, env={**os.environ, "PATH": os.path.dirname(sys.executable)})
+    out = spust(s, p, env={**os.environ, "PATH": os.path.join(koren, "bez_gitu")})
     assert cti(proj("web", "src", "uvod.astro")) == text(vlastni_uvod), out
     assert "web/src/uvod.astro" in sekce(out, "Ke kontrole"), out
     out = spust(s, p)

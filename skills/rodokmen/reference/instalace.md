@@ -1,7 +1,7 @@
 # Příprava počítače a projektu (Fáze 0)
 
 ## Síť a oprávnění
-Před připojením ověř souhlas a rozsah (verze na GitHubu, archivy, stahování a instalace balíčků). Při čekání, odmítnutí či nedostatku oprávnění vysvětli omezení a pokračuj offline. Síť nepovoluje změny projektu ani nastavení. Podmínky portálů řeš zvlášť.
+Před připojením ověř souhlas a rozsah (archivy, stahování a instalace balíčků). Při čekání, odmítnutí či nedostatku oprávnění vysvětli omezení a pokračuj offline. Síť nepovoluje změny projektu ani nastavení. Podmínky portálů řeš zvlášť.
 
 - **Codex** nepřebírá nastavení ani hlídač Claude Code. Volitelné `--codex` žádá v projektovém `.codex/config.toml` síť a zápis do tří složek níže. Vysvětli to, ukaž skutečné cesty a volbu přidej jen se souhlasem se sítí i nastavením. Při odmítnutí pokračuj offline. Respektuj varování, nepřepisuj existující konfiguraci. Po změně ať uživatel restartuje Codex v projektu a potvrdí důvěru.
 - **Jen v Claude Code** při založení i po aktualizaci s hláškou „Hlídač sítě: vypnutý“ nabídni `--hlidac` (vypnutí `--bez-hlidace`). Vysvětli riziko blokace IP po rychlých dotazech. `tools/hlidac_site.py` nic nestahuje, před každým příkazem zamítne stahování mimo brzdu i WebFetch na archivy. Bez něj platí brzda a zákaz přímého `curl`/`wget` v `.claude/settings.json`. Po aktualizaci ať uživatel restartuje Claude Code.

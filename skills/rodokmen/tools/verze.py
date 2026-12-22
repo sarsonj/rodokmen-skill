@@ -13,7 +13,7 @@ bez sítě nebo při chybě se ho prostě nezeptá. Doporučení začíná „�
   AKTUALIZUJ_PROJEKT  nainstalovaný skill je novější než projekt – nabídni novy_projekt.py
   PROJEKT_NOVEJSI     projekt vznikl novějším skillem než ten nainstalovaný (stará kopie skillu) – projekt neměnit
   SKILL_NEZJISTEN     projektová kopie nenašla jednoznačnou instalaci
-  AKTUALNI            vše sedí
+  AKTUALNI            vše sedí (bez odpovědi GitHubu jen projekt a skill, výpis to řekne)
 Kopie v tools/ projektu najde nainstalovaný skill sama (registr pluginů Claude Code, ~/.claude/skills/rodokmen, Codex).
 Kód je vždy 0 (kontrola nesmí zastavit práci).
 """
@@ -165,8 +165,8 @@ def main():
     print(f"Skill (nainstalovaný): {skill}")
     if projekt_dir:
         print(f"Projekt: {projekt or 'bez .skill_verze (starší než 0.4)'}")
-    if not args.offline:
-        print(f"GitHub (nejnovější vydání): {gh or 'nezjištěno (bez sítě nebo GitHub neodpověděl)'}")
+    proc = "neověřeno (--offline)" if args.offline else "nezjištěno (bez sítě nebo GitHub neodpověděl)"
+    print(f"GitHub (nejnovější vydání): {gh or proc}")
 
     s, p, g = cislo(skill), cislo(projekt), cislo(gh)
     if g and s and g > s:
@@ -194,7 +194,7 @@ def main():
         print("→ SKILL_NEZJISTEN: nelze jednoznačně určit instalaci, verzi skillu neporovnávám. Spusť kontrolu ze složky\n"
               '  skillu: python3 -I "SKILL_DIR/tools/verze.py" "<složka projektu>"' + (" --offline" if args.offline else ""))
     else:
-        print("→ AKTUALNI")
+        print("→ AKTUALNI" + ("" if g else " (jen místně, novější vydání neověřeno)"))
 
 
 if __name__ == "__main__":

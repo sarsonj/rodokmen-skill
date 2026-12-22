@@ -32,20 +32,20 @@ V `SKILL_DIR` jsou `tools/`, šablona projektu s webem `template/` a návody `re
 - Dnešní datum (do deníku, STAV.md) ber z příkazu `date`, ne z hlavy.
 
 ## Na začátku každé konverzace
-Při založení i návratu (i po změně aplikace bez aktualizace) čti nejdřív `reference/instalace.md` → Síť a oprávnění. Bez souhlasu pracuj offline, i když síť funguje.
+Při založení i návratu (i po změně aplikace bez aktualizace) čti nejdřív `reference/instalace.md` → Síť a oprávnění, na Windows i → Windows. Bez souhlasu pracuj offline, i když síť funguje (výjimka: kontrola verze níže).
 
 1. Existuje `data/STAV.md`? Přečti `CLAUDE.md` (odkaz z `AGENTS.md`), `data/STAV.md` a konec `data/research_log.md`. Shrň, kde jste skončili, a navaž na „Rozpracováno“.
-   **Verze:** spusť `python3 -I "SKILL_DIR/tools/verze.py" "<složka projektu>" --offline` (jen místní `VERZE` a `.skill_verze`). I při opakování přes brzdu vynech `--offline` jen s povoleným dotazem na GitHub. Řiď se výpisem od značky →.
+   **Verze:** před odpovědí vždy (i když chce uživatel jen shrnutí nebo nic neměnit) spusť `python3 -I "SKILL_DIR/tools/verze.py" "<složka projektu>"`. Souhlas nepotřebuje: projekt jen čte, GitHubu se ptá jen na číslo vydání a nic o rodině neposílá. Jen když uživatel připojení odmítl, přidej `--offline` a netvrď, že je skill nejnovější. Řiď se výpisem od značky →.
    - `NOVA_VERZE_SKILLU` → jednou větou řekni, že vyšla nová verze, a poraď, jak aktualizovat skill (vypíše jak);
      projekt aktualizuj až z nového skillu (po restartu), nikdy ne z klonu GitHubu. `PROJEKT_NOVEJSI` → jen poraď
      aktualizovat skill. `SKILL_NEZJISTEN` → zopakuj kontrolu z aktivního `SKILL_DIR`. Bez jistoty nic neaktualizuj.
    - `AKTUALIZUJ_PROJEKT` → nabídni `python3 -I "SKILL_DIR/tools/novy_projekt.py" "<složka projektu>"` (data zůstanou, vlastní úpravy webu a `tools/` se sloučí s novou šablonou). Se souhlasem aktualizuj, projdi s uživatelem výpis podle `reference/web.md` → Aktualizace staršího projektu a ve `web/` spusť `npm install` (offline odlož). Odmítne-li aktualizaci, připomeň ji až příště. Restart a hlídač viz `reference/instalace.md`.
      Po aktualizaci až s povoleným přístupem k ARONu a ověřenou brzdou zkontroluj posunuté odkazy (`python3 -I tools/aron_img.py odkazy`, oprava `… odkazy --opravit`).
-   - Zamítne-li kontrolu hlídač staršího projektu, spusť ji přes brzdu: `python3 -I tools/slusne.py "SKILL_DIR/tools/verze.py" "<složka projektu>" --offline`.
+   - Zamítne-li kontrolu hlídač staršího projektu, spusť ji přes brzdu: `python3 -I tools/slusne.py "SKILL_DIR/tools/verze.py" "<složka projektu>"`.
 2. Projekt ještě není → **Fáze 0**.
 
 ## Fáze 0 – Příprava (jednou)
-Přečti a proveď `reference/instalace.md`. Pravidla pro Windows platí i při návratu.
+Přečti a proveď `reference/instalace.md`.
 
 ## Fáze 1 – Rozhovor s rodinou (nejcennější hodina celého projektu)
 Cíl: znát co nejvíc o 3–4 generacích nazpět, než sáhneš do matrik.

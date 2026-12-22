@@ -77,6 +77,8 @@ try:
                              capture_output=True, env=ENV, timeout=60)
     check("chybný přepínač nezastaví práci ani nespustí dotaz", chybny.returncode == 0 and STAV["dotazy"] == 0, chybny)
 
+    check("offline: řekne, že novější vydání neověřil", "neověřeno" in verze(falesny_skill("0.8.2"), projekt("0.8.2"), offline=True)[1])
+
     # 1) GitHub novější než nainstalovaný skill
     kod, out = verze(falesny_skill("0.8.2", plugin=True), projekt("0.8.2"))
     check("GitHub novější: kód 0", kod == 0, out)
@@ -130,7 +132,7 @@ try:
 
     # 7) vše stejné
     kod, out = verze(falesny_skill("0.9.0"), projekt("0.9.0"))
-    check("vše aktuální", "AKTUALNI" in out and "NOVA_VERZE" not in out, out)
+    check("vše aktuální", "→ AKTUALNI\n" in out and "NOVA_VERZE" not in out, out)
 
     # 8) projekt bez .skill_verze (starší než 0.4) = aktualizovat
     p = os.path.join(tmp, "projekt_bez")
@@ -239,6 +241,22 @@ try:
     open(toml, "w").write("vlastní = 1\n")
     kod, out = zaloz("--codex")
     check("--codex: vlastní nastavení nepřepíše a řekne, co doplnit", open(toml).read() == "vlastní = 1\n" and "writable_roots" in out, out)
+
+    # 10d) starší projekt: .codex/ se do .gitignore doplní jednou, vlastní obsah a konce řádků zůstanou
+    gi = os.path.join(cx, ".gitignore")
+
+    def gitignore(obsah):
+        open(gi, "wb").write(obsah)
+        zaloz()
+        zaloz("--codex")
+        return open(gi, "rb").read()
+    check(".gitignore: doplní .codex/ jen jednou", gitignore(b"moje/") == b"moje/\n.codex/\n", open(gi, "rb").read())
+    check(".gitignore: zachová CRLF", gitignore(b"moje/\r\n") == b"moje/\r\n.codex/\r\n", open(gi, "rb").read())
+    check(".gitignore: respektuje vlastní výjimku", gitignore(b"!.codex/\n") == b"!.codex/\n", open(gi, "rb").read())
+    shutil.rmtree(os.path.join(cx, ".codex"))
+    open(gi, "wb").write(b"moje/\n")
+    zaloz()
+    check(".gitignore: bez Codexu beze změny", open(gi, "rb").read() == b"moje/\n", open(gi, "rb").read())
 
     # 11) novy_projekt.py: starší skill projekt neaktualizuje
     proj = os.path.join(tmp, "skutecny")

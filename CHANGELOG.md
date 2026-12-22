@@ -8,7 +8,8 @@ Projekt založený starší verzí Claude sám nabídne aktualizovat (pozná to 
 
 ## Připravujeme
 
-- Společný postup pro Claude Code a Codex, kontrola verze bez připojení a bezpečný výběr instalace při přechodu mezi aplikacemi.
+- Společný postup pro Claude Code a Codex, volitelná kontrola verze bez připojení (`--offline`) a bezpečný výběr instalace při přechodu mezi aplikacemi.
+- Aktualizace staršího projektu doplní `.codex/` do `.gitignore`, aby se nastavení Codexu s cestami z vašeho počítače neuložilo do gitu.
 
 ## 0.13.1 – 22. 12. 2026
 
