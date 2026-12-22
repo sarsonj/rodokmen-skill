@@ -49,31 +49,35 @@ def mix(hex_, t):
 
 
 def years(y):
+    ODHAD = r"^(asi|≈|~|nejspíš|snad|kolem)"   # odhad nesmí vypadat jako doložený rok
     y = (y or "").strip()
     ys = re.findall(r"\d{4}", y)
     if not ys:
         return ""
+    if re.match(r"\*\s*\?", y):   # „* ? – po 1750“: rok patří úmrtí nebo životu, narození neznáme
+        y = y[1:].strip()
     if y.startswith("*"):
         # „* 1826“, „* asi 1700“, „* asi 1652–1657“ (rozmezí narození) → jen narození, odhad se značkou ≈;
         # „* asi 1633 – † 1716“ (za pomlčkou úmrtí) → celý život jako „≈1633–1716“
         body = y[1:].strip()
         h, d, t = body.partition("–")
         if not (d and "†" in t and re.search(r"\d{4}", t)):   # „† ?“ bez roku úmrtí = jen narození
-            return "* " + ("≈" if re.match(r"^(asi|≈)", body) else "") + ys[0]
+            return "* " + ("≈" if re.match(ODHAD, body) else "") + ys[0] + ("?" if "(?)" in body else "")
         y = (h + "–" + t.replace("†", "")).strip()
-    approx = "≈" if re.match(r"^(asi|≈)", y) else ""
+    approx = "≈" if re.match(ODHAD, y) else ("před " if re.match(r"před\b", y) else "")
     head, dash, tail = y.partition("–")
     if y.startswith(("?", "†")) or (dash and not re.search(r"\d", head)) or re.match(r"po\b", y):
         # neznámé narození: ukázat jen úmrtí („? – před 1743“ → „† před 1743“, „– po 1921“ → „žil 1921“)
         if re.search(r"\bpo\b", tail or y):
             return "žil " + ys[-1]
         return "† " + ("před " if "před" in y else "") + ys[-1]
+    jiste = "?" if "(?)" in head else ""   # „1750 (?) – 1820“ → „1750?–1820“
     if len(ys) == 1:
-        return approx + ys[0] + ("–?" if dash else "")
+        return approx + ys[0] + jiste + ("–?" if dash else "")
     # „1889 – před 1936“ → „1889–před 1936“ (ne „1889–?“, horní odhad úmrtí se neztratí), „1849 (?)“ → „1849?“
     second = ("před " if "před" in tail else ("po " if re.search(r"\bpo\b", tail) else "") +
               ("≈" if re.search(r"(asi|≈)", tail) else "")) + ys[-1] + ("?" if "(?)" in tail else "")
-    return f"{approx}{ys[0]}–{second}"
+    return f"{approx}{ys[0]}{jiste}–{second}"
 
 
 def pt(r, a):

@@ -80,31 +80,35 @@ def norm_answer(text):
 
 
 def years(y):
+    ODHAD = r"^(asi|≈|~|nejspíš|snad|kolem)"   # odhad nesmí vypadat jako doložený rok
     y = (y or "").strip()
     ys = re.findall(r"\d{4}", y)
     if not ys:
         return ""
+    if re.match(r"\*\s*\?", y):   # „* ? – po 1750“: rok patří úmrtí nebo životu, narození neznáme
+        y = y[1:].strip()
     if y.startswith("*"):
         # „* 1826“, „* asi 1700“, „* asi 1652–1657“ (rozmezí narození) → jen narození, odhad se značkou ≈;
         # „* asi 1633 – † 1716“ (za pomlčkou úmrtí) → celý život jako „≈1633–1716“
         body = y[1:].strip()
         h, d, t = body.partition("–")
         if not (d and "†" in t and re.search(r"\d{4}", t)):   # „† ?“ bez roku úmrtí = jen narození
-            return "* " + ("≈" if re.match(r"^(asi|≈)", body) else "") + ys[0]
+            return "* " + ("≈" if re.match(ODHAD, body) else "") + ys[0] + ("?" if "(?)" in body else "")
         y = (h + "–" + t.replace("†", "")).strip()
-    approx = "≈" if re.match(r"^(asi|≈)", y) else ""
+    approx = "≈" if re.match(ODHAD, y) else ("před " if re.match(r"před\b", y) else "")
     head, dash, tail = y.partition("–")
     if y.startswith(("?", "†")) or (dash and not re.search(r"\d", head)) or re.match(r"po\b", y):
         # neznámé narození: ukázat jen úmrtí („? – před 1743“ → „† před 1743“, „– po 1921“ → „žil 1921“)
         if re.search(r"\bpo\b", tail or y):
             return "žil " + ys[-1]
         return "† " + ("před " if "před" in y else "") + ys[-1]
+    jiste = "?" if "(?)" in head else ""   # „1750 (?) – 1820“ → „1750?–1820“
     if len(ys) == 1:
-        return approx + ys[0]
+        return approx + ys[0] + jiste
     # „1889 – před 1936“ → „1889–před 1936“ (ne „1889–?“, horní odhad úmrtí se neztratí), „1849 (?)“ → „1849?“
     second = ("před " if "před" in tail else ("po " if re.search(r"\bpo\b", tail) else "") +
               ("≈" if re.search(r"(asi|≈)", tail) else "")) + ys[-1] + ("?" if "(?)" in tail else "")
-    return f"{approx}{ys[0]}–{second}"
+    return f"{approx}{ys[0]}{jiste}–{second}"
 
 
 # Na mapu jen obce, kde osoba sama žila. Údaje zmiňují i cizí obce: faru („fara Prčice“), okres, přívlastek
@@ -124,11 +128,23 @@ RODINA = re.compile(rf"\b(?:a|matka)\s+{_JMENO}(?:\s+{_JMENO}){{0,3}}{_Q}(?:\s+r
 NEVESTA = re.compile(rf"(^×[^,;()]*\(ze?\s+[^()]+\)(?=\s+{_JMENO}))|(?<!ženich )\bze?\s+[^,;()]+")
 
 
+# Kde se událost stala osobě, poví začátek věty; co následuje o lidech kolem zápisu (kmotři, svědci, oddávající, vrchnost,
+# u muže nevěsta), jsou cizí obce: „kmotr Jan Kolář z Lhoty“, „svědci … z Dolan“, „poddaní lhotského panství“.
+OKOLNOSTI = re.compile(r"^\s*(?:\w+\s+)?okolnosti zápisu\s*:")
+KOLEM_ZAPISU = (r"\b(?:kmot[rř]|svěd[ek]|svědc|družb|družič|řečník|factor|oddáv|oddal|křtil|pokřtil|zaopat[rř]|porodní b|bába|souhlas|svolil|"
+                r"přítomn|poddan|ohlášk|na rukou ho držel{})[^;]*")
+KOLEM_MUZ, KOLEM_ZENA = re.compile(KOLEM_ZAPISU.format("|nevěst")), re.compile(KOLEM_ZAPISU.format(""))
+
+
 def vlastni_text(fakty, muz):
     """Údaje osoby bez rodných obcí matky (a u muže bez obce nevěsty ve sňatku) – z toho se hledají obce na mapu."""
     out = []
     for f in fakty:
+        if OKOLNOSTI.match(f):
+            continue
         f = RODINA.sub("", f)
+        if not f.lstrip().startswith("×"):   # sňatek řeší NEVESTA níž
+            f = (KOLEM_MUZ if muz else KOLEM_ZENA).sub("", f)
         if muz:   # jen sňatek až do středníku; „ženich ze …“ je muž sám
             # a „× 1653 Rakovník (ze Šanova) Justýna“ – závorka před jménem nevěsty – je také původ ženicha
             f = re.sub(r"×[^;]*", lambda m: NEVESTA.sub(lambda n: n.group(1) or "", m.group()), f)
