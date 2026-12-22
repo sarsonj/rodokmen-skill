@@ -245,10 +245,7 @@ otevřený všem (`reference/web.md`, Vlastní server).
 Po zveřejnění **nenasazuj po každém kole** (Netlify zdarma vystačí asi na 20 nasazení měsíčně) – obnovuj jen náhled a nasazuj na pokyn nebo jednou na konci sezení.
 
 ## WikiTree (volitelné)
-Jen když o to uživatel požádá. Tři kroky: WikiTree ID z exportu GEDCOM (`wikitree_z_gedcomu.py`), porovnání předků
-s `osoby.py` a biografií (`wikitree_kontrola.py`, jen čtení), návrh opravy podle matriky (`wikitree_navrh.py`).
-Na WikiTree nic neukládej (Save dělá člověk), `osoby.py` z WikiTree nepřepisuj, bez zdroje návrh nedělej, žijící jen se
-souhlasem; jen veřejné API, ne WikiTree MCP. Postup a režimy: `reference/wikitree.md`.
+Jen když o to uživatel požádá: vyhledání předka, porovnání s matrikami a návrhy oprav – `reference/wikitree.md`.
 
 ## Poznámky pro správce skillu
 Skill se zlepšuje podle zkušeností lidí, kteří ho používají. **Průběžně zapisuj do `poznamky_pro_skill.md`**

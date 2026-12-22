@@ -27,14 +27,7 @@ tak vypisují. Holé ID jen v příkazech, datech a v textu ke vložení na Wiki
 - **B – WikiTree jen pro kontrolu.** Hlavní jsou data projektu z matrik; krok 2 občas ukáže rozdíly a chybějící
   předky, které se ověří v matrice. Na WikiTree se nic vracet nemusí.
 
-## Co nástroje nedělají
-- Na WikiTree nic neupravují ani neposílají – poslední klik Save dělá vždy člověk.
-- Nepřihlašují se a neznají hesla ani tokeny: jen veřejné API přes GET (`api.wikitree.com/api.php`), přes brzdu `slusne.py`.
-- Nepřepisují `data/osoby.py`; doplňují jen `data/wikitree_ids.py`.
-- Nezakládají profily žijících lidí a bez `--include-living` je ani nezapisují.
-- Bez zdroje (citace matriky) návrh nevytvoří.
-
-## Proč ne WikiTree MCP
-MCP server pro WikiTree je jen obal nad stejným veřejným API a umí taky jen číst. Logika (párování, porovnání,
-návrh) je tu v Pythonu deterministicky, má testy (`tests/wikitree/` v repozitáři skillu) a funguje i bez AI a bez MCP. Volej proto
-nástroje výše, ne MCP.
+## Hranice
+- Na WikiTree nic neukládej, poslední klik Save dělá vždy člověk. Profily žijících nezakládej.
+- Jen veřejné API pro čtení, bez přihlášení a přes brzdu `slusne.py`; používej tyto nástroje, ne WikiTree MCP.
+- `data/osoby.py` podle WikiTree nepřepisuj; bez citace zdroje návrh nevznikne.
