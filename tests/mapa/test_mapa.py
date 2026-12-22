@@ -54,6 +54,11 @@ PRIPADY = [   # (název, údaje, muž?, obce na mapě)
     ("muž: původ ženicha i nevěsty", ["× 1653 Hořice (ze Střelné) Justýna z Bašnic"], True, ["Hořice", "Střelná"]),
     ("matka se třemi jmény", ["syn Jana a Marie Anny Novákové z Bašnic"], True, []),
     ("matka s háčkem ve jméně (Ť)", ["syn Jana a Ťopkové z Bašnic"], True, []),
+    ("kmotr odjinud", ["* 1790 Bašnice; kmotr Jan Kolář z Hovězí, svědci Petr a Pavel z Chlumu", "okolnosti zápisu: křest v Benešově"], True,
+     ["Bašnice"]),
+    ("svatba jako údaj: svědci a nevěsta", ["1789 sňatek: ženich ze Střelné; nevěsta Marie z Bašnic; svědci Petr z Hovězí; oddal farář z Chlumu"],
+     True, ["Střelná"]),
+    ("poddaní panství", ["rodiče Jan a Marie; poddaní do Hořic", "sedlák ve Střelné"], True, ["Střelná"]),
     ("matka: „matka Marie z …“", ["matka Marie z Bašnic"], True, []),
 ]
 for nazev, fakty, muz, cekam in PRIPADY:
