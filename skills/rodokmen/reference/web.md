@@ -199,3 +199,12 @@ nebo složku na místě zálohy skript odmítne s hláškou POZOR a soubory za n
 3. **Sloučeno:** prohlédni výsledek (`git diff`), jestli dává smysl.
 4. Ve `web/` `npm install`, `npm run data` a `npm run build`, pak `python3 -I tools/kontrola.py`.
 Starou šablonu přihlášení `export_web.py` odmítne s výzvou k aktualizaci.
+
+## Stránka osoby
+Nahoře **Příběh** z `data/vypraveni.md` (`pribehy.md` → Vyprávění u osob; bez něj část chybí), pod ním **Fakta**: všechna `f`
+seskupená pod nadpisy (narození, svatba, příbuzní, práce a bydliště, smrt, podoby jména, další). Nic se nevynechává, jen řadí
+podle začátku faktu (`web/src/lib/skupiny-faktu.js`).
+**Odkazy ve vyprávění** doplní web sám při sestavení (`web/src/lib/odkazy-pribehu.js`), jen podstatné: jména rodičů, manžela či
+manželky a dětí v linii vedou na jejich stránky; malé číslo posune stránku na fakt o narození, svatbě a smrti a nejvýš na jednu
+další datovanou událost, šipka u faktu zpět. Kde shoda není jasná, odkaz chybí. Další odkaz jde napsat ručně:
+`[Jméno](/osoba/<adresa>/)`. Pravidla zkouší `tests/osoba`.

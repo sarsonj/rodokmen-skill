@@ -4,6 +4,8 @@ import PersonLink from '../../components/PersonLink.astro';
 import Record from '../../components/Record.astro';
 import Pedigree from '../../components/Pedigree.astro';
 import MobileTree from '../../components/MobileTree.astro';
+import { vypraveni } from '../../lib/vypraveni.js';
+import { skupinyFaktu } from '../../lib/skupiny-faktu.js';
 import { people, families, lineByK, records, dateKey, href, statusClass } from '../../lib/data.js';
 
 export function getStaticPaths() {
@@ -13,6 +15,9 @@ const p = people[Astro.params.slug];
 const line = p.line ? lineByK[p.line] : null;
 const recs = [...new Set(p.records)].filter((r) => records[r]).sort((a, b) => dateKey(records[a].date) - dateKey(records[b].date));
 const path = [...p.path].reverse().filter(Boolean);
+// Stránka má dvě části: nahoře příběh k přečtení, pod ním fakta bod po bodu.
+const pribeh = vypraveni(p);
+const skupiny = skupinyFaktu(p.facts);
 ---
 <Base title={p.name} description={`${p.name} ${p.years} – ${p.rel}`}>
   <div class="crumbs">
@@ -30,7 +35,19 @@ const path = [...p.path].reverse().filter(Boolean);
     <p class="note">V rodokmenu dvakrát – pedigree collapse: je předkem přes {p.children.map((c, i) => <>{i > 0 && ' i přes '}<PersonLink slug={c} /></>)}.
       Podruhé jako {p.also.map((a) => a.rel).join(', ')}.</p>
   )}
-  {p.facts.length > 0 && <ul class="facts">{p.facts.map((f) => <li>{f}</li>)}</ul>}
+  {pribeh.html && (
+    <section aria-labelledby="pribeh">
+      <h2 id="pribeh">Příběh</h2>
+      <div class="prose vypraveni" set:html={pribeh.html} />
+    </section>
+  )}
+  {skupiny.length > 0 && <h2 id="fakta" class="cast-fakta">Fakta</h2>}
+  {skupiny.length > 0 && <div class="fakta-skupiny">{skupiny.map((s) => (
+    <section class={`fakta-${s.klic}`}><h3>{s.nadpis}</h3><ul class="facts">{s.fakta.map((f, i) => {
+      const n = s.cisla[i];
+      return <li id={`fakt-${n}`}><span class="fakt-cislo">{n}</span><span class="fakt-text">{f}{pribeh.fakta.has(n) && <a class="do-pribehu" href={`#z-pribehu-${n}`} aria-label="Zpět do příběhu" title="Zpět do příběhu">↑</a>}</span></li>;
+    })}</ul></section>
+  ))}</div>}
   {p.note && <p class="note">{p.note}</p>}
 
   <h2>Rodina</h2>
@@ -79,3 +96,19 @@ const path = [...p.path].reverse().filter(Boolean);
   {recs.length ? <div class="recs">{recs.map((r) => <Record id={r} showPeople exclude={p.slug} />)}</div>
     : <p class="muted">K této osobě zatím nemáme vlastní matriční zápis – údaje pocházejí ze zápisů jejích dětí{p.st === 'fam' ? ' nebo od rodiny' : ''}.</p>}
 </Base>
+
+<style>
+  .vypraveni { max-width: 42rem; font-size: 1.12rem; line-height: 1.7; }
+  .cast-fakta { margin-top: 2.2rem; padding-top: 1.4rem; border-top: 2px solid var(--line); }
+  .fakta-skupiny section { margin: 1rem 0; max-width: 56rem; }
+  .fakta-skupiny h3 { margin: 0 0 0.3rem; font-size: 1rem; }
+  .vypraveni :global(.na-fakt) { line-height: 0; font-size: .68em; }
+  .vypraveni :global(.na-fakt a) { position: relative; padding: 0 .15em; text-decoration: none; font-weight: 600; }
+  .vypraveni :global(.na-fakt a::after) { content: ""; position: absolute; inset: -.9em -.35em; }   /* větší plocha pro prst */
+  .vypraveni :global(.na-fakt:target a), .fakta-skupiny li:target { background: var(--accent-soft); border-radius: 6px; }
+  .fakta-skupiny ul { list-style: none; padding: 0; }
+  .fakta-skupiny li { display: grid; grid-template-columns: 1.9rem 1fr; padding: .15rem .3rem; }
+  .fakt-cislo { color: var(--muted); font-size: .85em; line-height: 1.8; font-variant-numeric: tabular-nums; }
+  .fakt-text { overflow-wrap: anywhere; }
+  .do-pribehu { display: inline-block; padding: 0 .6em; text-decoration: none; }
+</style>

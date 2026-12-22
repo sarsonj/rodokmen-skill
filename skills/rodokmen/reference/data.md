@@ -134,6 +134,8 @@ Viz `web.md`.
 - `research_log.md` – tabulka `| # | datum | zdroj | rozsah | hledáno | výsledek | citace |`, nové řádky na konec, i negativní.
   Web ji zobrazuje jako „Výzkumný deník“. První sloupec může mít číselné nebo textové ID (např. `BA-1`, `KA-1`,
   `STR-10`); při slučování deníků zachovej původní ID nebo je uprav tak, aby byla v celém výsledném deníku jedinečná.
+- `vypraveni.md` – čtivý text nahoře na stránce osoby: `## <číslo osoby> | <jméno přesně jako v osoby.py>` + 1–3 odstavce.
+  Po přečíslování nebo přejmenování oprav i nadpisy (`tools/vypraveni.py kontrola`). Jak psát: `pribehy.md`.
 - `zajimavosti.md` – `## Nadpis` + text, odkazy `[Jméno](/osoba/<slug>/)`.
 - `pribeh.md` – „Příběh <hlavního rodu>“: frontmatter `title`, `lead` + kapitoly `##`; když soubor neexistuje,
   položka menu se skryje. Jak psát: `pribehy.md`.

@@ -313,6 +313,15 @@ def main():
         g = gen(k)
         return k >> (g - 3) if g >= 3 else None
 
+    stories, vypraveni_md = {}, os.path.join(DATA, "vypraveni.md")   # čtivý text nahoře na stránce osoby (tools/vypraveni.py)
+    if os.path.exists(vypraveni_md):
+        if TOOLS not in sys.path:   # python -I složku nástroje sám nepřidá
+            sys.path.insert(0, TOOLS)
+        import vypraveni
+        stories, hlasky = vypraveni.pro_web(open(vypraveni_md, encoding="utf-8-sig").read(), P, SAME)
+        for h in hlasky:
+            print("POZOR:", h)
+
     people = {}
     for k, p in sorted(P.items()):
         if k not in slugs or k in SAME:
@@ -324,7 +333,7 @@ def main():
         people[slugs[k]] = dict(
             k=k, slug=slugs[k], name=p["n"], y=p.get("y", ""), years=years(p.get("y")), st=p.get("st", "unk"),
             status=STATUS.get(p.get("st"), ""), gen=gen(k), sex="M" if k == 1 and p.get("sex", "M") == "M" or k > 1 and k % 2 == 0 else "F",
-            rel=relation(k), line=line_of(k), facts=p.get("f", []), note=p.get("note", ""), records=[r for r in p.get("r", []) if r in recs],
+            rel=relation(k), line=line_of(k), facts=p.get("f", []), story=stories.get(k, ""), note=p.get("note", ""), records=[r for r in p.get("r", []) if r in recs],
             father=slugs.get(2 * k), mother=slugs.get(2 * k + 1),
             fatherUnknown=(2 * k in P and placeholder(P[2 * k])), motherUnknown=(2 * k + 1 in P and placeholder(P[2 * k + 1])),
             child=slugs.get(k // 2) if k > 1 else None, spouse=slugs.get(k ^ 1) if k > 1 else None,
@@ -499,6 +508,7 @@ def main():
     # odkazy v textech, které nikam nevedou (adresa osoby se změní třeba doplněním roku narození: jan-novak → jan-novak-1798)
     targets = dict(osoba=people, zdroj=recs, rod=lines, rodina=families)
     texts = {f: open(os.path.join(gen_dir, f), encoding="utf-8").read() for f in ("pribeh.md", "zajimavosti.md")}
+    texts["vypraveni.md"] = "\n".join(stories.values())
     texts["web.json"] = json.dumps(cfg, ensure_ascii=False)
     texts["osoby.py (hypotézy)"] = json.dumps(hypotheses, ensure_ascii=False)
     broken = [(f, m.group(0)) for f, t in texts.items()
