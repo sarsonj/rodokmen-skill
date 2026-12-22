@@ -1,0 +1,40 @@
+0 HEAD
+1 SOUR WikiTree
+2 NAME WikiTree.com
+1 GEDC
+2 VERS 5.5.1
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Jan /Novak/
+2 GIVN Jan
+2 SURN Novak
+1 SEX M
+1 REFN Novak-1234
+1 WWW https://www.WikiTree.com/wiki/Novak-1234
+1 BIRT
+2 DATE 14 FEB 1890
+2 PLAC Hostivice, Praha-západ, Bohemia
+1 DEAT
+2 DATE 1944
+2 PLAC Hostivice
+1 FAMC @F1@
+0 @I2@ INDI
+1 NAME Vaclav /Novak/
+1 SEX M
+1 _WTID Novak-1233
+1 BIRT
+2 DATE ABT 1860
+2 PLAC Hostivice
+1 DEAT
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Petr /Novak/
+1 SEX M
+1 REFN Novak-1240
+1 BIRT
+2 DATE 3 MAR 1950
+2 PLAC Hostivice
+0 @F1@ FAM
+1 HUSB @I2@
+1 CHIL @I1@
+0 TRLR

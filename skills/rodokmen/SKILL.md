@@ -17,7 +17,7 @@ uživatel dodává znalost rodiny, rozhoduje sporná místa a schvaluje, co jde 
 Najdeš v ní `tools/` (nástroje), `template/` (šablona projektu a webu) a `reference/` (podrobné návody – čti je, až je potřebuješ):
 `instalace.md` (příprava počítače, Windows), `matriky.md` (čtení matrik, pasti), `portaly.md` (archivy), `metodika.md`
 (spojování záznamů, ztotožnění, mrtvé body, prameny mimo ČR), `scitani.md` (sčítání lidu 1857–1921), `data.md`
-(formát dat, import stromu), `pribehy.md`, `web.md`, `soukromi.md`.
+(formát dat, import stromu), `pribehy.md`, `web.md`, `soukromi.md`, `wikitree.md`.
 
 ## Jak mluvit s uživatelem
 - **Česky, stručně, lidsky.** Žádný žargon bez vysvětlení (Kekulé, N/O/Z, apu…). Místo „commitnu“ řekni „uložím“.
@@ -244,6 +244,9 @@ přes `npm run pripravit-apache` (brána `.htaccess`) a po nahrání vždy `npm 
 otevřený všem (`reference/web.md`, Vlastní server).
 Po zveřejnění **nenasazuj po každém kole** (Netlify zdarma vystačí asi na 20 nasazení měsíčně) – obnovuj jen náhled a nasazuj na pokyn nebo jednou na konci sezení.
 
+## WikiTree (volitelné)
+Jen když o to uživatel požádá: vyhledání předka, porovnání s matrikami a návrhy oprav – `reference/wikitree.md`.
+
 ## Poznámky pro správce skillu
 Skill se zlepšuje podle zkušeností lidí, kteří ho používají. **Průběžně zapisuj do `poznamky_pro_skill.md`**
 (v kořeni projektu) chyby nástrojů a webu (příkaz, co se stalo, jak jsi to obešel), nové archivy a postupy, které
@@ -301,6 +304,7 @@ místo, jinak archiv zablokuje požadavky.
 | `folio.py` | folio nebo strana → číslo snímku z několika známých dvojic (`matriky.md`) |
 | `cache.py` | sdílená mezipaměť snímků; uložení snímku z prohlížeče |
 | `ged_import.py`, `ftb_export.py` | rodinný strom (GEDCOM, záloha MyHeritage); `--ged-id` vazba osob na strom (`ged`, `uid`) – `data.md` |
+| `wikitree_z_gedcomu.py`, `wikitree_kontrola.py`, `wikitree_navrh.py` | volitelně WikiTree: ID z exportu, porovnání s `osoby.py` (jen čtení), návrh opravy k ručnímu vložení – `wikitree.md` |
 | `ged_export.py` | export rodokmenu do GEDCOM (ZIP s obrázky, `--slozka` rozbalený; do MyHeritage s obrázky jen přes Family Tree Builder) – `data.md` |
 | `vyrez.py`, `ramecek.py`, `overit.py` | výřez zápisu (zlomky stránky), rámeček (zlomky výřezu, `--pozn` poznámka), ověření čtení na dvou polovinách |
 | `zapis.py` | zápis do `data/*.json` a odkazů `r` v `osoby.py` beze změny formátu |
