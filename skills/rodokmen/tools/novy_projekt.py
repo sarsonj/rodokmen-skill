@@ -372,6 +372,22 @@ def nastaveni(dst, hlidac):
     print("Hlídač sítě:", "zapnutý" if zapnuty else "vypnutý (zapnout: --hlidac)", "– platí jen v Claude Code")
 
 
+def ignoruj_codex(dst):
+    """Doplní .codex/ do .gitignore staršího projektu: config.toml obsahuje cesty z tohoto počítače, do gitu nepatří."""
+    path = os.path.join(dst, ".gitignore")
+    if not os.path.lexists(os.path.join(dst, ".codex")):
+        return
+    if os.path.islink(path) or mimo(dst, path) or kolize(dst, path):
+        print("POZOR: .gitignore nejde bezpečně zapsat – doplňte do něj řádek .codex/ ručně.")
+        return
+    data = cti(path) if os.path.isfile(path) else b""
+    if any(r.strip().strip(b"!/") == b".codex" for r in data.splitlines()):   # i vlastní výjimka „!.codex/“ zůstane
+        return
+    konec = b"\r\n" if b"\r\n" in data else b"\n"
+    zapis(path, data + (konec if data and not data.endswith(b"\n") else b"") + b".codex/" + konec)
+    print("Do .gitignore doplněno .codex/ (nastavení Codexu platí jen pro tento počítač).")
+
+
 def nastaveni_codex(dst):
     """--codex: povolí Codexu v tomto projektu síť a zápis do společných složek (.codex/config.toml). Bez toho jeho sandbox
     stahování z archivů i společnou brzdu zablokuje. Platí až poté, co uživatel projekt v Codexu označí za důvěryhodný."""
@@ -462,6 +478,7 @@ def main():
     nastaveni(dst, True if "--hlidac" in sys.argv else False if "--bez-hlidace" in sys.argv else None)
     if "--codex" in sys.argv:
         nastaveni_codex(dst)
+    ignoruj_codex(dst)
     if not kolize(dst, os.path.join(dst, ".skill_verze")):   # SKILL.md podle něj nabídne aktualizaci; odkaz nahradí
         zapis(os.path.join(dst, ".skill_verze"), cti(os.path.join(SKILL, "VERZE")))
     print("Projekt připraven:", dst)

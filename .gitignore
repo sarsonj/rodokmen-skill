@@ -4,6 +4,8 @@ node_modules/
 
 .cache/
 .idea/
+.plans/
+.reports/
 .temp/
 
 # výstup tests/drobne (fan_chart.py) při spuštění s kořenem skillu

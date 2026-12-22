@@ -6,6 +6,11 @@ dá v repozitáři **Watch → Custom → Releases**.
 
 Projekt založený starší verzí Claude sám nabídne aktualizovat (pozná to podle souboru `VERZE`).
 
+## Připravujeme
+
+- Společný postup pro Claude Code a Codex, volitelná kontrola verze bez připojení (`--offline`) a bezpečný výběr instalace při přechodu mezi aplikacemi.
+- Aktualizace staršího projektu doplní `.codex/` do `.gitignore`, aby se nastavení Codexu s cestami z vašeho počítače neuložilo do gitu.
+
 ## 0.13.1 – 22. 12. 2026
 
 Skill jde nově používat i v Codexu, zatím zkušebně. V Claude Code se nic nemění.
