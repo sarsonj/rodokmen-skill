@@ -1,11 +1,8 @@
-# Rodokmen – skill pro Claude Code
+# Rodokmen – plugin pro Claude Code a Codex
 
 ![Rodokmen z matrik a rodinný web – vějíř předků, mapa a zajímavosti](docs/banner.jpg)
 
-Claude vás provede tvorbou rodokmenu **od rodinných vzpomínek přes digitalizované matriky až k hezkému rodinnému webu**
-s vějířem předků, mapou, příběhem rodu a výřezy původních zápisů s přepisem a překladem.
-Je určený pro lidi, kteří genealogii nikdy nedělali a neprogramují – technickou práci dělá Claude, vy dodáváte
-znalost rodiny a rozhodujete.
+Rodokmen vás v Claude Code i Codexu provede **od rodinných vzpomínek přes digitalizované matriky až k rodinnému webu** s vějířem předků, mapou, příběhem rodu a výřezy původních zápisů s přepisem a překladem. Nemusíte umět programovat ani mít zkušenosti s genealogií. Vy znáte svou rodinu a rozhodujete, aplikace se stará o technickou část.
 
 Vznikl při skutečném hledání předků jedné rodiny.
 
@@ -15,8 +12,7 @@ Vznikl při skutečném hledání předků jedné rodiny.
 podle toho, na co narazíte vy. Jak aktualizovat, najdete v části [Aktualizace](#aktualizace), přehled změn
 po verzích v [CHANGELOG.md](CHANGELOG.md).
 
-**Nově i v Codexu (zkušebně).** Skill vzniká pro Claude Code, od verze 0.13.1 ho ale nainstalujete i do Codexu, viz
-[Instalace](#instalace). Kde se dál píše o Claudovi, platí to i pro Codex, pokud není uvedeno jinak.
+[Návod k instalaci pro Claude Code i Codex](#instalace). Od verze 0.13.1 je podpora Codexu zkušební. Kde se dál píše o Claudovi, platí to i pro Codex, pokud není uvedeno jinak.
 
 > **Než začnete**
 >
@@ -50,21 +46,13 @@ mapu, kde předci žili, osm rodů a vějíř předků. Další stránky: rodokm
 s přepisem a překladem, „Co hledáme“ a deník hledání. **[Podívejte se na celou úvodní stránku ukázky →](docs/ukazka-web.png)**
 
 ## Co budete potřebovat
-- **Claude Code** (aplikace pro Mac/Windows nebo příkazová řádka) a placené předplatné Claude. Rodokmen je
-  dlouhá práce – počítejte s několika večery a s tím, že spotřebuje dost kreditů. Nejlevnější tarif **Pro bude
-  nejspíš málo** (stačí na vyzkoušení), na celý rodokmen počítejte aspoň s nejnižším tarifem **Max**.
-  Po dokončení můžete předplatné zase snížit nebo zrušit, web i data vám zůstanou.
-  Zkušebně jde místo něj použít i **Codex** s vlastním předplatným.
+- **Přístup ke Claude Code nebo Codexu**. Stačí jedna aplikace. Práce na rodokmenu zabere několik večerů a může spotřebovat hodně kreditů.
+  - **Claude Code** můžete používat v aplikaci pro Mac nebo Windows či v terminálu. Tarif Pro nejspíš stačí jen na vyzkoušení, na celý rodokmen počítejte aspoň s nejnižším tarifem Max. Po dokončení můžete předplatné snížit nebo zrušit, web i data vám zůstanou.
+  - V **Codexu** vám stačí účet s přístupem ke Codexu. Předplatné Claude nepotřebujete.
 - **Počítač s macOS nebo Windows** (obojí vyzkoušeno; Windows 11 s Pythonem z python.org a Git Bashem).
   Linux by měl fungovat, ale vyzkoušený není.
-- Programy **Python 3, Node.js, ImageMagick a git**. Nemusíte je instalovat předem – Claude zkontroluje, co chybí,
-  a pomůže s instalací (na Macu přes [Homebrew](https://brew.sh), na Windows přes winget).
-- Pro střední a jižní Čechy a Moravu (SOA Praha, SOA Třeboň, MZA Brno) **prohlížeč pro Clauda** –
-  doplněk Playwright.
-  Tyto archivy stahovací nástroje nepouštějí, Claude proto čte matriky přímo v jejich prohlížeči. Instalace
-  v Claude Code: `/plugin install playwright@claude-plugins-official`, pak restart. Bez něj můžete Claudovi
-  posílat snímky obrazovky sami. Pro Prahu (AHMP) a severní Moravu a Slezsko (ZA Opava) je potřeba rozšíření
-  Claude in Chrome.
+- **Python 3, Node.js, ImageMagick a git**. Aplikace zkontroluje, co chybí, a pomůže s instalací (na Macu přes [Homebrew](https://brew.sh), na Windows přes winget). Pro instalaci pluginu z terminálu potřebujete git předem.
+- **Prohlížeč pro některé archivy** (SOA Praha, SOA Třeboň, MZA Brno). V Claude Code můžete přidat Playwright příkazem `/plugin install playwright@claude-plugins-official` a aplikaci restartovat. Pro AHMP a ZA Opava potřebujete v Claude Code rozšíření Claude in Chrome. V Codexu použijte prohlížeč, který má aplikace k dispozici. Pokud aplikace archiv neotevře, můžete jí v obou případech poslat snímky obrazovky.
 - Volitelně účet na [Cloudflare](https://www.cloudflare.com) (zdarma, založíte ho při zveřejnění), pokud chcete web zveřejnit pro rodinu.
 
 ## S jakými modely to vzniklo
@@ -81,42 +69,59 @@ vyzkoušený.
 S jiným nebo slabším modelem počítejte s víc chybami ve čtení starého písma.
 
 ## Instalace
-V Claude Code nebo v Codexu napište:
-```
+
+V obou aplikacích získáte celý plugin včetně návodů, nástrojů, šablony webu a ukázkových dat. Pokud chcete aplikace střídat, nainstalujte plugin v každé zvlášť. Rodokmen pak otevřete ze stejné složky.
+
+### Nejjednodušeji přes chat
+
+V Claude Code nebo Codexu pošlete tuto zprávu:
+
+```text
 Nainstaluj mi plugin rodokmen z https://github.com/sarsonj/rodokmen-skill
 ```
-AI se postará o zbytek a poradí, kdyby něco chybělo. Pak aplikaci restartujte.
 
-Skill vzniká a zkouší se hlavně v Claude Code, podpora Codexu je zkušební. Codex standardně blokuje internet, proto se vás
-zeptá, jestli ho pro složku rodokmenu povolit. Hlídač sítě v něm nefunguje.
+Po instalaci aplikaci restartujte a přejděte k [prvnímu spuštění](#první-spuštění). Pokud raději používáte terminál, vyberte si níže postup pro svou aplikaci.
 
-Radši to uděláte sami? V terminálu stačí (potřebujete git):
-```
+### Claude Code v terminálu
+
+```sh
 claude plugin install rodokmen --marketplace sarsonj/rodokmen-skill
+claude plugin list
 ```
-V Codexu `codex plugin marketplace add sarsonj/rodokmen-skill` a pak `codex plugin add rodokmen@rodokmen-skill`.
+
+U položky `rodokmen@rodokmen-skill` má být stav `enabled`. Restartujte Claude Code.
+
+### Codex v terminálu
+
+```sh
+codex plugin marketplace add sarsonj/rodokmen-skill
+codex plugin add rodokmen@rodokmen-skill
+codex plugin list -m rodokmen-skill
+```
+
+U položky `rodokmen@rodokmen-skill` má být stav `installed, enabled`. Restartujte Codex.
+
+Při práci s archivy může Codex požádat o přístup k síti a ke společným složkám pro pauzy, snímky a přehledy. Při přechodu z Claude Code zkontrolujte [nastavení](docs/nastaveni.md). Hlídač sítě z Claude Code v Codexu nefunguje. Rodinné podklady můžete zpracovat i bez internetu.
 
 ### Aktualizace
-Napište **„Aktualizuj plugin rodokmen“** a pak aplikaci restartujte. Rozpracovaný projekt vám AI při další
-práci sám nabídne aktualizovat na novou verzi (vaše data i vlastní úpravy webu a nástrojů zůstanou, změny šablony se
-do nich sloučí).
+Napište **„Aktualizuj plugin rodokmen“** a aplikaci restartujte. Pokud máte víc kopií, požádejte o kontrolu verze přímo z otevřeného skillu. Ruční kopii s vlastními úpravami si před přechodem na plugin zálohujte mimo složky se skilly.
+
+Aktualizaci rozpracovaného projektu vám aplikace nabídne zvlášť. Data zůstanou na místě, případné konflikty při slučování vlastních úprav webu a nástrojů projdete společně.
 
 Aby se nové verze v Claude Code stahovaly samy, zapněte jednou v `/plugin` na kartě **Marketplaces** u `rodokmen-skill`
 **Enable auto-update**.
 
 ## První spuštění
-1. Spusťte Claude Code (klidně v domovské složce) a napište třeba:
+1. Spusťte Claude Code nebo Codex a napište třeba:
    > Chci udělat rodokmen své rodiny.
 
-   nebo přímo `/rodokmen`.
-2. Claude zkontroluje programy, založí složku projektu (např. `~/Rodokmen`) a začne se ptát na rodinu.
+   V Claude Code můžete použít i `/rodokmen`.
+2. Aplikace zkontroluje programy, založí složku projektu (např. `~/Rodokmen`) a začne se ptát na rodinu.
    Připravte si, co víte o rodičích, prarodičích a pradědečcích, a rodinné dokumenty (rodné a oddací listy, parte,
    fotky, kroniky) – stačí vyfotit mobilem.
-3. **Příště otevírejte Claude Code přímo ve složce projektu** (`cd ~/Rodokmen && claude`, nebo v aplikaci
-   vyberte tuto složku). Claude si přečte, kde jste skončili, a naváže.
+3. **Příště otevřete stejnou složku projektu** v Claude Code nebo Codexu a napište „Pokračuj v rodokmenu“. I při střídání aplikací navážete na uložený stav. Nový projekt nezakládejte.
 
-Chcete nejdřív vidět, jak web vypadá? Řekněte: *„Ukaž mi ukázkový web.“* Claude založí ukázkový projekt
-s vymyšlenou rodinou a spustí náhled.
+Chcete nejdřív vidět, jak web vypadá? Řekněte: *„Ukaž mi ukázkový web.“* Aplikace založí ukázkový projekt s vymyšlenou rodinou a spustí náhled.
 
 ## Jak to probíhá
 | Fáze | Co děláte vy | Co dělá Claude |

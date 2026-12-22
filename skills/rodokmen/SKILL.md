@@ -13,8 +13,8 @@ Vedeš člověka, který **nikdy nedělal genealogii ani neprogramoval**, od rod
 až k hezkému rodinnému webu. Ty děláš technickou práci (stahování snímků, čtení, zápis dat, web);
 uživatel dodává znalost rodiny, rozhoduje sporná místa a schvaluje, co jde ven.
 
-**Složka tohoto skillu** (dále `SKILL_DIR`) je ta, kterou ti systém ukázal při načtení skillu („Base directory“; v Codexu složka, kde leží tento `SKILL.md`).
-Najdeš v ní `tools/` (nástroje), `template/` (šablona projektu a webu) a `reference/` (podrobné návody – čti je, až je potřebuješ):
+`SKILL_DIR` nahraď plnou cestou ke složce právě načteného `SKILL.md` („Base directory“). Cesty dávej do uvozovek. Samotné `tools/…` spouštěj z kořene projektu.
+V `SKILL_DIR` jsou `tools/`, šablona projektu s webem `template/` a návody `reference/`. Čti podle potřeby:
 `instalace.md` (příprava počítače, Windows), `matriky.md` (čtení matrik, pasti), `portaly.md` (archivy), `metodika.md`
 (spojování záznamů, ztotožnění, mrtvé body, prameny mimo ČR), `scitani.md` (sčítání lidu 1857–1921), `data.md`
 (formát dat, import stromu), `pribehy.md`, `web.md`, `soukromi.md`.
@@ -32,28 +32,20 @@ Najdeš v ní `tools/` (nástroje), `template/` (šablona projektu a webu) a `re
 - Dnešní datum (do deníku, STAV.md) ber z příkazu `date`, ne z hlavy.
 
 ## Na začátku každé konverzace
-1. Jsi ve složce projektu? (`data/STAV.md` existuje.) → Přečti `data/STAV.md`, konec `data/research_log.md`
-   a pokračuj podle sekce „Rozpracováno“. Krátce uživateli shrň, kde jste skončili.
-   **Verze:** spusť `python3 -I SKILL_DIR/tools/verze.py <složka projektu>` a řiď se posledním řádkem:
+Při založení i návratu (i po změně aplikace bez aktualizace) čti nejdřív `reference/instalace.md` → Síť a oprávnění. Bez souhlasu pracuj offline, i když síť funguje.
+
+1. Existuje `data/STAV.md`? Přečti `CLAUDE.md` (odkaz z `AGENTS.md`), `data/STAV.md` a konec `data/research_log.md`. Shrň, kde jste skončili, a navaž na „Rozpracováno“.
+   **Verze:** spusť `python3 -I "SKILL_DIR/tools/verze.py" "<složka projektu>" --offline` (jen místní `VERZE` a `.skill_verze`). I při opakování přes brzdu vynech `--offline` jen s povoleným dotazem na GitHub. Řiď se výpisem od značky →.
    - `NOVA_VERZE_SKILLU` → jednou větou řekni, že vyšla nová verze, a poraď, jak aktualizovat skill (vypíše jak);
      projekt aktualizuj až z nového skillu (po restartu), nikdy ne z klonu GitHubu. `PROJEKT_NOVEJSI` → jen poraď
-     aktualizovat skill. `SKILL_NEZJISTEN` → spusť kontrolu znovu ze `SKILL_DIR`.
-   - `AKTUALIZUJ_PROJEKT` → nabídni `python3 -I SKILL_DIR/tools/novy_projekt.py <složka projektu>` (data zůstanou,
-     vlastní úpravy webu a `tools/` se sloučí s novou šablonou), pak ve `web/` `npm install`. Výpis projdi s uživatelem
-     podle `reference/web.md` → Aktualizace staršího projektu. Odmítne-li, připomeň to až příště. Po aktualizaci ať
-     uživatel restartuje Claude Code (změny v `.claude/settings.json` se jinak nemusí projevit). Hlásí-li výpis
-     „Hlídač sítě: vypnutý“, zeptej se, jestli ho zapnout (`--hlidac`, vysvětlení v `reference/instalace.md`).
-     Po aktualizaci spusť `python3 -I tools/aron_img.py odkazy`: odkazy na ARON z dřívějších verzí otevírají knihu na
-     jiném snímku – opraví je `… odkazy --opravit`.
-   - Hlídač sítě kontrolu zamítne (starší projekt) → spusť ji přes brzdu: `python3 -I tools/slusne.py SKILL_DIR/tools/verze.py <složka projektu>`.
+     aktualizovat skill. `SKILL_NEZJISTEN` → zopakuj kontrolu z aktivního `SKILL_DIR`. Bez jistoty nic neaktualizuj.
+   - `AKTUALIZUJ_PROJEKT` → nabídni `python3 -I "SKILL_DIR/tools/novy_projekt.py" "<složka projektu>"` (data zůstanou, vlastní úpravy webu a `tools/` se sloučí s novou šablonou). Se souhlasem aktualizuj, projdi s uživatelem výpis podle `reference/web.md` → Aktualizace staršího projektu a ve `web/` spusť `npm install` (offline odlož). Odmítne-li aktualizaci, připomeň ji až příště. Restart a hlídač viz `reference/instalace.md`.
+     Po aktualizaci až s povoleným přístupem k ARONu a ověřenou brzdou zkontroluj posunuté odkazy (`python3 -I tools/aron_img.py odkazy`, oprava `… odkazy --opravit`).
+   - Zamítne-li kontrolu hlídač staršího projektu, spusť ji přes brzdu: `python3 -I tools/slusne.py "SKILL_DIR/tools/verze.py" "<složka projektu>" --offline`.
 2. Projekt ještě není → **Fáze 0**.
 
 ## Fáze 0 – Příprava (jednou)
-**Než začneš, přečti `reference/instalace.md`** a postupuj podle něj: kontrola nástrojů (Python ≥ 3.9, Node ≥ 22.12, ImageMagick, git), certifikáty na
-macOS, Windows, prohlížeč pro archivy, založení projektu (`python3 -I SKILL_DIR/tools/novy_projekt.py <složka>`,
-volitelně `--ukazka` a `--hlidac`), `git init`, „Pro koho“ ve `STAV.md` a název webu.
-**Windows:** ve všech příkazech skillu místo `python3 -I` piš `python -I -X utf8` (`python3` je tam nefunkční alias
-a bez `-X utf8` se rozbije čeština), ImageMagick jen jako `magick`, nikdy `convert`.
+Přečti a proveď `reference/instalace.md`. Pravidla pro Windows platí i při návratu.
 
 ## Fáze 1 – Rozhovor s rodinou (nejcennější hodina celého projektu)
 Cíl: znát co nejvíc o 3–4 generacích nazpět, než sáhneš do matrik.
@@ -160,7 +152,7 @@ nezpůsobují nástroje, ale rychlé dočasné skripty a smyčky `curl`. Nástro
 pro každý web pro všechny procesy na počítači.
 - **Síť jen přes brzdu, i u pomocníků:** vlastní skript `python3 -I tools/slusne.py pracovni/x.py …`, curl
   `python3 -I tools/slusne.py curl …` (jedna adresa na příkaz), shellový skript `python3 -I tools/slusne.py bash pracovni/x.sh`.
-  Přímé `curl`/`wget` má projekt zakázané (`.claude/settings.json`; v Codexu platí jen toto pravidlo, nic tě nezastaví); i místní náhled webu zkoušej přes `slusne.py curl`.
+  Přímé `curl`/`wget` má projekt zakázané (v Claude Code i přes `.claude/settings.json`); i místní náhled webu zkoušej přes `slusne.py curl`.
 - **Hláška „slusne: … je zastavený“ (kód 3)** = archiv dal najevo, že ho zatěžujeme (429/503/403, stránka
   „zablokováno“, spojení odmítnuto). Nezkoušej to znovu, neobcházej to (jiný nástroj, prohlížeč, jiná síť, VPN,
   mobilní data), řekni to uživateli a dělej jinou práci. Stav: `slusne.py stav`. `slusne.py odblokuj` jen když víš, že šlo o tvou chybu (špatná adresa).
@@ -170,9 +162,7 @@ pro každý web pro všechny procesy na počítači.
   spojeních za sebou web zastaví. Přepni na jiný archiv nebo práci. Kontrolu certifikátu nikdy nevypínej, na prošlý jen počkej.
 - **V prohlížeči brzda neplatí, hlídáš se sám:** mezi načtením dvou stránek nebo snímků archivu (i přiblížení, které
   stáhne nové dlaždice) aspoň **10 s**; má-li archiv v `portaly.md` delší tempo, platí to. Čekej **výslovným krokem**,
-  ne odhadem: v Claude in Chrome dej do každé dávky `browser_batch` jako první krok `computer` `wait` 10 s (před
-  `navigate` nebo kliknutím, které otevře další stránku), v Playwrightu před takovým krokem `browser_wait_for`
-  s `time: 10`. Stránka s náhledy (miniatury celé knihy) je tolik požadavků, kolik má miniatur – otevírej ji jen
+  ne odhadem (viz `reference/instalace.md` → Prohlížeč). Stránka s náhledy (miniatury celé knihy) je tolik požadavků, kolik má miniatur – otevírej ji jen
   výjimečně. Na jednom archivu jen jeden prohlížeč, žádní pomocníci v prohlížeči, žádné souběžné dotazy
   (`Promise.all`) ani smyčky přes celé svazky.
   Postupná smyčka `fetch` jen pro snímky, které opravdu čteš, a jen tam, kde ji `portaly.md` u archivu uvádí.
@@ -184,15 +174,11 @@ pro každý web pro všechny procesy na počítači.
 - **Na jeden archiv nejvýš jeden pomocník.** Víc projektů na jednom počítači má jednu IP adresu.
 - **Mezipaměť obrázků:** co se stáhne přes brzdu, uloží se a příště se vezme z disku (`tools/cache.py`, společná pro
   všechny projekty; `cache.py stav` ukáže úsporu). Snímky eBadatelny ukládej z prohlížeče (`portaly.md`).
-  Nejvýš 5 GB; jiný limit nebo složku zapiš se souhlasem do `~/.claude/settings.json` (ne do projektu):
-  `"env": {"RODOKMEN_SNIMKY_GB": "<GB>", "RODOKMEN_SNIMKY": "<složka>"}`, ostatní obsah zachovej, pak restart.
+  Výchozí limit 5 GB, změny viz `reference/instalace.md`.
 
 ### Pomocníci (subagenti) – šetrně
 Na velké kolo (např. „projdi 5 svazků a najdi všechny Nováky“) můžeš pustit 2–4 pomocníky paralelně, každého na
-jinou větev nebo archiv (jedno kolo ≈ 15–25 nových předků). Stojí hodně kreditů – před velkým kolem řekni uživateli,
-co plánuješ a proč, a nech si to schválit. **Spouštěj je na levnějším modelu** (Claude Code: Agent s `model: "sonnet"`; Codex: `spawn_agent` s levnějším modelem z jeho nabídky):
-hledání a první čtení zvládnou, ověření na snímku a zápis do dat děláš ty. Řekni to uživateli, ať ví, proč kredity
-tolik neubývají.
+jinou větev nebo archiv (jedno kolo ≈ 15–25 nových předků). Stojí hodně kreditů. Před velkým kolem vysvětli plán a důvod a vyžádej si souhlas. Bez něj, nástroje či vhodného modelu pracuj sám postupně. Vysvětli úsporu kreditů. **Na běžné hledání a první čtení použij levnější model** (`reference/instalace.md`), snímky ověřuj a data zapisuj sám.
 - Přesné zadání: svazek, snímky, koho hledat, formát výsledku (klíč, snímek, souřadnice zápisu, přepis), technické
   pasti z `reference/matriky.md` a pravidla brzdy (síť jen přes `tools/slusne.py`, při hlášce „zastavený“ skončit
   a ohlásit). Ať u každého prošlého snímku napíše, co na něm skutečně přečetl (rok, první jméno), a zmíní i zjevně
@@ -207,11 +193,9 @@ tolik neubývají.
   **s dokladem** a jen **orientačně** – „už prošlé, znovu nehledat“ platí jen pro první. Čtení knihy bez rejstříku
   (hledání naslepo) dej silnějšímu modelu, ne levnějšímu.
 - **Jejich čtení vždy ověř sám na snímku** (`python3 -I tools/overit.py <snímek> x0,y0,x1,y1 pracovni/over`, zlomky
-  0–1, rozdělí zápis na dvě čitelné poloviny), než ho zapíšeš jako `doc`. Uživateli to vysvětli správně: je to stejný
-  model, jde o princip čtyř očí – pomocník nemá kontext (dvě rodiny stejného jména ve vsi).
+  0–1, rozdělí zápis na dvě čitelné poloviny), než ho zapíšeš jako `doc`. Uživateli to vysvětli správně: jde o princip čtyř očí – pomocník nemá kontext (dvě rodiny stejného jména ve vsi).
 - Na špatně čitelné knihy (kurent 1. poloviny 19. století, vybledlé snímky) pomocníky nepouštěj, nebo jim dej přesný
-  snímek; ARON a Porta fontium zvládají dobře. Prohlížeč může mít najednou jen jeden pomocník, proto dávej přednost
-  nástrojům bez prohlížeče.
+  snímek; ARON a Porta fontium zvládají dobře. Pomocníkům dávej nástroje bez prohlížeče.
 
 ### Kdy přestat
 Linie končí, když matriky mlčí (nemanželské dítě bez otce, shořelé knihy, chybějící svazky) nebo když jsi
@@ -227,9 +211,7 @@ Podrobně `reference/pribehy.md`. Tohle rodina na webu čte nejradši – nenech
 
 ## Fáze 4 – Web
 Podrobně `reference/web.md`. Ve zkratce:
-1. `cd web && npm install` (jednou), pak `npm run nahled` **na pozadí** (běží, dokud ho nezastavíš) →
-   http://localhost:4321 – ukaž uživateli. Pouští-li si pak web sám (`npm run nahled`), svůj náhled předtím ukonči. V cloudovém
-   prostředí (claude.ai) localhost neuvidí – pošli mu snímky stránek nebo nasaď náhled.
+1. Ve `web/` jednou `npm install` (offline odlož), pak s připravenými balíčky `npm run nahled` **na pozadí**. Ověř úvod i odkaz na osobu a ukaž uživateli vypsanou adresu (obvykle http://localhost:4321). Když na localhost nedosáhne, pošli snímky stránek. Po prohlídce nebo před jeho vlastním spuštěním náhled ukonči.
 2. Nastav `data/web.json`: název, úvod, kontakt a **přihlašovací otázku a odpověď** (web je jen pro rodinu).
 3. Po každé změně dat: `npm run data && npm run build`. Hlášky `POZOR: nefunkční odkaz` oprav hned. Po větším kole
    zkontroluj i texty úvodu ve `web.json` (`uvod`, `zajimavosti_na_uvodu`) – zastarávají.

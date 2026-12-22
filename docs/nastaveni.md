@@ -3,9 +3,7 @@ Nic nastavovat nemusíte, výchozí hodnoty stačí. Pokud ale chcete něco změ
 Nejjednodušší je říct to Claudovi („nastav mezipaměť snímků na 10 GB“, „změň název webu“), ruční úprava funguje taky.
 
 ## Pro celý počítač (všechny projekty)
-Mezipaměť snímků a brzda jsou společné všem projektům na počítači. Proto se nastavují v uživatelském nastavení
-Claude Code `~/.claude/settings.json` (na Windows `C:\Users\<jméno>\.claude\settings.json`) v sekci `"env"`,
-ne v projektu.
+Pokud střídáte Claude Code a Codex, používejte stejné složky pro všechny projekty. Vlastní hodnoty nastavte v prostředí, ze kterého aplikace spouštíte. Codex nepřebírá nastavení Claude Code. Před stahováním ověřte v obou aplikacích příkazem `python3 -I tools/slusne.py stav`, že používají stejnou složku a vidí stejné pauzy. Pokud se liší nebo se stav drží jen v paměti, pokračujte bez připojení k archivům.
 
 | Proměnná | Co mění | Výchozí hodnota |
 |---|---|---|
@@ -15,7 +13,7 @@ ne v projektu.
 | `RODOKMEN_SDILENE` | složka společná všem rodokmenům: co Claude zjistil o farách a knihách (jména předků tam nepatří) a vaše souhlasy s podmínkami portálů | `~/.rodokmen_sdilene` |
 | `SLUSNE_CURL` | cesta k programu `curl`, když ho brzda nenajde nebo najde nefunkční | `curl` z PATH, na Windows záložně `C:\Windows\System32\curl.exe` |
 
-Příklad (pokud soubor už obsahuje jiná nastavení, přidejte `"env"` vedle nich):
+Jen pro Claude Code můžete použít také `~/.claude/settings.json` (Windows `C:\Users\<jméno>\.claude\settings.json`). Zachovejte ostatní nastavení a doplňte například
 ```json
 {
   "env": {
@@ -24,7 +22,7 @@ Příklad (pokud soubor už obsahuje jiná nastavení, přidejte `"env"` vedle n
   }
 }
 ```
-Změna platí po restartu Claude Code. Velikost mezipaměti ověříte příkazem `python3 -I tools/cache.py stav`
+Po změně restartujte aplikaci. Velikost mezipaměti ověříte příkazem `python3 -I tools/cache.py stav`
 ve složce projektu, vypíše např. „… MB z 10 GB“. Po přesunu `RODOKMEN_SNIMKY` začíná mezipaměť nanovo (starou
 složku můžete smazat nebo přesunout ručně). Po přesunu `SLUSNE_STAV` brzda zapomene probíhající pauzy, proto ho
 neměňte hned po zablokování archivem.

@@ -36,7 +36,7 @@ srv = ThreadingHTTPServer(("127.0.0.1", 0), GH)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 tmp = tempfile.mkdtemp(prefix="verze_")
 cache = os.path.join(tmp, "cache")
-ENV = dict(os.environ, RODOKMEN_VERZE_URL=f"http://127.0.0.1:{srv.server_address[1]}/latest", RODOKMEN_CACHE=cache,
+ENV = dict(os.environ, HOME=tmp, USERPROFILE=tmp, LOCALAPPDATA=tmp, RODOKMEN_VERZE_URL=f"http://127.0.0.1:{srv.server_address[1]}/latest", RODOKMEN_CACHE=cache,
            CODEX_HOME=os.path.join(tmp, "codex_home"))   # ne skutečný ~/.codex
 
 
@@ -56,8 +56,10 @@ def projekt(verze):
     return p
 
 
-def verze(skill, proj=None, env=None):
+def verze(skill, proj=None, env=None, *, offline=False):
     args = [sys.executable, "-I", os.path.join(skill, "tools", "verze.py")] + ([proj] if proj else [])
+    if offline:
+        args.append("--offline")
     r = subprocess.run(args, capture_output=True, text=True, env=env or ENV, timeout=60)
     return r.returncode, r.stdout + r.stderr
 
@@ -66,6 +68,14 @@ try:
     if not os.path.exists(os.path.join(SKILL, "tools", "verze.py")):
         check("tools/verze.py existuje", False)
         raise SystemExit
+
+    kod, out = verze(falesny_skill("0.8.2"), projekt("0.8.1"), offline=True)
+    check("offline bez mezipaměti: porovná místní verze bez dotazu a zápisu",
+          kod == 0 and "AKTUALIZUJ_PROJEKT" in out and STAV["dotazy"] == 0 and not os.path.exists(cache), out)
+
+    chybny = subprocess.run([sys.executable, "-I", os.path.join(SKILL, "tools", "verze.py"), "--offline", "--offline=true"],
+                             capture_output=True, env=ENV, timeout=60)
+    check("chybný přepínač nezastaví práci ani nespustí dotaz", chybny.returncode == 0 and STAV["dotazy"] == 0, chybny)
 
     # 1) GitHub novější než nainstalovaný skill
     kod, out = verze(falesny_skill("0.8.2", plugin=True), projekt("0.8.2"))
@@ -77,6 +87,9 @@ try:
     check("GitHub novější: projekt z GitHubu neaktualizuje (žádný git clone)", "clone" not in out, out)
     check("mezipaměť zapsaná", os.path.exists(os.path.join(cache, "rodokmen_verze.json")), os.listdir(tmp))
 
+    kod, out = verze(falesny_skill("0.8.2"), projekt("0.8.2"), offline=True)
+    check("offline ignoruje i novější vydání v mezipaměti", "→ AKTUALNI" in out and STAV["dotazy"] == 1, out)
+
     # 2) do 24 hodin se GitHubu znovu neptá
     pred = STAV["dotazy"]
     kod, out = verze(falesny_skill("0.8.2"), projekt("0.8.2"))
@@ -87,6 +100,9 @@ try:
     d = json.load(open(c))
     d["cas"] = time.time() - 25 * 3600
     json.dump(d, open(c, "w"))
+    kod, out = verze(falesny_skill("0.8.2"), projekt("0.9.0"), offline=True)
+    check("offline po vypršení: neobnoví mezipaměť", "PROJEKT_NOVEJSI" in out and STAV["dotazy"] == pred
+          and json.load(open(c)) == d, out)
     STAV["tag"] = "v0.10.0"
     kod, out = verze(falesny_skill("0.9.0"), projekt("0.9.0"))
     check("po 24 h: zeptá se znovu", STAV["dotazy"] == pred + 1, STAV)
@@ -160,6 +176,8 @@ try:
     json.dump(reg, open(os.path.join(cfg, "plugins", "installed_plugins.json"), "w"))
     out = z_projektu()
     check("kopie v projektu: plugin pro tento projekt má přednost", "Skill (nainstalovaný): 0.9.0" in out and "AKTUALNI" in out, out)
+    kod, out = verze(pr, env=env, offline=True)
+    check("bez argumentu najde rozsah projektu podle umístění skriptu", "Skill (nainstalovaný): 0.9.0" in out, out)
     os.remove(os.path.join(cfg, "plugins", "installed_plugins.json"))
     os.makedirs(os.path.join(cfg, "skills", "rodokmen"), exist_ok=True)
     open(os.path.join(cfg, "skills", "rodokmen", "VERZE"), "w").write("0.8.2\n")
@@ -175,12 +193,31 @@ try:
     open(os.path.join(rucni, "VERZE"), "w").write("0.8.1\n")
     out = z_projektu()
     check("Codex: ruční kopie → poradí instalaci pluginu", "Skill (nainstalovaný): 0.8.1" in out and "codex plugin add" in out and "claude plugin" not in out, out)
-    for v in ("0.8.0", "0.8.2"):
-        d = os.path.join(ch, "plugins", "cache", "rodokmen-skill", "rodokmen", v, "skills", "rodokmen")
-        os.makedirs(d)
-        open(os.path.join(d, "VERZE"), "w").write(v + "\n")
+    check("ruční instalace: uchová úpravy pro návrat", "záloh" in out and "smazat" not in out, out)
+    os.makedirs(os.path.join(cfg, "skills", "rodokmen"))
+    open(os.path.join(cfg, "skills", "rodokmen", "VERZE"), "w").write("0.8.1")
     out = z_projektu()
-    check("Codex: plugin → nejvyšší verze a příkaz k aktualizaci", "Skill (nainstalovaný): 0.8.2" in out and "codex plugin marketplace upgrade" in out, out)
+    check("stejná verze ve dvou aplikacích: nevybere příkaz naslepo",
+          "SKILL_NEZJISTEN" in out and "plugin update" not in out and "plugin add" not in out, out)
+    shutil.rmtree(cfg)
+    root = os.path.join(ch, "plugins", "cache", "rodokmen-skill", "rodokmen")
+    aktivni = os.path.join(root, "0.8.0", "skills", "rodokmen")
+    os.makedirs(os.path.join(aktivni, "tools"))
+    shutil.copy(kopie, os.path.join(aktivni, "tools"))
+    open(os.path.join(aktivni, "VERZE"), "w").write("0.8.0")
+    out = z_projektu()
+    check("Codex: ruční kopie i plugin", "SKILL_NEZJISTEN" in out, out)
+    os.rename(rucni, os.path.join(tmp, "zaloha"))
+    out = z_projektu()
+    check("Codex: jediný plugin", "Skill (nainstalovaný): 0.8.0" in out and "codex plugin marketplace upgrade" in out, out)
+    dalsi = os.path.join(root, "0.8.2", "skills", "rodokmen")
+    os.makedirs(dalsi)
+    open(os.path.join(dalsi, "VERZE"), "w").write("0.8.2")
+    out = z_projektu()
+    check("Codex: dvě verze v cache", "SKILL_NEZJISTEN" in out and "marketplace upgrade" not in out, out)
+    kod, out = verze(aktivni, pr, env)
+    check("Codex: přímé spuštění použije aktivní verzi", "Skill (nainstalovaný): 0.8.0" in out
+          and "codex plugin marketplace upgrade" in out, out)
 
     # 10c) novy_projekt.py --codex: síť a společné složky jen na vyžádání, existující soubor nepřepíše
     sp = os.path.join(tmp, "spolecne")

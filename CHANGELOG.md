@@ -6,6 +6,10 @@ dá v repozitáři **Watch → Custom → Releases**.
 
 Projekt založený starší verzí Claude sám nabídne aktualizovat (pozná to podle souboru `VERZE`).
 
+## Připravujeme
+
+- Společný postup pro Claude Code a Codex, kontrola verze bez připojení a bezpečný výběr instalace při přechodu mezi aplikacemi.
+
 ## 0.13.1 – 22. 12. 2026
 
 Skill jde nově používat i v Codexu, zatím zkušebně. V Claude Code se nic nemění.
