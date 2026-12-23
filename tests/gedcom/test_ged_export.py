@@ -554,9 +554,18 @@ def test_misto_snatku():
         ("× 18. 8. 1823 Barbora", "Barbora Tomešová", "", ""),
         ("* 1837 Nový Hradec čp. 69 – nemanželská, legitimována", None, "Nový Hradec", "nemanželská, legitimována"),
         ("† před 1785; jméno čteno nejistě", None, "", "jméno čteno nejistě"),
+        ("× 1919 Holice, Josefa Pokorná; tehdy krejčí", "Josefa Pokorná", "Holice, okres Pardubice, Česko", "tehdy krejčí"),
+        ("† 1954, pohřben v Holicích", None, "", "pohřben v Holicích"),
+        ("× 1780 Margareta Kabelková", "Markéta (Margareta) Kabelková", "", ""),
     ]:
         e = ge.parse_fact(fakt, holice, [partner] if partner else [])
         ok(f"„{fakt}“ → místo {cil}, doplněk „{extra}“", (e["plac"], e["extra"]) == (cil, extra), (e["plac"], e["extra"]))
+    for fakt, datum, cil in [   # římský měsíc je datum, jen když za ním stojí rok
+        ("† před XI 1834", "BEF NOV 1834", ""), ("† 14. XI. 1834 Holice", "14 NOV 1834", "Holice, okres Pardubice, Česko"),
+        ("† po VII 1807 a před IV 1822", "BET JUL 1807 AND APR 1822", ""), ("* 1890 V Holicích", "1890", "Holice, okres Pardubice, Česko"),
+    ]:
+        e = ge.parse_fact(fakt, holice)
+        ok(f"„{fakt}“ → {datum}, místo „{cil}“", (e["date"], e["plac"]) == (datum, cil), (e["date"], e["plac"]))
     for fakt, cil, pricina, pozn in [
         ("† 3. 10. 1823 Kluky čp. 7 na souchotiny, 53 let", "Kluky", "", ["na souchotiny"]),   # příčina se nehádá
         ("† 1850 Kluky, 58 let, příčina: utonul v Labi", "Kluky", "utonul v Labi", []),
