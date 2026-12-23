@@ -211,7 +211,7 @@ tady v repozitáři.
   projekt nic nemažou ani nepřepisují – kromě nejdéle nepoužitých snímků ve vlastní mezipaměti nad limitem.
 - **Na které servery chodí:** archivní portály (ARON SOA Zámrsk, SOA Třeboň, SOA Plzeň – Porta fontium, SOA Praha –
   eBadatelna, AHMP, Národní archiv, SOA Litoměřice, Matricula, zayt.org), hřbitovy a oběti perzekuce
-  (cintoriny.sk, Raum der Namen v Mauthausenu, a po vašem souhlasu s podmínkami portálu holocaust.cz a Arolsen Archives),
+  (cintoriny.sk, pohrebiska.sk, pohrebiskasr.sk, Raum der Namen v Mauthausenu, a po vašem souhlasu s podmínkami portálu holocaust.cz a Arolsen Archives),
   Encyklopedie dějin města Brna, noviny (ANNO, Kramerius), OpenStreetMap (mapa a souřadnice obcí) a při instalaci webu registr npm.
   Na Cloudflare (nebo Netlify) jen tehdy, když web sami zveřejníte. Nikam jinam nic neposílají, ani vaše data, ani poznámky.
 - **Doporučení:** nechte v Claude Code zapnuté schvalování příkazů, aspoň dokud si nezvyknete, co Claude dělá.

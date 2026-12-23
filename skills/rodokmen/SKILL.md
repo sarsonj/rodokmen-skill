@@ -292,7 +292,7 @@ místo, jinak archiv zablokuje požadavky.
 | `policie_prihlasky.py` | pražské policejní přihlášky 1850–1914 |
 | `obeti.py`, `arolsen.py`, `mauthausen.py` | oběti 2. světové války (holocaust.cz, Arolsen, Mauthausen); první dva chtějí **souhlas uživatele** (`portaly.md` → Oběti) |
 | `soal_zoomify.py` | snímek SOA Litoměřice (knihu najdi v prohlížeči); ZA Opava jen v prohlížeči (`portaly.md`) |
-| `cintoriny.py` | hroby na slovenských hřbitovech (cintoriny.sk) |
+| `cintoriny.py`, `pohrebiska.py` | hroby na slovenských hřbitovech (cintoriny.sk; pohrebiska.sk a pohrebiskasr.sk) |
 | `zayt.py` | židovské matriky a familiantské knihy (zayt.org) |
 | `matricula_dl.sh`, `matricula_batch.sh` | snímky z Matriculy (Rakousko, Bavorsko, Polsko…) |
 | `anno.py`, `anno_snap.py`, `kramerius.py` | noviny: ANNO (rakouské, `--ztraty` = seznamy ztrát 1914–1919), Kramerius (české) |

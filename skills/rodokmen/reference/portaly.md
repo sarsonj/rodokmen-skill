@@ -17,7 +17,7 @@ Matriky jsou online u osmi státních archivů – podle toho, **kde předci ži
 Sčítání lidu (sčítací operáty 1857–1921) po archivech: `scitani.md`.
 Adresy u nevyzkoušených portálů ověř při prvním použití (portály se mění). Pro pohraničí a mimo ČR viz `metodika.md`
 (Matricula pro Rakousko/Německo, Geneteka pro Polsko, FamilySearch a Slovakiana pro Slovensko) a níže. Hroby na Slovensku
-(i na několika českých hřbitovech) najde `tools/cintoriny.py`, viz oddíl Hroby a hřbitovy.
+(i na několika českých hřbitovech) najdou `tools/cintoriny.py` a `tools/pohrebiska.py`, viz oddíl Hroby a hřbitovy.
 
 **Claude in Chrome – výstup JavaScriptu** (platí pro všechny portály):
 - Výstup, který obsahuje adresu s parametry (`?`, `&`, `=`) nebo dlouhý hex, rozšíření zahodí jako
@@ -533,6 +533,11 @@ Archiv stahování snímků skriptem nechce (robots.txt), čti v prohlížeči a
     slova bez diakritiky (Kováč i Kovács); ženy hledej i podle rodného příjmení.
   - `hrob 68:68002334 [--foto pracovni/hrob.jpg]` – všichni uložení v hrobě; odkaz na kartu dej do `zdroje`.
   - **Datum 1. 1. bývá zástupné** (správa znala jen rok). Data ber jako `mh` a ověř v matrice.
+- **pohrebiska.sk a pohrebiskasr.sk** – dva různé portály, `tools/pohrebiska.py` hledá v obou bez prohlížeče. Většinou jiné obce
+  než cintoriny.sk: východ, Žilinsko, Kysuce, Turiec, Pohroní. `hrbitovy CA` ukáže, co mají z okresu,
+  `hledat --prijmeni Kováč --okres CA` (nebo `--obec`) projde hřbitovy po jednom, `hrob <ID>` vypíše všechny uložené s daty.
+  Příjmení piš s diakritikou. Hřbitov, který nástroj ohlásí jako prázdný, do `research_log.md` nepiš jako prohledaný.
+  O datech platí totéž co u cintoriny.sk.
 
 ## Noviny a ročenky – `tools/anno.py`, `tools/anno_snap.py`, `tools/kramerius.py`
 **Kdy se vyplatí:** státní a vrchnostenští úředníci, soudci, učitelé, faráři, důstojníci, vojenští lékaři, notáři,
