@@ -563,9 +563,14 @@ def test_misto_snatku():
     for fakt, datum, cil in [   # římský měsíc je datum, jen když za ním stojí rok
         ("† před XI 1834", "BEF NOV 1834", ""), ("† 14. XI. 1834 Holice", "14 NOV 1834", "Holice, okres Pardubice, Česko"),
         ("† po VII 1807 a před IV 1822", "BET JUL 1807 AND APR 1822", ""), ("* 1890 V Holicích", "1890", "Holice, okres Pardubice, Česko"),
+        ("† 1890 V 101 letech", "1890", None), ("† V 101 letech", "", None),
     ]:
         e = ge.parse_fact(fakt, holice)
-        ok(f"„{fakt}“ → {datum}, místo „{cil}“", (e["date"], e["plac"]) == (datum, cil), (e["date"], e["plac"]))
+        ok(f"„{fakt}“ → {datum}, místo „{cil}“", e["date"] == datum and cil in (None, e["plac"]), (e["date"], e["plac"]))
+    helena = ge.Places({"Svatá Helena": {"re": "Svat\\w+ Helen", "osm": "Svatá Helena, Rumunsko"}})
+    for mista in (helena, holice):   # „Helena“ ze závorky partnerky není konec místa, když partnerka stojí za čárkou
+        e = ge.parse_fact("× 1780 Svatá Helena, Anna Malá", mista, ["Anna (Helena) Malá"])
+        ok("Svatá Helena zůstane celá", e["plac"].startswith("Svatá Helena") and not e["extra"], (e["plac"], e["extra"]))
     for fakt, cil, pricina, pozn in [
         ("† 3. 10. 1823 Kluky čp. 7 na souchotiny, 53 let", "Kluky", "", ["na souchotiny"]),   # příčina se nehádá
         ("† 1850 Kluky, 58 let, příčina: utonul v Labi", "Kluky", "utonul v Labi", []),

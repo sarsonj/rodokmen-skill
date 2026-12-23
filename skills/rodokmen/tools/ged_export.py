@@ -134,7 +134,7 @@ ROMAN = {r: i for i, r in enumerate("I II III IV V VI VII VIII IX X XI XII".spli
 
 def _one_date(t):
     t = t.strip().rstrip(",;")
-    m = re.fullmatch(r"(\d{1,2}\.\s*)?([IVX]+)\.?\s*(\d{3,4})", t)       # „XI 1834“, „14. XI. 1834“
+    m = re.fullmatch(r"(\d{1,2}\.\s*)?([IVX]+)\.?\s*(\d{4})", t)       # „XI 1834“, „14. XI. 1834“
     if m and m[2] in ROMAN:
         t = f"{m[1] or ''}{ROMAN[m[2]]}. {m[3]}"
     m = re.fullmatch(r"(?:(\d{1,2})\.\s*)?(\w+)\s+(\d{3,4})", t)       # „14. února 1890“, „únor 1890“
@@ -239,9 +239,9 @@ def parse_fact(fact, places, partner_names=()):
         return None
     tokens = re.sub(r"(\d)\(\?\)", r"\1 (?)", fact[1:]).split()   # „1913(?)“ = „1913 (?)“
     i, unsure = 0, False
-    def roman(j):      # římský měsíc jen s rokem hned za ním („V 1774“), jinak je to předložka („V Holicích“)
-        return (j + 1 < len(tokens) and tokens[j].rstrip(".") in ROMAN
-                and re.fullmatch(r"\d{3,4}\??[,;]?", tokens[j + 1]))
+    def roman(j):      # římský měsíc jen s rokem hned za ním („V 1774“), jinak je to předložka („V Holicích“, „V 101 letech“)
+        return (j + 1 < len(tokens) and tokens[j].rstrip(".") in ROMAN and re.fullmatch(r"\d{4}\??[,;]?", tokens[j + 1])
+                and not (j and re.fullmatch(r"\d{4}\??", tokens[j - 1])))   # za celým rokem už měsíc nezačíná
     def nxt_date(j):   # samotné „–“ nebo „(?)“ patří k datu, jen když za ním datum pokračuje („a před 1822“ také)
         j += j < len(tokens) and tokens[j - 1] == "a" and tokens[j] == "před"
         return j < len(tokens) and (roman(j) or DATE_TOKEN.match(tokens[j]) and re.search(r"\d", tokens[j]))
@@ -287,9 +287,13 @@ def parse_fact(fact, places, partner_names=()):
                 head = head.replace(pn, " ")
                 partner_found = True
         # jen část jména („Týniště Dorota“, jiný tvar příjmení): místo končí před prvním slovem jména partnera
+        hlavni = {s for pn in partner_names for s in _stems(re.sub(r"\([^)]*\)", "", pn or ""))}
         stems = {s for pn in partner_names for s in _stems(re.sub(r"\((?!\w+\))[^)]*\)", "", pn or ""))}   # i „Markéta (Margareta)“
         words = head.split()
-        cut = next((j for j in range(len(words)) if _stems(words[j]) & stems
+        # partner je až za čárkou („Svatá Helena, Anna Malá“): slovo názvu obce ani jméno ze závorky místo neukončí
+        za_carkou = any(_stems(x) & stems for x in segs)
+        obec = set((places.find(head)[0] or "").split()) if za_carkou else set()
+        cut = next((j for j in range(len(words)) if words[j] not in obec and _stems(words[j]) & (hlavni if za_carkou else stems)
                     and (j or places.find(words[0])[0] is None)), None)   # „× 1823 Barbora“ – bez místa
         if cut is not None:
             head, partner_found = " ".join(words[:cut]), True
