@@ -6,16 +6,26 @@ teprve potom vidí data, a u každého předka se ptá, čím je vazba na rodič
 | | Malá kontrola | Velký audit |
 |---|---|---|
 | Kdy | po uzavřené větvi | u milníku (hotová velká větev, před zveřejněním webu) |
-| Kdo | 1 pomocník na silnějším modelu s vysokým úsilím | 1–2 pomocníci, nejlépe různé modely, každý sám |
+| Kdo | 1 pomocník na silnějším modelu s vysokým úsilím | více pomocníků, viz Uspořádání velkého auditu |
 | Co | jen nové zápisy a vazby | výběr zápisů přímých předků, všechny vazby přímé linie, postup, vynechané cesty |
 | Příprava | `python3 -I tools/naslepo.py pracovni/kontrola_<datum>_<větev> --od <uložení před začátkem větve>` | `python3 -I tools/naslepo.py pracovni/kontrola_<datum>_audit --audit 40` |
 
 Spotřeba (orientačně): malá kontrola 8 zápisů asi 350 tisíc tokenů a 7 minut, audit několikanásobně víc.
 **Před spuštěním to uživateli řekni a počkej na souhlas.** Souhlasí-li s malými kontrolami napořád, zapiš to do `STAV.md`.
 
+## Uspořádání velkého auditu
+- **Zápisy:** jeden silný model, každý pomocník nejvýš 20 zápisů (dostane rozsah čísel z `seznam.md`), body 1–4.
+- **Vazby přímé linie:** dva pomocníci s různými modely, každý sám, body 5–7.
+- **Ověření:** nálezy projde na snímcích další pomocník – kontroloři se v jednotlivých čteních taky mýlí.
+- U každého zápisu zkontroluj, že všechny jmenované osoby jsou v datech.
+
+Zkušenost z jednoho projektu: 173 zápisů (9 pomocníků po 20, 2 na vazby, ověření) asi 96 USD, 309 oprav;
+žádná vazba rodič–dítě nepadla.
+
 ## Postup hlavní konverzace
 1. Ulož projekt (git), ať kontrolor čte ustálená data. Během kontroly do `data/` nepiš.
-2. Připrav obrázky (tabulka). Zápisy z dřívějších kontrol audit sám vynechá.
+2. Připrav obrázky (tabulka). Zápisy z dřívějších kontrol audit sám vynechá (`data/zkontrolovano.json`, zapisuje
+   `naslepo.py` při přípravě; nedokončenou kontrolu z něj vyřaď).
 3. Spusť pomocníka (ne kopii vlastní konverzace – viděla by tvé závěry). Do zadání zkopíruj text níže a doplň
    `<PROJEKT>`, `<SLOŽKA>` a `<KDO>`. **Nepřidávej vlastní závěry ani podezření.**
 4. Nálezy ověř na snímku a teprve pak oprav data. Našel-li něco jen jeden ze dvou, není to slabší nález.
@@ -44,7 +54,7 @@ Spotřeba (orientačně): malá kontrola 8 zápisů asi 350 tisíc tokenů a 7 m
 > jistota, co by rozhodlo), pak zápisy, které obstály. Co jsi nestihl nebo nešlo přečíst, výslovně uveď.
 
 ## Zadání pro velký audit
-> Body 1–4 ze zadání pro malou kontrolu, navíc:
+> Body 1–4 ze zadání pro malou kontrolu (jen pro přidělená čísla zápisů). Pomocník na vazby místo nich dostane body 5–7:
 >
 > **5. Přímá linie.** Projdi `P` v `data/osoby.py` od výchozí osoby nahoru. U každé vazby rodič–dítě urči doklad
 > (klíč zápisu nebo dokument) a sílu: *přímý doklad* / *úsudek* / *jen rodina nebo cizí strom* / *bez dokladu*. Vypiš

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Připraví zápisy ke čtení naslepo pro nezávislou kontrolu (postup a zadání: reference/kontroly.md). Bez sítě, do data/ nepíše.
+"""Připraví zápisy ke čtení naslepo pro nezávislou kontrolu (postup a zadání: reference/kontroly.md). Bez sítě. Do data/ zapisuje jen zkontrolovano.json (který zápis byl v jaké kontrole).
 
 Použití:
   naslepo.py <složka> --od <commit>      zápisy přidané od daného uložení (malá kontrola po case)
   naslepo.py <složka> --audit <počet>    výběr zápisů přímých předků (velký audit); co už bylo
-                                         v dřívější složce pracovni/kontrola_*/, se vynechá (--znovu = nevynechávat)
+                                         v dřívější kontrole (data/zkontrolovano.json), se vynechá (--znovu = nevynechávat)
   naslepo.py <složka> <klíč> [<klíč>…]   jen vyjmenované zápisy
 
 Vytvoří:  <složka>/naslepo/001.jpg …     obrázky bez jmen
@@ -25,6 +25,19 @@ DRUH = {"N": "narození/křest", "O": "sňatek", "Z": "úmrtí", "I": "index / r
 def data(name):
     with open(os.path.join(ROOT, "data", name), encoding="utf-8-sig") as f:
         return json.load(f)
+
+
+def zkontrolovano():
+    """klíč zápisu → složka první kontroly, do které byl vybrán"""
+    out = {}
+    # starší kontroly mají záznam jen ve své složce
+    for p in sorted(glob.glob(os.path.join(ROOT, "pracovni", "kontrola_*", "klic.json"))):
+        with open(p, encoding="utf-8") as f:
+            for k in json.load(f).values():
+                out.setdefault(k, os.path.basename(os.path.dirname(p)))
+    if os.path.exists(os.path.join(ROOT, "data", "zkontrolovano.json")):
+        out.update(data("zkontrolovano.json"))
+    return out
 
 
 def predci():
@@ -90,11 +103,7 @@ def main():
         stare = {z["klic"] for z in json.loads(r.stdout.decode("utf-8"))}
         klice = [k for k in zaznamy if k not in stare]
     elif args[1] == "--audit" and len(args) >= 3 and args[2].isdigit():
-        hotove = set()
-        if "--znovu" not in args:
-            for p in glob.glob(os.path.join(ROOT, "pracovni", "kontrola_*", "klic.json")):
-                with open(p, encoding="utf-8") as f:
-                    hotove |= set(json.load(f).values())
+        hotove = set() if "--znovu" in args else set(zkontrolovano())
         cisla = predci()
         klice = sorted((k for k in cisla if k in zaznamy and k not in hotove and obrazek(k)),
                        key=lambda k: ("(?)" not in prepisy.get(k, {}).get("orig", ""), cisla[k], k))
@@ -108,6 +117,7 @@ def main():
     if not klice:
         sys.exit("Není co kontrolovat.")
     boxy = data("zvyrazneni.json")
+    hotovo = zkontrolovano()   # před vytvořením nové složky
     os.makedirs(os.path.join(slozka, "naslepo"), exist_ok=True)
     klic, radky = {}, ["| č. | druh | místo na obrázku (x0,y0,x1,y1) |", "|---|---|---|"]
     for k in klice:
@@ -125,6 +135,10 @@ def main():
         f.write("\n".join(radky) + "\n")
     with open(os.path.join(slozka, "klic.json"), "w", encoding="utf-8") as f:
         json.dump(klic, f, ensure_ascii=False, indent=1)
+    for k in klic.values():
+        hotovo.setdefault(k, os.path.basename(slozka))
+    with open(os.path.join(ROOT, "data", "zkontrolovano.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(hotovo, f, ensure_ascii=False, indent=1, sort_keys=True)
     print(f"připraveno {len(klic)} zápisů v {slozka}")
 
 
