@@ -105,6 +105,8 @@ _, cache, _ = spust_mista(SKALICA, ["pridej", "Kátov"], KATOV)
 ok("main: slovenský projekt hledá na Slovensku", cache["Kátov"]["lat"] == 48.8, cache["Kátov"])
 _, cache, _ = spust_mista({**SKALICA, "Brno": {"re": "Brn", "lat": 49.2, "lon": 16.6, "osm": "Brno, Česko"}}, ["pridej", "Kátov"], KATOV)
 ok("main: bez slovenské většiny hledá v Česku", cache["Kátov"]["lat"] == 49.3, cache["Kátov"])
+ok("vychozi_zeme: jedno místo ze tří není většina", mista.vychozi_zeme({"a": {"osm": "A, Slovensko"}, "b": {"osm": "B, Polsko"},
+                                                                       "c": {"osm": "C, Polsko"}}) == "Česko")
 vystup, cache, dotazy = spust_mista(SKALICA, ["pridej", "Kátov"], {"Kátov": [CZ]})
 ok("main: na Slovensku nic → sousední země včetně Česka", cache["Kátov"].get("lat") == 49.3 and "MIMO SLOVENSKO" in vystup
    and dotazy[-1]["countrycodes"].startswith("cz"), (vystup, dotazy))

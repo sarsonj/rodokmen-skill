@@ -52,11 +52,15 @@ JMENA_ZENA = {"Elisabeth", "Elisabet", "Agnes", "Ruth", "Gertrud", "Edith", "Jud
 JMENA_OBOJI = {"Nikola", "Andrea", "Saša", "Sasa", "Luca", "Mika", "Kim", "Jona", "Elia", "Noa"}   # rozhodne příjmení
 
 
+# „Vrba (křestní jméno nečteno)“, ne „Anna Malá (druhé křestní jméno Marie)“
+NEZNAME_KRESTNI = re.compile(r"\((?![^)]*druh[éá])[^)]*(?:křestní[^)]*(?:nečt|nečit|nezn|nezji|chyb|\?)|(?:nečt|nečit|nezn|nezji)\w*\s+křestní)")
+
+
 def vypada_na_zenu(jmeno):
     """Podle prvního křestního jména (a příjmení na -ová): True žena, False muž, None nejde poznat (zkratka, „N. N.“,
     „neuveden“, „Vrba (křestní jméno nečteno)“, jméno mužské i ženské bez příjmení na -ová, mužské jméno s příjmením na -ová)."""
     slova = re.sub(r"\(.*?\)", "", jmeno or "").split()
-    if not slova or "neuveden" in jmeno or re.search(r"\(.*křestní", jmeno) or not slova[0].isalpha() or len(slova[0]) < 2:
+    if not slova or "neuveden" in jmeno or NEZNAME_KRESTNI.search(jmeno) or not slova[0].isalpha() or len(slova[0]) < 2:
         return None
     krestni = slova[0]
     zensky_tvar = len(slova) > 1 and slova[-1].endswith("ová")   # Nováková × Novák
@@ -106,6 +110,10 @@ def je_predek(p, d):
     return d == p
 
 
+# Poznámka, která už říká, že je nejistá vazba (ne „povoláním pravděpodobně kovář“).
+NAPOJENI = re.compile(r"(?i)napojení|vede přes|\bprob\b|\bvazb|pravděpodobn\w*\s+(?:předek|předk|rodič|syn|dcer|otec|matk|totož)")
+
+
 def slabsi_clanek(k, P, SAME):
     """Nejbližší potomek na cestě k osobě 1, který není doložený ani od rodiny, nebo None (vazba je pevná)."""
     while k > 1:
@@ -121,7 +129,8 @@ def delka_data(tokeny):
     i = 0
     while i < len(tokeny) and (DATUM_TOKEN.match(tokeny[i]) or i + 1 < len(tokeny)
                                and re.fullmatch(r"(?:I{1,3}|IV|VI{0,3}|IX|XI{0,2})\.?", tokeny[i])
-                               and re.fullmatch(r"\d{3,4}[,;]?", tokeny[i + 1])):
+                               and re.fullmatch(r"\d{4}[,;]?", tokeny[i + 1])
+                               and not (i and re.fullmatch(r"\d{4}", tokeny[i - 1]))):
         i += 1
     return i
 
@@ -344,15 +353,16 @@ def main():
     slabe = {}   # předek je doložený jen tak dobře jako nejslabší článek řetězu k osobě 1 (reference/matriky.md)
     for k, p in P.items():
         if isinstance(k, int) and k > 1 and k not in SAME and p.get("st") in ("doc", "fam") \
-                and not re.search(r"(?i)\bprob\b|pravděpodobn|napojení", p.get("note") or ""):
-            d = slabsi_clanek(k, P, SAME)
-            if d:
-                slabe.setdefault(d, []).append(k)
+                and not NAPOJENI.search(p.get("note") or ""):
+            for misto in [k] + sorted(a for a, c in SAME.items() if c == k and isinstance(a, int)):   # i druhé místo ve stromu
+                d = slabsi_clanek(misto, P, SAME)
+                if d:
+                    slabe.setdefault(d, []).append(f"{k}" if misto == k else f"{k} (jako {misto})")
     if slabe:
-        info.append(f"{sum(map(len, slabe.values()))} předků je doc nebo fam, ale k osobě 1 vedou přes slabší článek, takže "
+        info.append(f"{len({x.split()[0] for ks in slabe.values() for x in ks})} předků je doc nebo fam, ale k osobě 1 vedou přes slabší článek, takže "
                     "jejich napojení je jen pravděpodobné – napiš to do note („napojení pravděpodobné, vede přes …“): "
                     + vypis([f"přes {d} ({P[d].get('n')}, {P[d].get('st', 'unk')}): "
-                             + vypis(list(map(str, sorted(ks))), 10, ", ") for d, ks in sorted(slabe.items())], 5))
+                             + vypis(sorted(ks, key=lambda x: int(x.split()[0])), 10, ", ") for d, ks in sorted(slabe.items())], 5))
     bez_carky, mimo_mista = [], []
     for k, p in P.items():   # sňatek „× Jméno“ má jmenovat partnera na sousedním čísle (k ^ 1, SAME vzít v úvahu)
         satky = [kmeny(bez_obce(f)) for f in p.get("f", []) if isinstance(f, str) and f.startswith("×")]
@@ -371,7 +381,6 @@ def main():
                 continue
             tokeny = f[1:].split()   # „× květen 1789 Mikuláš Balvín“ – bez data, ať se měsíc nebere jako místo
             n_data = delka_data(tokeny)
-            bez_mista = n_data and tokeny[n_data - 1].endswith(",")   # „× asi 1849, Marie Malá“ – čárka hned za datem
             zbytek = re.sub(r"^[\s\d.,?/–-]*", "", " ".join(tokeny[n_data:]))
             usek = re.sub(r"\(.*?\)", "", zbytek).split(",")[0].split(";")[0]
             usek = re.sub(r"(?<!\w)(?:čp\.|č\.\s?p\.|č\.)\s*\d+[\w/]*", " ", usek)
@@ -380,6 +389,10 @@ def main():
             if i:
                 bez_carky.append(f"{k}: „{f}“ → „… {' '.join(slova[:i])}, {' '.join(slova[i:])}“")
             misto = " ".join(slova[:i] if i is not None else slova)
+            # „× asi 1849, Marie Malá (1. manželka)“ – čárka hned za datem a za ní jméno, ne „Řetová, Anna Malá“ ani „Nová Ves“
+            bez_mista = (n_data and tokeny[n_data - 1].endswith(",") and len(slova) > 1 and slova[1][:1].isupper()
+                         and (slova[0][-1] not in "áéíý" or slova[0] in JMENA_MUZ)
+                         and not any(kmeny(x) & jmena for x in re.split(r"[,;]", re.sub(r"\(.*?\)", "", zbytek))[1:]))
             # místo sňatku, které export nenajde v mista.json: obec doplnit, nebo je v „místě“ jméno („Řetová Dorota, …“)
             if misto and not bez_mista and misto[:1].isupper() and not any(rx.search(misto) for rx in obce):
                 mimo_mista.append(f"{k}: „{f}“ (místo „{misto}“)")

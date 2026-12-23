@@ -116,8 +116,8 @@ def nejblizsi(name, cache):
 
 def vychozi_zeme(cache):
     """Slovensko, když v něm leží většina už nalezených míst, jinak Česko (Kátov je v obou zemích)."""
-    zeme = [str(e.get("osm") or "").rsplit(",", 1)[-1].strip() for e in cache.values()]
-    return "Slovensko" if zeme.count("Slovensko") > zeme.count("Česko") else "Česko"
+    zeme = [e["osm"].rsplit(",", 1)[-1].strip() for e in cache.values() if e.get("osm")]
+    return "Slovensko" if zeme.count("Slovensko") * 2 > len(zeme) else "Česko"
 
 
 def main():
