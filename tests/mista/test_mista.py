@@ -96,6 +96,21 @@ ok("main: blízké místo bez varování", "POZOR" not in vystup, vystup)
 vystup, cache, _ = spust_mista({}, ["pridej", "Korycany"], {"Korycany, Česko": [KORYCANY_KM]})
 ok("main: první místo projektu bez varování", "POZOR" not in vystup, vystup)
 
+# výchozí země podle většiny míst projektu: Kátov u Holíče, ne Katov u Brna
+SK = {"class": "place", "type": "village", "lat": "48.80", "lon": "17.13", "display_name": "Kátov, okres Skalica, Trnavský kraj, Slovensko"}
+CZ = dict(SK, lat="49.30", lon="16.30", display_name="Katov, okres Brno-venkov, Jihomoravský kraj, Česko")
+SKALICA = {"Skalica": {"re": "Skalic", "lat": 48.84, "lon": 17.22, "osm": "Skalica, Trnavský kraj, Slovensko"}}
+KATOV = {"Kátov, Česko": [CZ], "Kátov, Slovensko": [SK]}
+_, cache, _ = spust_mista(SKALICA, ["pridej", "Kátov"], KATOV)
+ok("main: slovenský projekt hledá na Slovensku", cache["Kátov"]["lat"] == 48.8, cache["Kátov"])
+_, cache, _ = spust_mista({**SKALICA, "Brno": {"re": "Brn", "lat": 49.2, "lon": 16.6, "osm": "Brno, Česko"}}, ["pridej", "Kátov"], KATOV)
+ok("main: bez slovenské většiny hledá v Česku", cache["Kátov"]["lat"] == 49.3, cache["Kátov"])
+ok("vychozi_zeme: jedno místo ze tří není většina", mista.vychozi_zeme({"a": {"osm": "A, Slovensko"}, "b": {"osm": "B, Polsko"},
+                                                                       "c": {"osm": "C, Polsko"}}) == "Česko")
+vystup, cache, dotazy = spust_mista(SKALICA, ["pridej", "Kátov"], {"Kátov": [CZ]})
+ok("main: na Slovensku nic → sousední země včetně Česka", cache["Kátov"].get("lat") == 49.3 and "MIMO SLOVENSKO" in vystup
+   and dotazy[-1]["countrycodes"].startswith("cz"), (vystup, dotazy))
+
 # vyber(): ostrov ani chráněné území nejsou sídlo, obecní hranice ano
 OSTROV = {"class": "place", "type": "island", "lat": "50.0", "lon": "15.0", "display_name": "Ostrov, Česko"}
 CHKO = {"class": "boundary", "type": "protected_area", "lat": "50.0", "lon": "15.0", "display_name": "CHKO, Česko"}

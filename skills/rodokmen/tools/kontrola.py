@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Kontrola konzistence dat rodokmenu. Spouštějte po každé větší změně a před stavbou webu.
 
-Použití: kontrola.py
-Vypíše CHYBY (rozbijí web nebo jsou věcně špatně) a UPOZORNĚNÍ (něco chybí, doplnit).
-Návratový kód 1, pokud jsou chyby.
+Použití: kontrola.py [--vse]
+Vypíše CHYBY (rozbijí web nebo jsou věcně špatně) a UPOZORNĚNÍ (něco chybí, doplnit); dlouhý výčet v jednom
+upozornění zkrátí, --vse ho vypíše celý. Návratový kód 1, pokud jsou chyby.
 """
 import ast, datetime, json, os, re, sys, unicodedata
 if sys.argv[1:2] in (["-h"], ["--help"]):   # nápověda místo pádu
@@ -52,11 +52,15 @@ JMENA_ZENA = {"Elisabeth", "Elisabet", "Agnes", "Ruth", "Gertrud", "Edith", "Jud
 JMENA_OBOJI = {"Nikola", "Andrea", "Saša", "Sasa", "Luca", "Mika", "Kim", "Jona", "Elia", "Noa"}   # rozhodne příjmení
 
 
+# „Vrba (křestní jméno nečteno)“, ne „Anna Malá (druhé křestní jméno Marie)“
+NEZNAME_KRESTNI = re.compile(r"\((?![^)]*druh[éá])[^)]*(?:křestní[^)]*(?:nečt|nečit|nezn|nezji|chyb|\?)|(?:nečt|nečit|nezn|nezji)\w*\s+křestní)")
+
+
 def vypada_na_zenu(jmeno):
     """Podle prvního křestního jména (a příjmení na -ová): True žena, False muž, None nejde poznat (zkratka, „N. N.“,
-    „neuveden“, jméno mužské i ženské bez příjmení na -ová, mužské jméno s příjmením na -ová)."""
+    „neuveden“, „Vrba (křestní jméno nečteno)“, jméno mužské i ženské bez příjmení na -ová, mužské jméno s příjmením na -ová)."""
     slova = re.sub(r"\(.*?\)", "", jmeno or "").split()
-    if not slova or "neuveden" in jmeno or not slova[0].isalpha() or len(slova[0]) < 2:
+    if not slova or "neuveden" in jmeno or NEZNAME_KRESTNI.search(jmeno) or not slova[0].isalpha() or len(slova[0]) < 2:
         return None
     krestni = slova[0]
     zensky_tvar = len(slova) > 1 and slova[-1].endswith("ová")   # Nováková × Novák
@@ -69,6 +73,14 @@ def vypada_na_zenu(jmeno):
     else:
         tip = krestni[-1] in "aeáé"   # Anna, Marie, Kateřina × Jan, Jiří, Matěj
     return None if zensky_tvar and not tip else tip   # mužské jméno s příjmením na -ová: nelze rozhodnout
+
+
+def zaznamy_mimo_tabulku(path):
+    """Počet nadpisů s datem v deníku vedeném po nadpisech; precteno.py, web ani počet řádků je nevidí."""
+    if not os.path.exists(path):
+        return 0
+    with open(path, encoding="utf-8-sig") as f:
+        return sum(bool(re.match(r"#{2,6}\s.*\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\.\s*\d{1,2}\.\s*\d{4})", l)) for l in f)
 
 
 def dvojita_cisla(zdroj):
@@ -98,6 +110,31 @@ def je_predek(p, d):
     return d == p
 
 
+# Poznámka, která už říká, že je nejistá vazba (ne „povoláním pravděpodobně kovář“).
+NAPOJENI = re.compile(r"(?i)napojení|vede přes|\bprob\b|\bvazb|pravděpodobn\w*\s+(?:předek|předk|rodič|syn|dcer|otec|matk|totož)")
+
+
+def slabsi_clanek(k, P, SAME):
+    """Nejbližší potomek na cestě k osobě 1, který není doložený ani od rodiny, nebo None (vazba je pevná)."""
+    while k > 1:
+        k //= 2
+        p = P.get(SAME.get(k, k))
+        if p and p.get("st", "unk") in ("prob", "mh", "unk"):
+            return SAME.get(k, k)
+    return None
+
+
+def delka_data(tokeny):
+    """Kolik prvních slov faktu patří datu („asi 1720“, „květen 1789“, „před XI 1834“)."""
+    i = 0
+    while i < len(tokeny) and (DATUM_TOKEN.match(tokeny[i]) or i + 1 < len(tokeny)
+                               and re.fullmatch(r"(?:I{1,3}|IV|VI{0,3}|IX|XI{0,2})\.?", tokeny[i])
+                               and re.fullmatch(r"\d{4}[,;]?", tokeny[i + 1])
+                               and not (i and re.fullmatch(r"\d{4}", tokeny[i - 1]))):
+        i += 1
+    return i
+
+
 def research_log_stats(path):
     """Počet řádků deníku s číslem nebo textovým ID (1, BA-1, STR-10) a ID, která se opakují (bez ohledu na velikost písmen)."""
     id_re = re.compile(r"^\|\s*(\d+|[A-Za-z][A-Za-z0-9]*-\d+)\s*\|")
@@ -120,6 +157,10 @@ def research_log_stats(path):
 
 def main():
     err, warn, info = [], [], []
+    vse = "--vse" in sys.argv[1:]
+
+    def vypis(polozky, n, oddelovac="; "):   # výčet v jednom upozornění: prvních n, s --vse všechny
+        return oddelovac.join(polozky if vse else polozky[:n]) + ("" if vse or len(polozky) <= n else " …")
     ns = {}
     try:
         exec(open(os.path.join(DATA, "osoby.py"), encoding="utf-8-sig").read(), ns)
@@ -309,6 +350,19 @@ def main():
         if bez:
             info.append(f"{len(bez)} osob bez vazby na původní strom (ged) – nově zjištěné, při sloučení s MyHeritage "
                         f"budou nové osoby: {', '.join(map(str, bez[:20]))}{' …' if len(bez) > 20 else ''}")
+    slabe = {}   # předek je doložený jen tak dobře jako nejslabší článek řetězu k osobě 1 (reference/matriky.md)
+    for k, p in P.items():
+        if isinstance(k, int) and k > 1 and k not in SAME and p.get("st") in ("doc", "fam") \
+                and not NAPOJENI.search(p.get("note") or ""):
+            for misto in [k] + sorted(a for a, c in SAME.items() if c == k and isinstance(a, int)):   # i druhé místo ve stromu
+                d = slabsi_clanek(misto, P, SAME)
+                if d:
+                    slabe.setdefault(d, []).append(f"{k}" if misto == k else f"{k} (jako {misto})")
+    if slabe:
+        info.append(f"{len({x.split()[0] for ks in slabe.values() for x in ks})} předků je doc nebo fam, ale k osobě 1 vedou přes slabší článek, takže "
+                    "jejich napojení je jen pravděpodobné – napiš to do note („napojení pravděpodobné, vede přes …“): "
+                    + vypis([f"přes {d} ({P[d].get('n')}, {P[d].get('st', 'unk')}): "
+                             + vypis(sorted(ks, key=lambda x: int(x.split()[0])), 10, ", ") for d, ks in sorted(slabe.items())], 5))
     bez_carky, mimo_mista = [], []
     for k, p in P.items():   # sňatek „× Jméno“ má jmenovat partnera na sousedním čísle (k ^ 1, SAME vzít v úvahu)
         satky = [kmeny(bez_obce(f)) for f in p.get("f", []) if isinstance(f, str) and f.startswith("×")]
@@ -325,34 +379,38 @@ def main():
         for f in p.get("f", []):   # „× 1919 Ústí nad Orlicí Josefa Pokorná“ → čárka mezi místem a partnerem
             if not (isinstance(f, str) and f.startswith("×")):
                 continue
-            usek = re.sub(r"\(.*?\)", "", f[re.match(r"×[\s\d.,?/–-]*", f).end():]).split(",")[0].split(";")[0]
+            tokeny = f[1:].split()   # „× květen 1789 Mikuláš Balvín“ – bez data, ať se měsíc nebere jako místo
+            n_data = delka_data(tokeny)
+            zbytek = re.sub(r"^[\s\d.,?/–-]*", "", " ".join(tokeny[n_data:]))
+            usek = re.sub(r"\(.*?\)", "", zbytek).split(",")[0].split(";")[0]
             usek = re.sub(r"(?<!\w)(?:čp\.|č\.\s?p\.|č\.)\s*\d+[\w/]*", " ", usek)
             slova = usek.split()
             i = next((j for j, w in enumerate(slova) if kmeny(w) & jmena), None)
             if i:
                 bez_carky.append(f"{k}: „{f}“ → „… {' '.join(slova[:i])}, {' '.join(slova[i:])}“")
             misto = " ".join(slova[:i] if i is not None else slova)
+            # „× asi 1849, Marie Malá (1. manželka)“ – čárka hned za datem a za ní jméno, ne „Řetová, Anna Malá“ ani „Nová Ves“
+            bez_mista = (n_data and tokeny[n_data - 1].endswith(",") and len(slova) > 1 and slova[1][:1].isupper()
+                         and (slova[0][-1] not in "áéíý" or slova[0] in JMENA_MUZ)
+                         and not any(kmeny(x) & jmena for x in re.split(r"[,;]", re.sub(r"\(.*?\)", "", zbytek))[1:]))
             # místo sňatku, které export nenajde v mista.json: obec doplnit, nebo je v „místě“ jméno („Řetová Dorota, …“)
-            if misto and misto[:1].isupper() and not any(rx.search(misto) for rx in obce):
+            if misto and not bez_mista and misto[:1].isupper() and not any(rx.search(misto) for rx in obce):
                 mimo_mista.append(f"{k}: „{f}“ (místo „{misto}“)")
     if bez_carky:
         warn.append(f"{len(bez_carky)} sňatků bez čárky mezi místem a partnerem (do exportu GEDCOM by se jméno mohlo "
-                    "dostat do místa) – oprav v data/osoby.py na „× datum místo, partner“: " + "; ".join(bez_carky[:5])
-                    + (" …" if len(bez_carky) > 5 else ""))
+                    "dostat do místa) – oprav v data/osoby.py na „× datum místo, partner“: " + vypis(bez_carky, 5))
     if mimo_mista:
         warn.append(f"{len(mimo_mista)} sňatků s místem, které není v mista.json – export GEDCOM ho nepozná "
                     "(bez čárky místo vynechá, s čárkou vezme text, jak je). Je-li to obec, přidej ji "
                     "(mista.py pridej); je-li v místě jméno nebo jiný text, přepiš fakt na „× datum obec, partner“ "
-                    "(nejasné se zeptej uživatele): " + "; ".join(mimo_mista[:8]) + (" …" if len(mimo_mista) > 8 else ""))
+                    "(nejasné se zeptej uživatele): " + vypis(mimo_mista, 8))
     doplnky = []   # „† 1944 Holice tuberkulóza“ → „† 1944 Holice, tuberkulóza“ (doplněk za místem vždy za čárkou)
     for k, p in P.items():
         for f in p.get("f", []):
             if not (isinstance(f, str) and f[:1] in "*†"):
                 continue
             tokeny = f[1:].split()
-            i = 0
-            while i < len(tokeny) and DATUM_TOKEN.match(tokeny[i]):
-                i += 1
+            i = delka_data(tokeny)
             if i and tokeny[i - 1].endswith(","):
                 continue                                   # „* 1890, nemanželský“ – bez místa
             usek = re.split(r",|;|\s[–—]\s(?=[a-záčďéěíňóřšťúůýž])", re.sub(r"\(.*?\)", " ", " ".join(tokeny[i:])))[0]
@@ -372,8 +430,7 @@ def main():
                 doplnky.append(f"{k}: „{f}“ → „… {misto}, {' '.join(zbytek)}“")
     if doplnky:
         warn.append(f"{len(doplnky)} faktů (*, †) s doplňkem za místem bez čárky (v exportu GEDCOM by u obce mimo "
-                    "mista.json skončil v místě) – oprav v data/osoby.py na „* datum místo, doplněk“: " + "; ".join(doplnky[:5])
-                    + (" …" if len(doplnky) > 5 else ""))
+                    "mista.json skončil v místě) – oprav v data/osoby.py na „* datum místo, doplněk“: " + vypis(doplnky, 5))
 
     # Číslo domu v zápisu: za „čp.“, „č.“, „čís.“, „No“, „N.“, „N°“, „Nro“, „Nr.“, „Haus“, „domu“, v poli „[Dům] …“
     # nebo hned za obcí z mista.json („z Břilic 23“). Datum („5. 1. 1767“, „23. února“, „9. 9bris“), věk, rok
@@ -509,7 +566,11 @@ def main():
             warn.append(f"rod {jmeno} má už {n} generací – je čas napsat příběh rodu "
                         f"(data/pribeh.md, reference/pribehy.md); koncept nejdřív ukaž uživateli v chatu")
 
-    rows, duplicity_deniku = research_log_stats(os.path.join(DATA, "research_log.md"))
+    log = os.path.join(DATA, "research_log.md")
+    rows, duplicity_deniku = research_log_stats(log)
+    if not rows and (mimo := zaznamy_mimo_tabulku(log)):
+        warn.append(f"deník má {mimo} záznamů pod nadpisy, ale žádný řádek tabulky – tools/precteno.py ani web je neuvidí; "
+                    "přepiš je do tabulky | # | datum | zdroj | rozsah | hledáno | výsledek | citace | (reference/data.md)")
     if duplicity_deniku:
         warn.append(f"deník obsahuje opakovaná čísla řádků: {', '.join(duplicity_deniku)} – při slučování deníků "
                     f"zachovej původní ID nebo je přečísluj, ať je v celém deníku jedinečné")
