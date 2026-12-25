@@ -20,7 +20,7 @@ stejného jména. Vystěhovalci (Chicago, Vídeň) varování dostanou taky, jen
 Položka může mít "hypoteza": true a "rod": <Kekulé 8–15> – pak se na mapě ukáže jako hypotéza bez osob.
 """
 import json, math, os, re, sys, time, urllib.error, urllib.parse, urllib.request
-if sys.argv[1:2] in (["-h"], ["--help"]):   # nápověda místo pádu
+if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:   # nápověda i za příkazem („pridej --help“), ne nové místo
     sys.exit(__doc__.strip())
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import slusne  # noqa: E402 – brzda proti zablokování archivem (společný limit dotazů, tools/slusne.py)
 for _s in (sys.stdout, sys.stderr):   # UTF-8 výstup i na Windows bez -X utf8 (cp1250 neumí třeba „→“)
@@ -126,6 +126,12 @@ def main():
         sys.argv = argv = argv[:i] + argv[i + 2:]
     if souradnice and argv[1:2] != ["pridej"]:
         sys.exit('--souradnice jen s „pridej“: mista.py pridej "Název" --souradnice 49.6512,15.2031')
+    if argv[1:2] == ["pridej"]:
+        prepinace = [a for a in argv[2:] if a.startswith("-")]
+        if prepinace:   # jinak by se neznámý přepínač uložil jako název, vzor nebo dotaz
+            sys.exit(f"neznámý přepínač {prepinace[0]} – nápověda: mista.py --help")
+        if not argv[2:] or not argv[2].strip():
+            sys.exit('chybí název obce: mista.py pridej "Název"')
     if len(sys.argv) > 2 and sys.argv[1] == "pridej":
         name = sys.argv[2]
         stem = re.escape(name.split()[0][:5]) if len(name.split()) == 1 else re.escape(name)

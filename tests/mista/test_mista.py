@@ -83,6 +83,24 @@ vystup, cache, dotazy = spust_mista({"Liberec": {"re": "Libere", "lat": 50.767, 
 ok("main: bez sídla druhý dotaz bez featuretype", len(dotazy) == 2 and "featuretype" not in dotazy[1], dotazy)
 ok("main: bar uložen, ale hlášen jako ne-obec", "lat" in cache["Andělka"] and "není obec" in vystup, vystup)
 
+# main(): přepínač za „pridej“ ani prázdný název se neuloží jako místo a geokodéru se na nic neptá
+for argv in (["pridej", "--neznamy"], ["pridej", "Andělka", "--dotaz"], ["pridej"], ["pridej", " "]):
+    try:
+        spust_mista({}, argv, {})
+        konec = None
+    except SystemExit as e:
+        konec = str(e)
+    ok(f"main: {argv} skončí hláškou", konec and "mista.py" in konec, konec)
+d = tempfile.mkdtemp(prefix="mista_")   # kopie nástroje v dočasném projektu, ať chyba nezapíše do repozitáře
+os.makedirs(os.path.join(d, "data"))
+shutil.copytree(TOOLS, os.path.join(d, "tools"), ignore=shutil.ignore_patterns("__pycache__"))
+p = subprocess.run([sys.executable, "-I", "-X", "utf8", os.path.join(d, "tools", "mista.py"), "pridej", "--help"],
+                   capture_output=True, text=True, encoding="utf-8")
+ok("pridej --help vypíše nápovědu", "--souradnice" in p.stdout + p.stderr and "Traceback" not in p.stderr
+   and not os.path.exists(os.path.join(d, "data", "mista.json")), p.stderr)
+vystup, cache, dotazy = spust_mista({}, ["pridej", "Chicago", "--souradnice", "41.88,-87.63"], {})
+ok("main: záporná souřadnice není přepínač", cache["Chicago"].get("lon") == -87.63 and not dotazy, cache)
+
 # main(): bod daleko od ostatních → varování se vzdáleností a adresou z OSM
 KORYCANY_KM = {"class": "boundary", "type": "administrative", "addresstype": "town", "place_rank": 16,
                "lat": "49.1063", "lon": "17.1645",
