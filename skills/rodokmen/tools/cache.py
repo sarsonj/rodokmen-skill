@@ -280,15 +280,18 @@ TILE = re.compile(r"(/ximage/\S+?\.jpg)/TileGroup\d+/(\d+)-(\d+)-(\d+)\.jpg$", r
 
 
 def _slozky_prohlizece():
-    """Složky Cache_Data všech profilů Chromu, Edge, Brave a Chromia."""
+    """Složky Cache_Data všech profilů Chromu (i Beta a Dev), Edge, Brave a Chromia."""
     home = os.path.expanduser("~")
     lad = os.environ.get("LOCALAPPDATA") or ""
     zaklady = [os.path.join(home, "Library", "Caches", *p) for p in
-               (("Google", "Chrome"), ("Microsoft Edge",), ("BraveSoftware", "Brave-Browser"), ("Chromium",))]
+               (("Google", "Chrome"), ("Google", "Chrome Beta"), ("Google", "Chrome Dev"), ("Microsoft Edge",),
+                ("BraveSoftware", "Brave-Browser"), ("Chromium",))]
     zaklady += [os.path.join(home, ".cache", p) for p in
-                ("google-chrome", "microsoft-edge", "BraveSoftware/Brave-Browser", "chromium")]
+                ("google-chrome", "google-chrome-beta", "google-chrome-unstable", "microsoft-edge",
+                 "BraveSoftware/Brave-Browser", "chromium")]
     zaklady += [os.path.join(lad, *p, "User Data") for p in
-                (("Google", "Chrome"), ("Microsoft", "Edge"), ("BraveSoftware", "Brave-Browser"), ("Chromium",))] if lad else []
+                (("Google", "Chrome"), ("Google", "Chrome Beta"), ("Google", "Chrome Dev"), ("Microsoft", "Edge"),
+                 ("BraveSoftware", "Brave-Browser"), ("Chromium",))] if lad else []
     return [d for z in zaklady for d in glob.glob(os.path.join(z, "*", "Cache", "Cache_Data"))]
 
 
