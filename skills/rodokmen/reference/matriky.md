@@ -22,6 +22,15 @@ se týká, nebo člen rodiny (manžel, partner, rodiče, děti, sourozenci, prar
 příbuzenství. Žádej o **doslovný výpis** – na rozdíl od rodného či oddacího listu obsahuje i okrajové poznámky
 (pozdější sňatek, úmrtí, legitimaci). Stejné lhůty platí pro sbírku listin a druhopisy do roku 1958. Slovensko má jiná
 pravidla (`metodika.md` → Prameny mimo ČR, Slovensko). Zapiš do `archivni_dotazy.md`.
+**Jak žádat:** úřad, do jehož obvodu dnes patří obec události (seznam na statnisprava.cz); jeden úřad = jedna žádost
+s číslovanými zápisy (jméno, datum i přibližné, obec, číslo domu, rodiče, farnost) a větou „pokud zápis nevedete, sdělte, kam se
+obrátit“. Prostý e-mail bez podpisu platí jen s **potvrzením do 5 dnů** (§ 37 odst. 4 správního řádu) – u zápisů starších lhůt ho
+úřady často vyřídí i tak; u mladších e-mail nestačí: datová schránka (fyzická osoba zdarma přes bankovní identitu), uznávaný
+el. podpis, osobně, nebo dopis s úředně ověřeným podpisem. Příbuzenství dolož řetězem rodných listů (přes datovku stačí prosté
+skeny). Do každé žádosti i potvrzení patří jméno, datum narození, adresa a kontakt žadatele (v souborech projektu jen zástupný
+text). Poplatek nepiš natvrdo („rád uhradím, prosím o pokyny“; podle portal.gov.cz stejnopis listu 300 Kč, doslovný výpis
+30 Kč + 10 Kč za další stranu). Datovku agent neodešle – připravené žádosti a termíny potvrzení drž v `archivni_dotazy.md`
+a připomínej je uživateli.
 Katalogy archivů uvádějí **i svazky, které jsou ještě na úřadě**: v detailu „Technická poznámka: MATRIKA JE DOSUD
 ULOŽENA NA MATRIČNÍM ÚŘADĚ“, „Místo uložení: Obecní úřad X“ a 0 příloh (snímků). Tu poznámku přečti dřív, než hledáš
 snímky; svazek rovnou zapiš do `archivni_dotazy.md` i s místem uložení (tam se píše o výpis). Zkus **samostatný rejstřík**
