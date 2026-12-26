@@ -22,26 +22,74 @@ const names = [...new Set(Object.values(people).filter((p) => p.k > 1).map((p) =
   <div class="fan-stage" set:html={fan} />
 
   <script>
+    // Plynulost: během pohybu se SVG nepřekresluje, jen se posouvá a zvětšuje hotový obrázek (CSS transform).
+    // Ostře se překreslí (viewBox) až po zastavení, nebo když by při pohybu vyjel okraj. SVG je proto o OVER větší než okno.
+    const OVER = 1.6, MIN_TEXT = 2.2;
     const stage = document.querySelector<HTMLElement>('.fan-stage')!;
     const svg = stage.querySelector('svg')!;
-    const full = svg.viewBox.baseVal;
-    const home = { x: full.x, y: full.y, w: full.width, h: full.height };
-    let vb = { ...home };
-    const apply = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
-    const toSvg = (cx: number, cy: number) => {
-      const r = svg.getBoundingClientRect();
-      const s = Math.max(vb.w / r.width, vb.h / r.height);
-      const ox = (r.width * s - vb.w) / 2, oy = (r.height * s - vb.h) / 2;
-      return { x: vb.x - ox + (cx - r.left) * s, y: vb.y - oy + (cy - r.top) * s, s };
+    const home = { ...(({ x, y, width, height }) => ({ x, y, w: width, h: height }))(svg.viewBox.baseVal) };
+    let W = 1, H = 1, left = 0, top = 0;
+    const measure = () => { const r = stage.getBoundingClientRect(); W = r.width || 1; H = r.height || 1; left = r.left; top = r.top; };
+    // pohled: střed (jednotky SVG) a měřítko s = jednotek na pixel; „drawn“ je pohled, pro který je SVG vykreslené
+    const fitHome = () => ({ x: home.x + home.w / 2, y: home.y + home.h / 2, s: Math.max(home.w / W, home.h / H) });
+    measure();
+    let view = fitHome(), drawn = { ...view }, isHome = true;
+
+    // Políčka a nápisy mimo okno a nápisy menší než MIN_TEXT px se nevykreslují.
+    type Item = { el: SVGElement; x: number; y: number; w: number; h: number; font: number; off: boolean };
+    const items: Item[] = [];
+    const box = new Map<Element, DOMRect>();
+    for (const el of svg.querySelectorAll<SVGGraphicsElement>(':scope > path, :scope > text, :scope > g:not(.fan-links), .fan-links > a')) {
+      const b = el.getBBox();
+      box.set(el, b);
+      const t = el.tagName === 'text' ? el : el.tagName === 'g' ? el.querySelector('text') : null;
+      const font = t ? Number(t.getAttribute('font-size')) : 0;
+      const m = el.tagName === 'g' && /translate\(([-\d.]+),([-\d.]+)\)/.exec(el.getAttribute('transform') ?? '');
+      const r = Math.hypot(b.width, b.height) / 2;   // natočený nápis: čtverec kolem jeho středu
+      items.push(m
+        ? { el, x: Number(m[1]) - r, y: Number(m[2]) - r, w: 2 * r, h: 2 * r, font, off: false }
+        : { el, x: b.x, y: b.y, w: b.width, h: b.height, font, off: false });
+    }
+
+    const draw = () => {
+      drawn = { ...view };
+      const w = W * OVER * view.s, h = H * OVER * view.s, x = view.x - w / 2, y = view.y - h / 2;
+      svg.style.transform = '';
+      svg.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
+      for (const i of items) {
+        const off = i.x > x + w || i.x + i.w < x || i.y > y + h || i.y + i.h < y || (i.font > 0 && i.font / view.s < MIN_TEXT);
+        if (off !== i.off) { i.off = off; i.el.style.display = off ? 'none' : ''; }
+      }
     };
-    const zoomAt = (f: number, cx?: number, cy?: number) => {
-      const r = svg.getBoundingClientRect();
-      const p = toSvg(cx ?? r.left + r.width / 2, cy ?? r.top + r.height / 2);
-      const w = Math.min(home.w * 1.2, Math.max(home.w / 400, vb.w / f));
-      const k = w / vb.w;
-      vb = { x: p.x - (p.x - vb.x) * k, y: p.y - (p.y - vb.y) * k, w, h: vb.h * k };
+    let frame = 0, idle = 0;
+    const settle = () => { stage.classList.remove('moving'); draw(); };
+    const render = () => {
+      frame = 0;
+      const k = drawn.s / view.s;
+      const tx = (drawn.x - view.x) / view.s, ty = (drawn.y - view.y) / view.s;
+      const spareX = (W * OVER * k - W) / 2 - Math.abs(tx), spareY = (H * OVER * k - H) / 2 - Math.abs(ty);
+      // na okraji vykreslené plochy (nebo při velkém přiblížení) je potřeba překreslit hned
+      if (spareX < 0 || spareY < 0 || k > 4) draw();
+      else svg.style.transform = `translate(${tx}px, ${ty}px) scale(${k})`;
+    };
+    const apply = () => {
+      isHome = false;
+      stage.classList.add('moving');
+      if (!frame) frame = requestAnimationFrame(render);
+      clearTimeout(idle);
+      idle = window.setTimeout(settle, 140);
+    };
+    const jump = (v: typeof view) => { view = v; clearTimeout(idle); cancelAnimationFrame(frame); frame = 0; settle(); };
+    const zoomAt = (f: number, cx = left + W / 2, cy = top + H / 2) => {
+      const dx = cx - left - W / 2, dy = cy - top - H / 2;
+      const s0 = fitHome().s, s = Math.min(s0 * 1.2, Math.max(s0 / 400, view.s / f));
+      view = { x: view.x + dx * (view.s - s), y: view.y + dy * (view.s - s), s };
       apply();
     };
+    new ResizeObserver(() => { measure(); jump(isHome ? fitHome() : view); }).observe(stage);
+    window.addEventListener('scroll', measure, { passive: true });
+    draw();
+
     // Zoom úměrný velikosti posunu: kolečko myši (deltaY ~100) dá krok ~1,25×, touchpad (spousta malých událostí)
     // jemný plynulý zoom; štípnutí na touchpadu (ctrlKey) je citlivější. (#165)
     stage.addEventListener('wheel', (e) => {
@@ -55,6 +103,7 @@ const names = [...new Set(Object.values(people).filter((p) => p.k > 1).map((p) =
     // drag to pan (mouse + one finger), pinch to zoom (two fingers)
     const pts = new Map<number, { x: number; y: number }>();
     let moved = 0, pinch = 0;
+    stage.addEventListener('dragstart', (e) => e.preventDefault());   // prohlížeč by jinak táhl odkaz místo vějíře
     stage.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; });
     stage.addEventListener('pointermove', (e) => {
       const prev = pts.get(e.pointerId);
@@ -67,10 +116,9 @@ const names = [...new Set(Object.values(people).filter((p) => p.k > 1).map((p) =
         pinch = d; moved += 10;
         return;
       }
-      const { s } = toSvg(e.clientX, e.clientY);
       const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
       moved += Math.abs(dx) + Math.abs(dy);
-      if (moved > 4) { stage.setPointerCapture(e.pointerId); vb.x -= dx * s; vb.y -= dy * s; apply(); }
+      if (moved > 4) { stage.setPointerCapture(e.pointerId); view = { ...view, x: view.x - dx * view.s, y: view.y - dy * view.s }; apply(); }
     });
     const up = (e: PointerEvent) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
     stage.addEventListener('pointerup', up);
@@ -78,7 +126,7 @@ const names = [...new Set(Object.values(people).filter((p) => p.k > 1).map((p) =
     stage.addEventListener('click', (e) => { if (moved > 4) { e.preventDefault(); e.stopPropagation(); } }, true);
 
     document.querySelectorAll<HTMLButtonElement>('.fan-btns button').forEach((b) =>
-      b.addEventListener('click', () => { const z = Number(b.dataset.z); if (z) zoomAt(z); else { vb = { ...home }; apply(); } })
+      b.addEventListener('click', () => { const z = Number(b.dataset.z); if (z) zoomAt(z); else { jump(fitHome()); isHome = true; } })
     );
 
     // search: zoom to the ancestor's segment and highlight it
@@ -91,10 +139,10 @@ const names = [...new Set(Object.values(people).filter((p) => p.k > 1).map((p) =
       const hits = [...svg.querySelectorAll<SVGAElement>('.fan-links a')].filter((a) => norm(a.querySelector('title')?.textContent ?? '').includes(q));
       if (!hits.length) return;
       hits.forEach((a) => a.classList.add('hit'));
-      const bb = (hits[0].lastElementChild as SVGGraphicsElement).getBBox();
-      const w = Math.max(bb.width, bb.height) * 7;
-      vb = { x: bb.x + bb.width / 2 - w / 2, y: bb.y + bb.height / 2 - w / 2, w, h: w };
-      apply();
+      const bb = box.get(hits[0])!;
+      const f = Number((hits[0] as SVGAElement).dataset.f) || 20;   // úzká výseč: přiblížit tak, aby jméno mělo aspoň 15 px
+      isHome = false;
+      jump({ x: bb.x + bb.width / 2, y: bb.y + bb.height / 2, s: Math.min(Math.max(bb.width, bb.height) * 4 / Math.min(W, H), f / 15) });
     });
   </script>
 </Base>
