@@ -65,6 +65,9 @@ P = {
   "odkaz": "https://aron.vychodoceskearchivy.cz/apu/…/dao/…/file/…"}]
 ```
 - `klic`: malá písmena bez diakritiky, `obec_druh_kdo_rok` (druh: krest, snatek, umrti, index, scitani…). Je to i název obrázku.
+- `cetl` (nepovinné): čím a kdy se zápis ze snímku četl, `claude-opus-5-5/high 2026-12-18` (id modelu, jak ho uvádí API,
+  effort a datum). Přečetl-li zápis pomocník, jeho model. Hodí se, když se čtení později ověřuje silnějším modelem, a při
+  sdílení přečteného.
 - `druh`: N, O, Z, I (index/rejstřík), S (sčítání – jeden zápis na sčítací arch, klíč v `r` všech členů domácnosti;
   vzor přepisu v `scitani.md`), J (jiný pramen).
 - `datum` jako v češtině („14. 2. 1890“, „3/1867“, „1797“) – web podle něj řadí.
@@ -103,6 +106,8 @@ překrývat, pak hledej v obou farách):
 ## `prepisy.json`
 `{"<klic>": {"orig": "[Datum] 14. února 1890\n[Dům] 112\n[Otec] …", "cs": "Český překlad celou větou…"}}`
 - `orig` věrný přepis po sloupcích, `[Název sloupce]` v hranatých závorkách, nejisté „(?)“, nečitelné „[…]“, zkratky ponechat.
+  Kde text v poli pokračuje na dalším řádku rukopisu, pokračuj na novém řádku `orig` (bez nového `[Název sloupce]`):
+  přepis pak jde spárovat s řádky snímku, třeba pro doladění čtecího modelu na ruku písaře.
 - `cs` srozumitelný překlad pro rodinu; vysvětli staré pojmy (domkář, podruh).
 
 ## `zvyrazneni.json`
