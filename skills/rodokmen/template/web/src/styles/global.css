@@ -211,6 +211,11 @@ main.full { max-width: none; padding: 0; }
 .next-step p { margin: 0.3rem 0; }
 .next-step .btn { margin: 0.4rem 0.4rem 0 0; }
 
+/* stories from the neighbourhood, set apart from the family ones */
+.okoli { margin: 3rem 0 2rem; padding: 1.2rem 1.3rem 0.6rem; background: #e3ecf0; border-top: 6px solid #4f7f93; border-radius: var(--radius); }
+#nase-rodina, #z-okoli { scroll-margin-top: 4.5rem; }
+.okoli h2 { margin-top: 0; border-color: #c4d5dc; }
+
 /* transcription + translation */
 .transcript summary { cursor: pointer; font-weight: 600; color: var(--accent); font-size: 0.9rem; }
 .transcript summary:hover { text-decoration: underline; }

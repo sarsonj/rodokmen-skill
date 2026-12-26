@@ -1,12 +1,23 @@
 ---
 import Base from '../layouts/Base.astro';
-import { Content } from '../generated/zajimavosti.md';
+import { Content, compiledContent } from '../generated/zajimavosti.md';
 import { lines, linesTitle } from '../lib/data.js';
+import { rozdel } from '../lib/zajimavosti.js';
+const { rodina, okoli } = rozdel(await compiledContent());
 ---
 <Base title="Zajímavosti">
   <h1>Zajímavosti z rodokmenu</h1>
   <p class="lead">Co nás při hledání nejvíc překvapilo – nejstarší předek, spojené větve, řemesla a osudy.</p>
-  <div class="prose"><Content /></div>
+  {!okoli ? <div class="prose"><Content /></div> : (
+    <>
+      <nav class="grid2" aria-label="Části zajímavostí">
+        <a class="card card-link line-card" style="--c:#e0952f" href="#nase-rodina"><h3>O naší rodině</h3><p class="small muted">Příběhy našich předků</p></a>
+        <a class="card card-link line-card" style="--c:#4f7f93" href="#z-okoli"><h3>Z okolí</h3><p class="small muted">Osudy sousedů a události v obcích předků</p></a>
+      </nav>
+      <div id="nase-rodina" class="prose" set:html={rodina} />
+      <section id="z-okoli" class="prose okoli" set:html={okoli} />
+    </>
+  )}
 
   <div class="next-step">
     <p><strong>Ponořte se hlouběji:</strong> projděte si jednotlivé rody, podívejte se na mapě, kde předci žili, nebo najděte kohokoli ve vějíři všech předků.</p>
