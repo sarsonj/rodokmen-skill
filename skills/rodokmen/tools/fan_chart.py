@@ -25,22 +25,17 @@ exec(open(os.path.join(ROOT, "data", "osoby.py"), encoding="utf-8-sig").read(), 
 P, LINES = ns["P"], ns.get("LINES", {})
 WEBCFG = json.load(open(os.path.join(ROOT, "data", "web.json"), encoding="utf-8-sig")) if os.path.exists(os.path.join(ROOT, "data", "web.json")) else {}
 
-# Web lze přibližovat – má i generace 11–13 v tenkých prstencích s drobným písmem. Větší plátno jen když takové předky
-# známe, jinak by se menší rodokmen zbytečně zmenšil.
-HLUBOKY = WEB and any(isinstance(k, int) and k >= 2 ** 11 for k in P)
-W, H = ((5200, 5200) if HLUBOKY else (4520, 4520)) if WEB else (4600, 5650)
-CX, CY = (W / 2, 2760) if not WEB else (W // 2, H // 2)
+W, H = 4600, 5650   # plakát: 11 prstenců (generace 0–10); web má vlastní rozměr podle počtu generací (níže, za SAME)
+CX, CY = W / 2, 2760
 RINGS = [(0, 240), (240, 440), (440, 650), (650, 880), (880, 1100), (1100, 1380),
          (1380, 1640), (1640, 1870), (1870, 2010), (2010, 2130), (2130, 2240)]
-if HLUBOKY:
-    RINGS += [(2240, 2370), (2370, 2480), (2480, 2580)]
 BASE = {8: "#EFB45F", 9: "#F09A78", 10: "#E58AA6", 11: "#B99AE0",
         12: "#86B8E8", 13: "#6FCBB9", 14: "#9CD17A", 15: "#D3D46A"}
-LIGHT = {3: 0.0, 4: 0.18, 5: 0.32, 6: 0.44, 7: 0.55, 8: 0.64, 9: 0.72, 10: 0.78, 11: 0.82, 12: 0.85, 13: 0.88}
+LIGHT = {3: 0.0, 4: 0.18, 5: 0.32, 6: 0.44, 7: 0.55, 8: 0.64, 9: 0.72, 10: 0.78, 11: 0.82, 12: 0.85}
 SIDE_COL = {0: "#E9DFCF", 1: "#D6E2EC"}          # father / mother half, generations 1–2
 EMPTY, FONT = "#ECE8E0", "Helvetica Neue, Helvetica, Arial, sans-serif"
-MINF = {5: 15, 6: 13, 7: 11, 8: 9.5, 9: 8.5, 10: 7.5, 11: 0.5, 12: 0.4, 13: 0.3}
-MAXF = {5: 26, 6: 22, 7: 18, 8: 14, 9: 11, 10: 9, 11: 7, 12: 6, 13: 5}
+MINF = {5: 15, 6: 13, 7: 11, 8: 9.5, 9: 8.5, 10: 7.5, 11: 6.5, 12: 5.5}
+MAXF = {5: 26, 6: 22, 7: 18, 8: 14, 9: 11, 10: 9, 11: 8, 12: 7}
 
 
 def mix(hex_, t):
@@ -85,9 +80,9 @@ def sector(r0, r1, a0, a1):
     large = 1 if a1 - a0 > 180 else 0
     x0, y0 = pt(r1, a0); x1, y1 = pt(r1, a1); x2, y2 = pt(r0, a1); x3, y3 = pt(r0, a0)
     if r0 == 0:
-        return f"M{CX},{CY} L{x0:.1f},{y0:.1f} A{r1},{r1} 0 {large} 1 {x1:.1f},{y1:.1f} Z"
-    return (f"M{x0:.1f},{y0:.1f} A{r1},{r1} 0 {large} 1 {x1:.1f},{y1:.1f} "
-            f"L{x2:.1f},{y2:.1f} A{r0},{r0} 0 {large} 0 {x3:.1f},{y3:.1f} Z")
+        return f"M{CX},{CY} L{x0:.3f},{y0:.3f} A{r1},{r1} 0 {large} 1 {x1:.3f},{y1:.3f} Z"
+    return (f"M{x0:.3f},{y0:.3f} A{r1},{r1} 0 {large} 1 {x1:.3f},{y1:.3f} "
+            f"L{x2:.3f},{y2:.3f} A{r0},{r0} 0 {large} 0 {x3:.3f},{y3:.3f} Z")
 
 
 def gen(k):
@@ -109,6 +104,13 @@ for _a, _c in sorted(SAME.items()):
                 HREFS.setdefault(_t, HREFS[_k])
 
 
+if WEB:   # na webu jde vějíř přibližovat, proto má tolik prstenců, kolik je generací (nejmíň 11); plátno roste s nimi
+    while len(RINGS) <= max(gen(k) for k in P):
+        RINGS.append((RINGS[-1][1], RINGS[-1][1] + 110))
+    W = H = 2 * (RINGS[-1][1] + 20)
+    CX = CY = W / 2
+
+
 def angles(k):
     g = gen(k); n = 2 ** g; i = k - n
     span = 360 / n
@@ -123,7 +125,7 @@ def fill(k):
         return "#5B4A3A"
     if g <= 2:
         return SIDE_COL[(k >> (g - 1)) & 1]
-    c = mix(BASE[k >> (g - 3)], LIGHT[g])
+    c = mix(BASE[k >> (g - 3)], LIGHT.get(g, 0.85))
     return mix(c, 0.45) if p.get("st") in ("prob", "mh") else c
 
 
@@ -141,14 +143,15 @@ for k in slots:
     if g == 0:
         paths.append(f'<circle cx="{CX}" cy="{CY}" r="{r1}" fill="{fill(k)}" stroke="#fff" stroke-width="3"/>')
     else:
-        paths.append(f'<path d="{sector(r0, r1, a0, a1)}" fill="{fill(k)}" stroke="#FBF8F2" stroke-width="{3 if g < 6 else 1.6 if g < 11 else 0.4}"/>')
+        paths.append(f'<path d="{sector(r0, r1, a0, a1)}" fill="{fill(k)}" stroke="#FBF8F2" stroke-width="{min(3 if g < 6 else 1.6, math.radians(a1 - a0) * r0 * 0.08):.3g}"/>')
     p = P.get(k)
     if not p:
         continue
     name, yrs, st = p["n"], years(p.get("y")), p.get("st")
     if k in HREFS:
         shape = (f'<circle cx="{CX}" cy="{CY}" r="{r1}"/>' if g == 0 else f'<path d="{sector(r0, r1, a0, a1)}"/>')
-        links.append(f'<a href="{HREFS[k]}"><title>{html.escape(name)} {html.escape(yrs)}</title>{shape}</a>')
+        pismo = min(20, math.radians(a1 - a0) * (r0 + r1) / 2 / 1.25)   # přibližná velikost nápisu – pro přiblížení při hledání
+        links.append(f'<a href="{HREFS[k]}" data-f="{pismo:.2f}"><title>{html.escape(name)} {html.escape(yrs)}</title>{shape}</a>')
     unknown = st == "unk"
     style = 'font-style="italic" fill="#8A8278"' if unknown else ('font-style="italic" fill="#2B2620"' if st in ("prob", "mh") else 'fill="#1F1A15"')
     if g == 0:
@@ -194,20 +197,21 @@ for k in slots:
         rm = (r0 + r1) / 2
         depth = (r1 - r0) - 22
         arc = math.radians(a1 - a0) * rm
-        f1 = fit(name, depth, MAXF[g], MINF[g])
-        f2 = fit(yrs, depth, MAXF[g] * 0.85, MINF[g] * 0.9) if yrs else 0
+        fmax, fmin = MAXF.get(g, 7), MINF.get(g, 5.5)
+        f1 = fit(name, depth, fmax, fmin)
+        f2 = fit(yrs, depth, fmax * 0.85, fmin * 0.9) if yrs else 0
         two = yrs and arc >= (f1 + f2) * 1.15
         if not two:
             f1 = min(f1, arc / 1.25)
         rot = am - 90 if (am % 360) < 180 else am + 90
         x, y = pt(rm, am)
-        tw = f'transform="translate({x:.1f},{y:.1f}) rotate({rot:.2f})"'
+        tw = f'transform="translate({x:.3f},{y:.3f}) rotate({rot:.3f})"'
         if two:
             h = (f1 + f2) * 1.08
             texts.append(f'<g {tw}><text y="{-h / 2 + f1 * 0.85:.1f}" text-anchor="middle" font-size="{f1:.1f}" font-weight="600" {style}>{html.escape(name)}</text>'
                          f'<text y="{h / 2 - f2 * 0.15:.1f}" text-anchor="middle" font-size="{f2:.1f}" {style}>{html.escape(yrs)}</text></g>')
         else:
-            texts.append(f'<g {tw}><text y="{f1 * 0.35:.1f}" text-anchor="middle" font-size="{f1:.1f}" font-weight="600" {style}>{html.escape(name)}</text></g>')
+            texts.append(f'<g {tw}><text y="{f1 * 0.35:.2f}" text-anchor="middle" font-size="{f1:.2f}" font-weight="600" {style}>{html.escape(name)}</text></g>')
 
 # statistics
 known = [k for k in VLASTNI if k > 1 and not P[k]["n"].startswith("otec neuveden")]

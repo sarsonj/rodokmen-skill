@@ -1,0 +1,180 @@
+---
+import Base from '../layouts/Base.astro';
+import PersonLink from '../components/PersonLink.astro';
+import { stats } from '../lib/data.js';
+import { zeny, muzi, poOtci, poMatce, dozili, dozitiMedian, svatbaMuzi, svatbaZeny, otcove, matky, narozeni, svatby, uplnost, obdobi, osob } from '../lib/statistiky.js';
+
+// Málo lidí = náhoda, ne statistika: část se ukáže, až je z čeho počítat.
+const MIN_VEK = 5, MIN_MESICE = 12;
+const pct = (x) => Math.round(x * 100);
+const des = (x) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
+const let_ = (n) => (n === 1 ? 'rok' : n > 1 && n < 5 ? 'roky' : 'let');
+const gens = [...new Set([...zeny.gens, ...muzi.gens])].sort((a, b) => b - a);   // vlevo nejstarší, vpravo nejmladší
+const vicekrat = (s) => s.poradi.filter((x) => x.n > 1);
+const volby = [...vicekrat(zeny).map((x) => `z:${x.jmeno}`), ...vicekrat(muzi).map((x) => `m:${x.jmeno}`)];
+const data = { gens, obdobi, vychozi: volby.slice(0, 2), z: { celkem: zeny.celkem, jmena: vicekrat(zeny) }, m: { celkem: muzi.celkem, jmena: vicekrat(muzi) } };
+const prvni = (s) => s.poradi.filter((x) => x.n === s.poradi[0].n);   // víc jmen stejně častých
+const nejcastejsi = [['ženské', zeny, 'žen'], ['mužské', muzi, 'mužů']].filter(([, s]) => vicekrat(s).length && prvni(s).length <= 3);
+const V = { leden: 'v lednu', únor: 'v únoru', březen: 'v březnu', duben: 'v dubnu', květen: 'v květnu', červen: 'v červnu', červenec: 'v červenci', srpen: 'v srpnu', září: 'v září', říjen: 'v říjnu', listopad: 'v listopadu', prosinec: 'v prosinci' };
+const svTop = [...svatby.data].sort((a, b) => b.n - a.n);
+const naMesice = [['Svatby podle měsíců', svatby, 'svateb'], ['Narození podle měsíců', narozeni, 'narození']].filter(([, d]) => d.celkem >= MIN_MESICE);
+const veky = [
+  ['ženich při svatbě', svatbaMuzi, 'prostřední hodnota'], ['nevěsta při svatbě', svatbaZeny, 'prostřední hodnota'],
+  ['otec při narození našeho předka', otcove, 'průměr'], ['matka při narození našeho předka', matky, 'průměr'],
+].filter(([, d]) => d.n >= MIN_VEK);
+const posledni = uplnost.at(-1);
+---
+<Base title="Statistiky">
+  <h1>Statistiky</h1>
+  <p class="lead">Co o našich předcích prozradí čísla. Počítají se ze všech předků, které zatím známe, a s každým novým nálezem se samy přepočítají.</p>
+
+  <div class="tiles">
+    <div class="tile"><span>známých předků</span><b>{osob}</b></div>
+    <div class="tile"><span>doloženo matrikou</span><b>{stats.documented}</b></div>
+    {nejcastejsi.map(([t, s, koho]) => (
+      <div class="tile"><span>nejčastější {t} jméno</span><b>{prvni(s).map((x) => x.jmeno).join(', ')}</b><small>{prvni(s).length > 1 ? 'po ' : ''}{s.poradi[0].n} z {s.osob} {koho}</small></div>
+    ))}
+  </div>
+
+  {volby.length > 1 && <>
+    <h2>Křestní jména po generacích</h2>
+    <p>Jak se jména střídala? Vyberte si dvě a porovnejte je:</p>
+    <div class="card">
+      <div class="volby">
+        <label><i class="k a"></i><select id="j-a" aria-label="První jméno"></select></label>
+        <label><i class="k b"></i><select id="j-b" aria-label="Druhé jméno"></select></label>
+      </div>
+      <div class="graf" id="g-jmena" role="img" aria-label="Podíl vybraných jmen v jednotlivých generacích, stejná čísla jsou v tabulce níže"></div>
+      <p class="small muted">Podíl mezi ženami nebo muži dané generace. Vlevo nejstarší generace, pod číslem přibližné roky narození. Světlé sloupce: známe méně než deset lidí, podíl je hodně náhodný.</p>
+    </div>
+
+    {[['Ženy', zeny], ['Muži', muzi]].filter(([, s]) => s.osob).map(([nadpis, s]) => (
+      <>
+        <h3>{nadpis}: nejčastější jména</h3>
+        <div class="table-box"><table class="teplo">
+          <thead><tr><th>Jméno</th><th>Celkem</th>{gens.filter((g) => s.celkem[g]).map((g) => <th title={`${s.celkem[g]} známých`}>{g}.</th>)}</tr></thead>
+          <tbody>
+            {s.poradi.slice(0, 10).map((x) => (
+              <tr><td>{x.jmeno}</td><td><b>{x.n}</b></td>
+                {gens.filter((g) => s.celkem[g]).map((g) => { const p = (x.g[g] ?? 0) / s.celkem[g]; return <td title={`${x.jmeno}, ${g}. generace: ${x.g[g] ?? 0} z ${s.celkem[g]} (${pct(p)} %)`} style={x.g[g] ? `background:rgba(181,84,28,${(0.08 + Math.min(p, 0.4)).toFixed(2)})` : ''}>{x.g[g] ?? ''}</td>; })}
+              </tr>
+            ))}
+            <tr class="soucet"><td>Všichni známí</td><td>{s.osob}</td>{gens.filter((g) => s.celkem[g]).map((g) => <td>{s.celkem[g]}</td>)}</tr>
+          </tbody>
+        </table></div>
+      </>
+    ))}
+    <p class="small muted">Sloupce jsou generace (1. = rodiče), tmavší políčko = větší podíl. Různé zápisy téhož jména jsou sečtené (Rosalie a Rozálie).</p>
+    {poOtci.z >= MIN_VEK && poMatce.z >= MIN_VEK && <p>Dědilo se jméno po rodičích? Stejné jako otec mělo {poOtci.n} z {poOtci.z} mužů ({pct(poOtci.n / poOtci.z)} %), stejné jako matka {poMatce.n} z {poMatce.z} žen ({pct(poMatce.n / poMatce.z)} %).</p>}
+  </>}
+
+  {naMesice.length > 0 && <>
+    <h2>Kdy se brali a kdy se rodili</h2>
+    {svatby.celkem >= MIN_MESICE && <p>Nejvíc svateb bylo {V[svTop[0].jmeno]} ({svTop[0].n}) a {V[svTop[1].jmeno]} ({svTop[1].n}).{svTop.slice(0, 2).some((x) => ['listopad', 'leden', 'únor'].includes(x.jmeno)) && ' V adventu a v postu před Velikonocemi katolická církev svatby nedovolovala, proto se často konaly v listopadu po sklizni a v masopustu.'}</p>}
+    <div class="grid2">
+      {naMesice.map(([nadpis, d, ceho]) => { const max = Math.max(...d.data.map((x) => x.n)); return (
+        <div class="card">
+          <h3>{nadpis}</h3>
+          <div class="sloupce" role="img" aria-label={d.data.map((x) => `${x.jmeno} ${x.n}`).join(', ')}>
+            {d.data.map((x) => <div title={`${x.jmeno}: ${x.n} z ${d.celkem}`}><em>{x.n}</em><i style={`height:${x.n / max * 130}px`}></i><span>{x.jmeno === 'červenec' ? 'čvc' : x.jmeno === 'červen' ? 'čvn' : x.jmeno.slice(0, 3)}</span></div>)}
+          </div>
+          <p class="small muted">{d.celkem} {ceho} s přesným datem.</p>
+        </div>); })}
+    </div>
+  </>}
+
+  {(veky.length > 0 || dozili.length >= MIN_VEK) && <h2>Svatba, děti a stáří</h2>}
+  {veky.length > 0 && <div class="tiles">
+    {veky.map(([t, d, jak]) => <div class="tile"><span>{t}</span><b>{des(d.vek)} {let_(d.vek)}</b><small>{jak} z {d.n}</small></div>)}
+  </div>}
+  {dozili.length >= MIN_VEK && <div class="card">
+    <h3>Kdo se dožil nejvíc</h3>
+    <ol class="vek">{dozili.slice(0, 8).map((x) => <li title={`${x.p.name}: ${x.vek} ${let_(x.vek)}`}><span><PersonLink slug={x.p.slug} /></span><i style={`--v:${x.vek / dozili[0].vek}`}></i><b>{x.vek}</b></li>)}</ol>
+    <p class="small muted">Přesné datum narození i úmrtí známe u {dozili.length} předků, prostřední věk je {Math.round(dozitiMedian)} let. Nejde o průměrnou délku života tehdejších lidí: předkem se stal jen ten, kdo dospěl a měl děti.</p>
+  </div>}
+
+  {posledni && <>
+    <h2>Kolik předků v generaci známe</h2>
+    <div class="card">
+      <ol class="vek upl">{uplnost.map((x) => <li title={`${x.g}. generace: ${x.n} z ${x.z}`}><span>{x.g}. generace{obdobi[x.g] && <small class="muted"> · kolem {obdobi[x.g]}</small>}</span><i style={`--v:${Math.max(x.n / x.z, 0.006)}`}></i><b>{x.n / x.z >= 0.01 ? `${pct(x.n / x.z)} %` : '< 1 %'}</b></li>)}</ol>
+      <p class="small muted">Počet předků se v každé generaci zdvojnásobí, v {posledni.g}. generaci jich je {posledni.z.toLocaleString('cs-CZ')}. Podrobně v <a href="/predci/">seznamu předků</a>.</p>
+    </div>
+  </>}
+
+  <div id="tip" hidden></div>
+  <script type="application/json" id="data-jmena" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+  <script>
+    type J = { jmeno: string; n: number; g: Record<string, number> };
+    const D = JSON.parse(document.getElementById('data-jmena')!.textContent!);
+    const A = document.querySelector<HTMLSelectElement>('#j-a'), B = document.querySelector<HTMLSelectElement>('#j-b');
+    const box = document.getElementById('g-jmena')!;
+    // u malého rodokmenu graf jmen na stránce není
+    if (A && B) {
+      for (const s of [A, B]) for (const [k, t] of [['z', 'Ženy'], ['m', 'Muži']]) {
+        if (!D[k].jmena.length) continue;
+        const g = document.createElement('optgroup'); g.label = t;
+        D[k].jmena.forEach((x: J) => g.append(new Option(`${x.jmeno} (${x.n})`, `${k}:${x.jmeno}`)));
+        s.append(g);
+      }
+      A.value = D.vychozi[0]; B.value = D.vychozi[1];
+      const kresli = () => {
+        const rady = [A, B].map((s) => { const [k, j] = s.value.split(':'); return { j, c: D[k].celkem, g: D[k].jmena.find((x: J) => x.jmeno === j).g }; });
+        const podil = D.gens.flatMap((g: number) => rady.map((r) => (r.c[g] ? (r.g[g] ?? 0) / r.c[g] : 0)));
+        const max = Math.max(0.2, Math.ceil(Math.max(...podil) * 5) / 5);
+        const osa = Array.from({ length: Math.round(max / 0.2) + 1 }, (_, i) => i * 0.2);
+        box.replaceChildren();
+        for (const o of osa) { const l = document.createElement('div'); l.className = 'osa'; l.style.bottom = `${42 + o / max * 200}px`; l.textContent = `${Math.round(o * 100)} %`; box.append(l); }
+        for (const g of D.gens) {
+          const sl = document.createElement('div'); sl.className = 'gen';
+          const dv = document.createElement('div'); dv.className = 'dvojice';
+          rady.forEach((r, i) => {
+            const n = r.g[g] ?? 0, c = r.c[g] ?? 0, b = document.createElement('i');
+            b.className = (i ? 'b' : 'a') + (c < 10 ? ' malo' : '');
+            b.style.height = `${c ? n / c / max * 200 : 0}px`;
+            dv.append(b);
+          });
+          sl.dataset.tip = `${g}. generace${D.obdobi[g] ? ` (kolem ${D.obdobi[g]})` : ''}\n` + rady.map((r) => `${r.j}: ${r.g[g] ?? 0} z ${r.c[g] ?? 0}${r.c[g] ? ` (${Math.round((r.g[g] ?? 0) / r.c[g] * 100)} %)` : ''}`).join('\n');
+          const p = document.createElement('span'); p.textContent = `${g}.`;
+          const o = document.createElement('small'); o.textContent = D.obdobi[g] ? `~${D.obdobi[g]}` : '';
+          sl.append(dv, p, o); sl.tabIndex = 0; box.append(sl);
+        }
+      };
+      A.addEventListener('change', kresli); B.addEventListener('change', kresli); kresli();
+    }
+
+    const tip = document.getElementById('tip')!;
+    document.querySelectorAll<HTMLElement>('main [title]').forEach((e) => { e.dataset.tip = e.title; e.removeAttribute('title'); });
+    const ukaz = (t: HTMLElement | null, x: number, y: number) => {
+      tip.hidden = !t; if (!t) return;
+      tip.textContent = t.dataset.tip!;
+      tip.style.left = `${Math.min(x + 12, innerWidth - tip.offsetWidth - 8)}px`; tip.style.top = `${Math.max(8, y - tip.offsetHeight - 10)}px`;
+    };
+    document.addEventListener('pointermove', (e) => ukaz((e.target as Element).closest?.<HTMLElement>('[data-tip]') ?? null, e.clientX, e.clientY));
+    box?.addEventListener('focusin', (e) => { const r = (e.target as HTMLElement).getBoundingClientRect(); ukaz(e.target as HTMLElement, r.left, r.top + 20); });
+    box?.addEventListener('focusout', () => { tip.hidden = true; });
+  </script>
+  <style is:global>
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin: 1.2rem 0; }
+    .tile { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.8rem 1rem; }
+    .tile span, .tile small { display: block; color: var(--muted); font-size: 0.88rem; }
+    .tile b { display: block; font-size: 1.7rem; font-weight: 600; line-height: 1.25; }
+    .volby { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; margin-bottom: 0.8rem; }
+    .volby label { display: flex; align-items: center; gap: 0.4rem; }
+    .volby select { font: inherit; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+    .k { width: 0.8rem; height: 0.8rem; border-radius: 3px; } .a { background: #b5541c; } .b { background: #2a78b8; }
+    .graf { position: relative; display: flex; gap: 2px; height: 262px; padding-left: 3rem; align-items: flex-end; }
+    .osa { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--line); font-size: 0.75rem; color: var(--muted); line-height: 1; }
+    .gen { flex: 1; min-width: 0; text-align: center; position: relative; font-size: 0.85rem; line-height: 20px; border-radius: 6px 6px 0 0; }
+    .gen:hover, .gen:focus { background: rgba(138, 90, 43, 0.08); outline: none; }
+    .gen span, .gen small { display: block; height: 21px; } .gen small { font-size: 0.7rem; color: var(--muted); }
+    .dvojice { height: 220px; display: flex; gap: 2px; align-items: flex-end; justify-content: center; }
+    .dvojice i { width: min(20px, 42%); border-radius: 4px 4px 0 0; } .malo { opacity: 0.35; }
+    .teplo { font-variant-numeric: tabular-nums; } .teplo th:not(:first-child), .teplo td:not(:first-child) { text-align: center; }
+    .soucet td { color: var(--muted); border-top: 2px solid var(--line); }
+    .sloupce { display: flex; gap: 2px; align-items: flex-end; height: 180px; } .sloupce div { flex: 1; text-align: center; font-size: 0.75rem; }
+    .sloupce i { display: block; max-width: 24px; margin: 0 auto; background: #b5541c; border-radius: 4px 4px 0 0; border-bottom: 1px solid var(--line); } .sloupce em { font-style: normal; } .sloupce span { color: var(--muted); }
+    .vek { list-style: none; padding: 0; } .vek li { display: flex; align-items: center; gap: 0.5rem; padding: 0.15rem 0; } .vek span { width: var(--jm); flex: none; } .vek li { --jm: 15rem; } .vek i { flex: 0 1 auto; width: calc((100% - var(--jm) - 4.6rem) * var(--v)); min-width: 2px; height: 16px; background: #b5541c; border-radius: 0 4px 4px 0; } .vek b { font-weight: 600; white-space: nowrap; flex: none; }
+    #tip { position: fixed; z-index: 20; background: #2b2620; color: #fff; font-size: 0.85rem; padding: 0.4rem 0.6rem; border-radius: 6px; white-space: pre-line; pointer-events: none; max-width: 20rem; } #tip[hidden] { display: none; }
+    @media (max-width: 560px) { .vek li { --jm: 8.5rem; } .vek span { font-size: 0.85rem; } .gen small { visibility: hidden; } .graf { padding-left: 2.2rem; } }
+  </style>
+</Base>

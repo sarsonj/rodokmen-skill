@@ -1,5 +1,5 @@
 ---
-// Mapa míst, kde žili předci (Leaflet + OpenStreetMap); jedna tečka za (místo, rod).
+// Mapa míst, kde žili předci (Leaflet + OpenStreetMap); jedna tečka za (místo, rod), po přiblížení jednotlivé domy.
 import 'leaflet/dist/leaflet.css';
 import site from '../data/site.json';
 import { lineByK, people, href } from '../lib/data.js';
@@ -9,7 +9,10 @@ const lines = Object.fromEntries(Object.values(lineByK).map((l) => [l.k, { name:
 lines[0] = { name: 'rodiče a prarodiče', color: ROOT_COLOR, slug: null };
 const names = {};
 for (const pl of site.places) for (const l of pl.lines) for (const s of l.people) names[s] = [people[s].name, people[s].years, href.person(s)];
-const payload = JSON.stringify({ places: site.places, lines, names, compact });
+// domy se známou polohou (data/domy.json); obyvatelé podle rodů
+const houses = (site.houses ?? []).map((h) => ({ ...h, lines: Object.entries(Object.groupBy(h.people, (s) => people[s].line ?? 0)) }));
+for (const h of houses) for (const s of h.people) names[s] ??= [people[s].name, people[s].years, href.person(s)];
+const payload = JSON.stringify({ places: site.places, houses, lines, names, compact });
 ---
 <div class="fmap" style={`height:${height}`} data-map={payload}></div>
 {!compact && (
@@ -26,8 +29,25 @@ const payload = JSON.stringify({ places: site.places, lines, names, compact });
   // jména pocházejí z dat (i z importovaného GEDCOM) – do HTML popupu a tooltipu jen jako text
   const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+  // od DUM_ZOOM se místo koleček za obec ukazují domy, od DUM_CISLO i s číslem popisným
+  const DUM_ZOOM = 13, DUM_CISLO = 16;
+  type Dum = { place: string; no: number; lat: number; lon: number; address: string; people: string[]; lines: [string, string[]][] };
+
+  /** Domeček v barvě rodu; společný dům více rodů má barvy vedle sebe. */
+  function domecek(cislo: number, barvy: string[], velky: boolean) {
+    const n = barvy.length;
+    const bg = n > 1
+      ? `linear-gradient(90deg, ${barvy.map((b, i) => `${b} ${(100 * i) / n}% ${(100 * (i + 1)) / n}%`).join(', ')})`
+      : barvy[0];
+    const [w, h] = velky ? [Math.max(30, 16 + 8 * String(cislo).length), 32] : [18, 18];
+    return L.divIcon({
+      className: 'dum', html: `<span style="background:${esc(bg)}">${velky ? esc(cislo) : ''}</span>`,
+      iconSize: [w, h], iconAnchor: [w / 2, h], popupAnchor: [0, -h], tooltipAnchor: [w / 2, -h / 2],
+    });
+  }
+
   for (const el of document.querySelectorAll<HTMLElement>('.fmap')) {
-    const { places, lines, names, compact } = JSON.parse(el.dataset.map!);
+    const { places, houses, lines, names, compact } = JSON.parse(el.dataset.map!);
     // Gesture handling: page scroll stays page scroll. Zoom with Ctrl/⌘ + wheel (or trackpad pinch),
     // on touch devices move the map with two fingers; otherwise show a short hint.
     const touch = window.matchMedia('(pointer: coarse)').matches;
@@ -52,45 +72,86 @@ const payload = JSON.stringify({ places: site.places, lines, names, compact });
       maxZoom: 18,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(map);
-    const groups: Record<string, L.LayerGroup> = {};
-    const bounds: L.LatLngExpression[] = [];
-    for (const pl of places) {
-      const n = pl.lines.length;
-      pl.lines.forEach((ln: { k: number; people: string[] }, i: number) => {
-        const a = (2 * Math.PI * i) / Math.max(n, 1);
-        const d = n > 1 ? 0.006 : 0;
-        const pos: L.LatLngExpression = [pl.lat + d * Math.cos(a), pl.lon + (d * Math.sin(a)) / Math.cos((pl.lat * Math.PI) / 180)];
-        const line = lines[ln.k] ?? lines[0];
-        const count = ln.people.length;
-        const marker = L.circleMarker(pos, {
-          radius: compact ? 5 + Math.sqrt(count) * 1.6 : 7 + Math.sqrt(count) * 2.2,
+    const vypnute = new Set<string>();   // rody vypnuté v legendě
+    const vrstva = L.layerGroup().addTo(map);
+    const osoby = (o: string[]) => o
+      .map((s) => `<a href="${esc(names[s][2])}">${esc(names[s][0])}</a>${names[s][1] ? ` <span class="y">${esc(names[s][1])}</span>` : ''}`)
+      .join('<br>');
+    const rod = (k: string | number) => {
+      const l = lines[k] ?? lines[0];
+      return `<span class="pl" style="--c:${esc(l.color)}">${l.slug ? `<a href="/rod/${esc(l.slug)}/">${esc(l.name)}</a>` : esc(l.name)}</span>`;
+    };
+
+    // kolečko za obec a rod; zblízka jen malé, pro předky, u kterých dům na mapě není
+    const kolecka = places.flatMap((pl: any) => pl.lines.map((ln: { k: number; people: string[] }, i: number) => {
+      const n = pl.lines.length, a = (2 * Math.PI * i) / Math.max(n, 1);
+      const pos = (d: number): L.LatLngExpression =>
+        n > 1 ? [pl.lat + d * Math.cos(a), pl.lon + (d * Math.sin(a)) / Math.cos((pl.lat * Math.PI) / 180)] : [pl.lat, pl.lon];
+      const line = lines[ln.k] ?? lines[0];
+      const uDomu: Dum[] = houses.filter((h: Dum) => h.place === pl.name && h.lines.some(([k]) => k === String(ln.k)));
+      const vDome = new Set(uDomu.flatMap((h) => h.people));
+      const zbytek = ln.people.filter((s) => !vDome.has(s));
+      const znacka = (lide: string[], blizko: boolean) => {
+        const popup = L.DomUtil.create('div');
+        popup.innerHTML = `<strong>${esc(pl.name)}</strong>${pl.years ? ` <span class="y">${esc(pl.years[0])}–${esc(pl.years[1])}</span>` : ''}<br>${rod(ln.k)}<br>` +
+          (blizko && !pl.hypothesis ? '<em>přesný dům na mapě nemáme</em><br>' : '') +
+          (!blizko && uDomu.length ? '<button type="button" class="k-domum">Ukázat domy</button><br>' : '') +
+          (pl.hypothesis ? 'hypotéza – vazba zatím neprokázaná' : osoby(lide));
+        popup.querySelector('.k-domum')?.addEventListener('click', () => {
+          const b = L.latLngBounds(uDomu.map((h) => [h.lat, h.lon]));
+          map.closePopup();
+          map.setView(b.getCenter(), Math.max(DUM_ZOOM, Math.min(17, map.getBoundsZoom(b, false, L.point(40, 40)))));
+        });
+        return L.circleMarker(pos(blizko ? 0.0005 : 0.006), {
+          radius: blizko ? 6 : compact ? 5 + Math.sqrt(lide.length) * 1.6 : 7 + Math.sqrt(lide.length) * 2.2,
           color: '#3b2e22',
           weight: 1,
           fillColor: line.color,
           fillOpacity: pl.hypothesis ? 0.35 : 0.9,
           dashArray: pl.hypothesis ? '3 3' : undefined,
-        });
-        const who = ln.people
-          .map((s) => `<a href="${esc(names[s][2])}">${esc(names[s][0])}</a>${names[s][1] ? ` <span class="y">${esc(names[s][1])}</span>` : ''}`)
-          .join('<br>');
-        const head = line.slug ? `<a href="/rod/${esc(line.slug)}/">${esc(line.name)}</a>` : esc(line.name);
-        marker.bindPopup(
-          `<strong>${esc(pl.name)}</strong>${pl.years ? ` <span class="y">${pl.years[0]}–${pl.years[1]}</span>` : ''}<br>` +
-            `<span class="pl" style="--c:${esc(line.color)}">${head}</span><br>` +
-            (pl.hypothesis ? 'hypotéza – vazba zatím neprokázaná' : who),
-          { maxHeight: 260 }
-        );
-        marker.bindTooltip(`${esc(pl.name)} · ${esc(line.name)}${count ? ` (${count})` : ''}`);
-        (groups[ln.k] ??= L.layerGroup().addTo(map)).addLayer(marker);
-        bounds.push(pos);
-      });
-    }
+        }).bindPopup(popup, { maxHeight: 260 })
+          .bindTooltip(`${esc(pl.name)} · ${esc(line.name)}${lide.length ? ` (${lide.length})` : ''}`);
+      };
+      const daleko = znacka(ln.people, false);
+      // obec bez jediného domu na mapě vypadá zblízka stejně jako zdálky
+      const maDomy = houses.some((h: Dum) => h.place === pl.name);
+      return { k: String(ln.k), pos: pos(0.006), daleko, blizko: !maDomy ? daleko : zbytek.length ? znacka(zbytek, true) : null };
+    }));
+
+    const domy = houses.map((h: Dum) => ({
+      ...h,
+      m: L.marker([h.lat, h.lon], { alt: `${h.place} čp. ${h.no}`, riseOnHover: true })
+        .bindPopup(`<strong>${esc(h.place)} čp. ${esc(h.no)}</strong>${h.address ? `<br><span class="y">dnes ${esc(h.address)}</span>` : ''}<br>` +
+          h.lines.map(([k, o]) => `${rod(k)}<br>${osoby(o)}`).join('<br>'), { maxHeight: 260 })
+        .bindTooltip(`${esc(h.place)} čp. ${esc(h.no)}`),
+    }));
+
+    const stupen = () => (map.getZoom() >= DUM_CISLO ? 2 : map.getZoom() >= DUM_ZOOM ? 1 : 0);
+    let ted = -1;
+    const kresli = () => {
+      ted = stupen();
+      vrstva.clearLayers();
+      for (const c of kolecka) {
+        const m = ted ? c.blizko : c.daleko;
+        if (m && !vypnute.has(c.k)) vrstva.addLayer(m);
+      }
+      if (ted) for (const d of domy) {
+        const videt = d.lines.filter(([k]: [string, string[]]) => !vypnute.has(k));
+        if (!videt.length) continue;
+        d.m.setIcon(domecek(d.no, videt.map(([k]: [string, string[]]) => (lines[k] ?? lines[0]).color), ted === 2));
+        vrstva.addLayer(d.m);
+      }
+    };
+    map.on('zoomend', () => { if (stupen() !== ted) kresli(); });
+
+    const bounds: L.LatLngExpression[] = kolecka.map((c: { pos: L.LatLngExpression }) => c.pos);
     if (bounds.length) map.fitBounds(L.latLngBounds(bounds), { padding: [20, 20], maxZoom: 11 });
     else map.setView([49.8, 15.5], 7);
+    kresli();
     el.parentElement?.querySelectorAll<HTMLInputElement>('.fmap-legend input').forEach((cb) =>
       cb.addEventListener('change', () => {
-        const g = groups[cb.dataset.line!];
-        if (g) cb.checked ? g.addTo(map) : g.remove();
+        cb.checked ? vypnute.delete(cb.dataset.line!) : vypnute.add(cb.dataset.line!);
+        kresli();
       })
     );
   }
@@ -104,6 +165,11 @@ const payload = JSON.stringify({ places: site.places, lines, names, compact });
   .fmap-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.6rem 0; font-size: 0.9rem; }
   .fmap-legend label { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
   .fmap-legend .dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; border: 1px solid #3b2e22; }
+  .dum { filter: drop-shadow(0 0 1px #241a12) drop-shadow(0 0 0.5px #241a12) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)); }
+  .dum:hover { filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 0 1.5px #000); }
+  .dum span { display: grid; place-items: center; width: 100%; height: 100%; box-sizing: border-box; padding-top: 22%;
+    clip-path: polygon(50% 0, 100% 34%, 100% 100%, 0 100%, 0 34%); color: #241a12; font: 700 13px/1 system-ui, sans-serif; }
+  .k-domum { margin: 0.3rem 0; padding: 0.25rem 0.7rem; font: inherit; color: #fff; background: #3b2e22; border: 0; border-radius: 6px; cursor: pointer; }
   .leaflet-popup-content { font-size: 0.85rem; line-height: 1.4; }
   .leaflet-popup-content .y { color: #6e6153; }
   .leaflet-popup-content .pl { border-left: 4px solid var(--c); padding-left: 0.35rem; }

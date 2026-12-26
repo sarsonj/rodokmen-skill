@@ -122,6 +122,14 @@ víc než 50 km od všech ostatních míst projektu (nejspíš jiná obec stejn�
 předků bez obce vypíše v hranatých závorkách slova z faktů, která vypadají jako obec. Když je obec v `mista.json`,
 jen ji výraz `re` nechytí ve skloňovaném tvaru („v Přesece“ × `Přesek`) – uprav výraz (`Přese?[kc]`).
 
+## `domy.json` – domy na mapě
+`{"Holice čp. 112": {"lat": 50.069055, "lon": 15.985163, "adresa": "Komenského 112, 53401 Holice"}}` – poloha domů, které se
+na mapě ukážou po přiblížení. Doplní ji `python3 -I tools/domy.py` z údajů „Obec čp. N“ (obec musí být v `mista.json`)
+a registru adres RÚIAN; po nových údajích ho spusť znovu, ptá se jen na nové domy. Kdo v domě bydlel, se neukládá, bere se
+z faktů. Domy bez polohy nástroj vypíše s důvodem: projdi s rodinou, ve které části obce dům stál, a zadej ji ručně
+(`domy.py poloha "Holice" 112 50.06905,15.98516`). Obce se přečíslovávaly – dnešní dům se stejným číslem nemusí být ten původní.
+Žijící lidi (bez úmrtí a mladší 110 let) mapa u domů neukazuje.
+
 ## `dokumenty.json` – rodinné fotky a dokumenty na webu
 `[{"img": "foto_svatba_1919", "popis": "Svatba Jana a Josefy, Holice 1919.", "osoby": [8, 9]}]` – `popis` je na webu
 vidět jako popisek, vyplň ho (stejně jako `t` u bočních příbuzných).

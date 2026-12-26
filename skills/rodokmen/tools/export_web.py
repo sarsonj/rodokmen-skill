@@ -8,7 +8,7 @@ web/nginx.conf, web/apache.htaccess a web/netlify/edge-functions/brana.js.
 
 Spouští se z web/ příkazem `npm run data` (nebo přímo `python3 -I tools/export_web.py`, na Windows `python -I -X utf8 …`).
 """
-import hashlib, html, json, os, re, shutil, subprocess, sys, unicodedata
+import datetime, hashlib, html, json, os, re, shutil, subprocess, sys, unicodedata
 if sys.argv[1:2] in (["-h"], ["--help"]):   # nápověda místo pádu
     sys.exit(__doc__.strip())
 for _s in (sys.stdout, sys.stderr):   # UTF-8 výstup i na Windows bez -X utf8 (cp1250 neumí třeba „→“)
@@ -140,6 +140,51 @@ def zil_v(text, rx, fary=False):
     """Obec `rx` je ve vlastním textu osoby jinde než za „fara“, „okres“, „u“ (Chlum u Hořic)…
     S `fary` (web.json: mapa_fary) se počítá i obec za „fara“ – místo křtu nebo sňatku."""
     return any(fary and FARA.search(text[:m.start()]) or not MISTO_CIZI.search(text[:m.start()]) for m in rx.finditer(text))
+
+
+# Dům hned za obcí ve faktu: „Holice čp. 112“, „v Holicích, č. 112“ (pravidlo „Obec čp. N“ v reference/data.md)
+DUM = re.compile(r"(?<!\w)č(?:ís)?\.?\s?(?:p\.?)?\s*(\d{1,4})\b(?!\.\s*\d)")
+
+
+def domy_ve_faktu(fakt, vzory):
+    """[(obec, číslo domu)] z jednoho údaje; `vzory` = {obec: zkompilované `re` z mista.json}. Číslo patří obci, která
+    stojí těsně před ním; mezi nimi smí být jen konec jejího jména („v Holic|ích čp. 5“), ne jiné jméno."""
+    out = []
+    for m in DUM.finditer(fakt):
+        pred = [(o.end(), -o.start(), obec) for obec, rx in vzory.items() for o in rx.finditer(fakt[:m.start()])
+                if not MISTO_CIZI.search(fakt[:o.start()])]
+        if not pred:
+            continue
+        konec, zac, obec = max(pred)
+        mezi = fakt[konec:m.start()]
+        cizi = [w for w in re.findall(r"[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]\w*", mezi) if w[:4].lower() not in obec.lower()]
+        if len(mezi) <= 40 and not cizi and not re.search(r"[;()\d]", mezi):
+            out.append((obec, int(m.group(1))))
+    return out
+
+
+def mozna_zije(p):
+    """Bez doloženého úmrtí a narozen před méně než 110 lety (nebo nevíme kdy) – bydliště na mapu nepatří."""
+    y = p.get("y") or ""
+    if "†" in y or re.search(r"–\D*\d{4}", y) or any(f.lstrip().startswith("†") for f in p.get("f", [])):
+        return False
+    roky = re.findall(r"\d{4}", y + " " + " ".join(p.get("f", [])))
+    return not roky or int(min(roky)) > datetime.date.today().year - 110
+
+
+def domy_osob(P, mista):
+    """{(obec, číslo domu): [čísla osob]} z údajů předků; jen obce se souřadnicemi, bez hypotéz a bez žijících."""
+    vzory = {n: re.compile(e.get("re") or re.escape(n)) for n, e in mista.items() if "lat" in e and not e.get("hypoteza")}
+    out = {}
+    for k, p in sorted(P.items()):
+        if mozna_zije(p):
+            continue
+        muz = p.get("sex", "M") == "M" if k == 1 else k % 2 == 0
+        for f in p.get("f", []):
+            for dum in domy_ve_faktu(vlastni_text([f], muz), vzory):
+                if k not in out.setdefault(dum, []):
+                    out[dum].append(k)
+    return out
 
 
 def gen(k):
@@ -417,6 +462,17 @@ def main():
         places.append(dict(name=name, lat=e["lat"], lon=e["lon"], lines=[dict(k=k, people=v) for k, v in sorted(byline.items())],
                            years=[min(yrs), max(yrs)] if yrs else None, hypothesis=bool(e.get("hypoteza"))))
 
+    # Domy se známou polohou (data/domy.json, dohledá tools/domy.py): na mapě se ukážou po přiblížení
+    houses, bez_polohy, domy = [], 0, jload("domy.json", {})
+    for (obec, cislo), kdo in sorted(domy_osob(P, jload("mista.json", {})).items()):
+        d = domy.get(f"{obec} čp. {cislo}")
+        bez_polohy += d is None
+        kdo = list(dict.fromkeys(slugs[k] for k in kdo if k in slugs))
+        if d and "lat" in d and kdo:
+            houses.append(dict(place=obec, no=cislo, lat=d["lat"], lon=d["lon"], address=d.get("adresa", ""), people=kdo))
+    if bez_polohy:
+        print(f"Domů, které na mapě ještě nejsou: {bez_polohy} – polohu dohledá python3 -I tools/domy.py")
+
     known = [p for p in people.values() if p["k"] > 1]
     stats = dict(ancestors=len(known), documented=sum(p["st"] == "doc" for p in known), records=len(records),
                  generations=max(p["gen"] for p in people.values()) + 1)
@@ -429,7 +485,7 @@ def main():
     has_story = os.path.exists(os.path.join(DATA, "pribeh.md"))
     public_cfg = {k: v for k, v in cfg.items() if k != "prihlaseni"}
     public_cfg["maPribeh"] = has_story
-    site = dict(config=public_cfg, places=places, root=slugs[1], aliases={a: slugs[a] for a in SAME}, people=people,
+    site = dict(config=public_cfg, places=places, houses=houses, root=slugs[1], aliases={a: slugs[a] for a in SAME}, people=people,
                 families=families, records=records, lines=lines,
                 issues=[dict(title=i, text="") if isinstance(i, str) else dict(title=i[0], text=i[1]) for i in ISSUES
                         if isinstance(i, str) or (isinstance(i, (tuple, list)) and len(i) == 2)],   # jiné hlásí kontrola.py
