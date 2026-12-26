@@ -231,3 +231,50 @@ main.full { max-width: none; padding: 0; }
 .card-link::after { content: '→'; position: absolute; top: 0.7rem; right: 0.9rem; font-size: 1.15rem; color: var(--accent); opacity: 0.55; transition: opacity 0.15s, transform 0.15s; }
 .card-link:hover::after { opacity: 1; transform: translateX(3px); }
 .card-link h3 { padding-right: 1.4rem; }
+
+/* Důkazy: plátno s kartami (graf.astro) */
+.graf-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; padding: 0.5rem 1rem; border-bottom: 1px solid var(--line); background: var(--paper); }
+.graf-top strong { font: 1.15rem var(--serif); color: #3b2e22; }
+.graf-lines { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.graf-lines button, .graf-zoom button, .graf-left button { font: inherit; font-size: 0.88rem; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 0.2rem 0.6rem; cursor: pointer; color: var(--ink); }
+.graf-lines button[aria-pressed='true'] { background: var(--accent-soft); border-color: #cdbfa8; }
+.graf-lines .dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.3rem; }
+.graf-body { display: flex; height: calc(100vh - 110px); }
+.graf-left { width: 210px; flex: none; overflow-y: auto; border-right: 1px solid var(--line); background: var(--paper); padding: 0.5rem; font-size: 0.9rem; }
+.graf-left summary { font-weight: 600; cursor: pointer; padding: 0.2rem 0.3rem; }
+.graf-left ul { list-style: none; margin: 0.3rem 0 0; padding: 0; }
+.graf-left li { margin: 0.2rem 0; }
+.graf-left li[hidden] { display: none; }
+.graf-left button { border: 0; background: none; padding: 0.1rem 0.2rem; text-align: left; color: var(--accent); }
+.graf-stage { position: relative; flex: 1; overflow: hidden; touch-action: none; cursor: grab; background: #fdf6f4; background-image: radial-gradient(circle, #ecd9d6 1px, transparent 1px); background-size: 24px 24px; }
+.graf-stage.grabbing { cursor: grabbing; }
+.graf-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.graf-wires { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.graf-wires g path { fill: none; stroke: #7a1f24; stroke-width: 1.2; }
+.graf-wires g.w-par path { stroke: #9b948a; stroke-width: 0.8; }
+.graf-wires g.w-doc path { stroke-linecap: round; }
+.graf-wires text { font: 12px var(--sans); fill: #7a1f24; paint-order: stroke; stroke: #fdf6f4; stroke-width: 3px; }
+.gc { position: absolute; width: 300px; background: #fff; border: 1px solid #e6d3cf; border-radius: 6px; box-shadow: 0 1px 3px rgba(43, 38, 32, 0.08); cursor: default; }
+.gc[hidden] { display: none; }
+.gc .gc-title { display: block; width: 100%; font: 0.78rem var(--sans); color: #8a8278; text-align: left; background: none; border: 0; padding: 0 0 0.3rem; cursor: pointer; }
+.gc .gc-title:hover, .gc .gc-title:focus-visible { color: #4a4238; }
+.gc img { display: block; width: 100%; height: auto; border-radius: 4px; cursor: zoom-in; }
+.gc-body { padding: 0.5rem 0.65rem 0.6rem; font-size: 0.86rem; line-height: 1.4; }
+.gc-body p { margin: 0.2rem 0; }
+.gc-person .gc-body { padding-top: 0.6rem; }
+.gc-years { color: var(--muted); }
+.gc-st { display: inline-block; font-size: 0.78rem; padding: 0 0.45rem; border-radius: 999px; }
+.gc-date { font-weight: 600; }
+.gc-why { color: var(--muted); font-style: italic; }
+.gc-statement { background: #fffdf8; }
+.gc-statement .gc-body { font-family: var(--serif); }
+.gc.is-rejected { background: #f1efec; border-color: #d6d1ca; color: #7b746b; }
+.gc details summary { cursor: pointer; color: var(--accent); font-size: 0.82rem; margin-top: 0.3rem; }
+.gc details .tr-orig, .gc details .tr-cs { white-space: pre-line; font-size: 0.82rem; margin: 0.3rem 0; }
+.graf-zoom { position: absolute; left: 0.75rem; bottom: 0.75rem; display: flex; align-items: center; gap: 0.3rem; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 0.25rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1); }
+.graf-zoom [data-pct] { min-width: 3.6rem; text-align: center; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .graf-body { flex-direction: column; height: calc(100vh - 150px); }
+  .graf-left { width: auto; max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--line); }
+  .graf-stage { flex: 1; min-height: 0; }
+}

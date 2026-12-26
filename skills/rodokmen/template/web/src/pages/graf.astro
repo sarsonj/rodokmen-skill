@@ -1,0 +1,336 @@
+---
+// Důkazy: plátno s kartami osob a dokumentů; čáry vedou od osoby k dokladu a od dokladu ke starším předkům.
+import Base from '../layouts/Base.astro';
+import graf from '../data/graf.json';
+import { lineByK } from '../lib/data.js';
+
+const STATUS = { doc: 'doloženo', prob: 'pravděpodobné', fam: 'podle rodiny', mh: 'hypotéza' };
+// odkazy z dat jen http(s) nebo lokální cesta (žádné javascript: apod.)
+const safe = (u) => (u && /^(https?:\/\/|\/)/.test(u) ? u : undefined);
+const personById = Object.fromEntries(graf.persons.map((p) => [p.id, p]));
+const lineNumbers = [...new Set(graf.persons.map((p) => p.line).filter((v) => v != null))].sort((a, b) => a - b);
+// data pro layout v prohlížeči (bez textů; ty jsou v HTML)
+const layoutData = JSON.stringify({
+  persons: graf.persons.map((p) => ({ id: p.id, gen: p.gen, line: p.line, father: p.father, mother: p.mother })),
+  docs: graf.docs.map((d) => ({ id: d.id, rejected: !!d.rejected })),
+  edges: graf.edges,
+}).replace(/</g, '\\u003c');
+---
+<Base title="Důkazy" full>
+  <div class="graf-top">
+    <strong>Důkazy</strong>
+    <span class="small muted">Rod:</span>
+    <div class="graf-lines">
+      <button type="button" data-line="all" aria-pressed="true">Vše</button>
+      {lineNumbers.map((n) => (
+        <button type="button" data-line={String(n)} aria-pressed="false">
+          {lineByK[n]?.color && <span class="dot" style={`background:${lineByK[n].color}`} />}
+          {lineByK[n]?.name ?? `Rod ${n}`}
+        </button>
+      ))}
+    </div>
+  </div>
+  <div class="graf-body">
+    <details class="graf-left" open>
+      <summary>Osoby</summary>
+      <ul>
+        {graf.persons.map((p) => (
+          <li data-id={p.id}><button type="button" data-fly={p.id}>{p.name}</button> <span class="small muted">{p.years}</span></li>
+        ))}
+      </ul>
+    </details>
+    <div class="graf-stage">
+      <div class="graf-world">
+        <svg class="graf-wires" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="graf-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#7a1f24" />
+            </marker>
+          </defs>
+        </svg>
+        {graf.persons.map((p) => (
+          <article class="gc gc-person" data-id={p.id} data-line={p.line ?? ''}>
+            <button class="gc-title" type="button" data-fly={p.id}>{p.name}</button>
+            <div class="gc-body">
+              <p class="gc-years">{p.years}</p>
+              <p class={`gc-st st-${p.st}`}>{STATUS[p.st] ?? 'neověřeno'}</p>
+            </div>
+          </article>
+        ))}
+        {graf.docs.map((d) => {
+          const title = d.title || (d.kind === 'statement' ? 'Od rodiny' : '');
+          const hasDetail = d.orig || d.cs || safe(d.url) || safe(d.file);
+          return (
+            <article class={`gc gc-doc gc-${d.kind}${d.rejected ? ' is-rejected' : ''}`} data-id={d.id}>
+              {title && <button class="gc-title" type="button" data-fly={d.id}>{title}</button>}
+              {safe(d.img) && (
+                <img src={safe(d.img)} data-full={safe(d.full)} alt="" data-fly={d.id} loading="lazy" draggable="false"
+                  width={d.w || undefined} height={d.h || undefined}
+                  style={d.w && d.h ? `aspect-ratio:${d.w} / ${d.h}` : undefined} />
+              )}
+              <div class="gc-body">
+                {d.date && <p class="gc-date">{d.date}</p>}
+                {d.text && <p class="gc-text">{d.text}</p>}
+                {d.rejected && d.why && <p class="gc-why">Vyřazeno: {d.why}</p>}
+                {hasDetail && (
+                  <details>
+                    <summary>Přepis a odkazy</summary>
+                    {d.orig && <p class="tr-orig">{d.orig}</p>}
+                    {d.cs && <p class="tr-cs">{d.cs}</p>}
+                    {safe(d.url) && <p class="small"><a href={safe(d.url)}>Zdroj</a></p>}
+                    {safe(d.file) && <p class="small"><a href={safe(d.file)}>Soubor</a></p>}
+                  </details>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      <div class="graf-zoom">
+        <button type="button" data-zoom="out" aria-label="Oddálit">−</button>
+        <span data-pct>100 %</span>
+        <button type="button" data-zoom="in" aria-label="Přiblížit">+</button>
+        <button type="button" data-zoom="all">Vše</button>
+      </div>
+    </div>
+  </div>
+  <script id="graf-data" type="application/json" is:inline set:html={layoutData}></script>
+
+  <script>
+    const G = JSON.parse(document.getElementById('graf-data')!.textContent!);
+    const CARDW = 300, COLW = 440, ROW = 250, GAP = 28, PAD = 60, S_MIN = 0.05, S_MAX = 4;
+    const NS = 'http://www.w3.org/2000/svg';
+    const stage = document.querySelector<HTMLElement>('.graf-stage')!;
+    const world = stage.querySelector<HTMLElement>('.graf-world')!;
+    const wires = world.querySelector<SVGSVGElement>('.graf-wires')!;
+    const pct = stage.querySelector<HTMLElement>('[data-pct]')!;
+    const cards = new Map([...world.querySelectorAll<HTMLElement>('.gc')].map((el) => [el.dataset.id!, el]));
+    const byId = new Map<string, any>(G.persons.map((p: any) => [p.id, p]));
+    const docPeople = new Map<string, string[]>();
+    for (const e of G.edges) if (byId.has(e.p)) docPeople.set(e.d, [...(docPeople.get(e.d) ?? []), e.p]);
+
+    // Výška karet se měří jednou: obrázky mají poměr stran z w/h, takže se po načtení nemění.
+    const heights = new Map([...cards].map(([id, el]) => [id, el.offsetHeight]));
+    // otevřený <details> v kartě změní její výšku: změřit znovu a srovnat karty pod ní
+    world.addEventListener('toggle', (e) => {
+      const card = (e.target as HTMLElement).closest<HTMLElement>('.gc');
+      if (!card) return;
+      heights.set(card.dataset.id!, card.offsetHeight);
+      layout();
+    }, true);
+
+    // Pozice osob: list stromu = listy v pořadí otec, matka; rodič leží mezi svými rodiči.
+    const slot = new Map<string, number>();
+    let leaf = 0;
+    const place = (id: string, seen = new Set<string>()): number | undefined => {
+      if (slot.has(id)) return slot.get(id);
+      const p = byId.get(id);
+      if (!p || seen.has(id)) return undefined;
+      seen.add(id);
+      const up = [p.father, p.mother].map((f) => (f ? place(f, seen) : undefined)).filter((v): v is number => v !== undefined);
+      const s = up.length ? up.reduce((a, b) => a + b, 0) / up.length : leaf++;
+      slot.set(id, s);
+      return s;
+    };
+    G.persons.forEach((p: any) => place(p.id));
+
+    // Sloupce: osoba generace g v sloupci 2g; doklad v 2g+1 (g = nejmladší generace jeho osob); bez osob úplně vpravo.
+    const colOf = new Map<string, number>();
+    for (const p of G.persons) colOf.set(p.id, 2 * p.gen);
+    for (const d of G.docs) {
+      const gens = (docPeople.get(d.id) ?? []).map((id) => byId.get(id)?.gen).filter((g) => g != null);
+      if (gens.length) colOf.set(d.id, 2 * Math.min(...gens) + 1);
+    }
+    const lastCol = Math.max(...colOf.values()) + 1;
+    for (const d of G.docs) if (!colOf.has(d.id)) colOf.set(d.id, lastCol);
+    const targetY = (id: string) => {
+      const ps = slot.has(id) ? [id] : docPeople.get(id) ?? [];
+      const ys = ps.map((p) => (slot.get(p) ?? 0) * ROW);
+      return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : 0;
+    };
+
+    // Aktivní rod (null = vše). Osoba bez rodu (rodiče, prarodiče) je vidět vždy.
+    let active: string | null = null;
+    const personShown = (p: any) => !active || p.line == null || String(p.line) === active;
+    const docShown = (d: any) => !active || d.rejected || (docPeople.get(d.id) ?? []).some((id) => personShown(byId.get(id)));
+    let shown = new Set<string>();
+
+    const layout = () => {
+      shown = new Set([...G.persons.filter(personShown).map((p: any) => p.id), ...G.docs.filter(docShown).map((d: any) => d.id)]);
+      const perCol = new Map<number, string[]>();
+      for (const id of shown) perCol.set(colOf.get(id)!, [...(perCol.get(colOf.get(id)!) ?? []), id]);
+      let W = 0, H = 0;
+      for (const [col, ids] of perCol) {
+        ids.sort((a, b) => targetY(a) - targetY(b));
+        let bottom = -Infinity;
+        for (const id of ids) {
+          const y = Math.max(targetY(id) + PAD, bottom + GAP);
+          const x = PAD + col * COLW;
+          const el = cards.get(id)!;
+          el.style.left = `${x}px`;
+          el.style.top = `${y}px`;
+          bottom = y + heights.get(id)!;
+          W = Math.max(W, x + CARDW);
+          H = Math.max(H, bottom);
+        }
+      }
+      for (const [id, el] of cards) el.hidden = !shown.has(id);
+      for (const li of document.querySelectorAll<HTMLElement>('.graf-left li')) li.hidden = !shown.has(li.dataset.id!);
+      world.style.width = `${W + PAD}px`;
+      world.style.height = `${H + PAD}px`;
+      wires.setAttribute('width', String(W + PAD));
+      wires.setAttribute('height', String(H + PAD));
+      drawWires();
+    };
+
+    // Čáry: tenká šedá mezi rodiči, tmavě červená s hrotem mezi osobou a dokladem. Levá karta → pravá karta.
+    const pos = (id: string) => {
+      const el = cards.get(id)!;
+      return { x: parseFloat(el.style.left), y: parseFloat(el.style.top), w: CARDW, h: heights.get(id)! };
+    };
+    const curve = (a: string, b: string) => {
+      let L = pos(a), R = pos(b);
+      if (L.x > R.x) [L, R] = [R, L];
+      const x1 = L.x + L.w, y1 = L.y + L.h / 2, x2 = R.x, y2 = R.y + R.h / 2, m = (x2 - x1) / 2;
+      return { d: `M${x1},${y1} C${x1 + m},${y1} ${x2 - m},${y2} ${x2},${y2}`, mid: [(x1 + x2) / 2, (y1 + y2) / 2] };
+    };
+    const svg = (tag: string, attrs: Record<string, string>) => {
+      const n = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      return n;
+    };
+    const drawWires = () => {
+      wires.querySelectorAll('g').forEach((g) => g.remove());
+      const add = (cls: string, a: string, b: string, sure: boolean, arrow: boolean) => {
+        const { d, mid } = curve(a, b);
+        const g = svg('g', { class: cls });
+        g.appendChild(svg('path', { d, fill: 'none', ...(sure ? {} : { 'stroke-dasharray': '6 5' }), ...(arrow ? { 'marker-end': 'url(#graf-arrow)' } : {}) }));
+        if (!sure && arrow) {
+          const t = svg('text', { x: String(mid[0]), y: String(mid[1] - 6), 'text-anchor': 'middle' });
+          t.textContent = 'pravděpodobné';
+          g.appendChild(t);
+        }
+        wires.appendChild(g);
+      };
+      for (const p of G.persons) {
+        for (const f of [p.father, p.mother]) if (f && shown.has(p.id) && shown.has(f)) add('w-par', p.id, f, true, false);
+      }
+      for (const e of G.edges) if (shown.has(e.p) && shown.has(e.d)) add('w-doc', e.p, e.d, e.sure, true);
+    };
+
+    // Pohled: měřítko a posun světa v px ve stage.
+    let s = 1, tx = 40, ty = 40, hiRes = false, suppressClick = false, dragging = false;
+    const apply = (anim = false) => {
+      world.style.transition = anim ? 'transform .6s ease' : '';
+      world.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+      pct.textContent = `${Math.round(s * 100)} %`;
+      const hi = s > 1;
+      if (hi !== hiRes) {
+        hiRes = hi;
+        for (const img of world.querySelectorAll<HTMLImageElement>('img[data-full]')) img.src = hi ? img.dataset.full! : img.dataset.src!;
+      }
+    };
+    // při oddálení se vrací náhled: původní src je uložen v data-src
+    world.querySelectorAll<HTMLImageElement>('img[data-full]').forEach((img) => { img.dataset.src = img.getAttribute('src')!; });
+    const zoomTo = (ns: number, cx: number, cy: number) => {
+      const n = Math.min(S_MAX, Math.max(S_MIN, ns));
+      tx = cx - (cx - tx) * (n / s);
+      ty = cy - (cy - ty) * (n / s);
+      s = n;
+      apply();
+    };
+    const center = () => { const r = stage.getBoundingClientRect(); return { cx: r.width / 2, cy: r.height / 2 }; };
+    const fitAll = () => {
+      const r = stage.getBoundingClientRect();
+      const ps = [...shown].map(pos);
+      const x0 = Math.min(...ps.map((p) => p.x)), y0 = Math.min(...ps.map((p) => p.y));
+      const x1 = Math.max(...ps.map((p) => p.x + p.w)), y1 = Math.max(...ps.map((p) => p.y + p.h));
+      s = Math.min(S_MAX, Math.max(S_MIN, Math.min(r.width / (x1 - x0 + 2 * PAD), r.height / (y1 - y0 + 2 * PAD))));
+      tx = (r.width - (x1 - x0) * s) / 2 - x0 * s;
+      ty = (r.height - (y1 - y0) * s) / 2 - y0 * s;
+      apply(true);
+    };
+    const flyTo = (id: string) => {
+      if (!shown.has(id)) return;
+      const p = pos(id), r = stage.getBoundingClientRect();
+      s = 1;
+      tx = r.width / 2 - (p.x + p.w / 2);
+      ty = r.height / 2 - (p.y + p.h / 2);
+      apply(true);
+    };
+
+    // Ovládání: kolečko posouvá, ctrl/⌘ + kolečko a štípnutí přibližují u kurzoru, tažení posouvá.
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const r = stage.getBoundingClientRect();
+      const cx = e.clientX - r.left, cy = e.clientY - r.top;
+      if (e.ctrlKey || e.metaKey) zoomTo(s * Math.exp(-e.deltaY * 0.01), cx, cy);
+      else { tx -= e.deltaX; ty -= e.deltaY; apply(); }
+    }, { passive: false });
+
+    const ptrs = new Map<number, { x: number; y: number }>();
+    let lastDist = 0, lastMid = { x: 0, y: 0 }, downAt = { x: 0, y: 0 };
+    const rel = (e: PointerEvent) => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    stage.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement).closest('.graf-zoom')) return;
+      ptrs.set(e.pointerId, rel(e));
+      downAt = rel(e);
+      dragging = false;
+      suppressClick = false;
+      stage.classList.add('grabbing');
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!ptrs.has(e.pointerId)) return;
+      const prev = ptrs.get(e.pointerId)!, cur = rel(e);
+      ptrs.set(e.pointerId, cur);
+      if (ptrs.size === 1) {
+        if (Math.hypot(cur.x - downAt.x, cur.y - downAt.y) > 4) dragging = true;   // 4 px: drobný třes není tah
+        tx += cur.x - prev.x; ty += cur.y - prev.y; apply();
+      } else if (ptrs.size >= 2) {
+        const [a, b] = [...ptrs.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        if (lastDist) { tx += mid.x - lastMid.x; ty += mid.y - lastMid.y; zoomTo(s * d / lastDist, mid.x, mid.y); }
+        lastDist = d; lastMid = mid; dragging = true;
+      }
+    });
+    const release = (e: PointerEvent) => {
+      if (!ptrs.delete(e.pointerId)) return;
+      lastDist = 0;
+      if (ptrs.size === 0) {
+        stage.classList.remove('grabbing'); suppressClick = dragging;
+        setTimeout(() => { suppressClick = false; });   // klik (je-li) přijde dřív než timer; bez kliku (puštěno mimo stage) se příznak přesto shodí
+      }
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    // po tažení nesmí klik spustit kartu pod kurzorem
+    stage.addEventListener('click', (e) => {
+      if (!suppressClick) return;
+      e.preventDefault(); e.stopPropagation();
+    }, true);
+
+    document.addEventListener('click', (e) => {
+      const fly = (e.target as HTMLElement).closest<HTMLElement>('[data-fly]');
+      if (fly && !suppressClick) flyTo(fly.dataset.fly!);
+    });
+    stage.querySelector('.graf-zoom')!.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('button');
+      if (!b) return;
+      const { cx, cy } = center();
+      if (b.dataset.zoom === 'in') zoomTo(s * 1.25, cx, cy);
+      else if (b.dataset.zoom === 'out') zoomTo(s / 1.25, cx, cy);
+      else fitAll();
+    });
+    document.querySelectorAll<HTMLButtonElement>('.graf-lines button').forEach((b) => b.addEventListener('click', () => {
+      active = b.dataset.line === 'all' ? null : b.dataset.line!;
+      document.querySelectorAll('.graf-lines button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      layout();
+      fitAll();
+    }));
+    const left = document.querySelector<HTMLDetailsElement>('.graf-left')!;
+    left.open = matchMedia('(min-width: 760px)').matches;
+
+    layout();
+    fitAll();
+  </script>
+</Base>

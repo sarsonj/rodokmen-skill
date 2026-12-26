@@ -3,12 +3,13 @@
 
 Čte data/osoby.py, data/zaznamy.json, data/svazky.json, data/prepisy.json, data/zvyrazneni.json,
 data/mista.json, data/web.json, data/dokumenty.json a markdownové poznámky. Zapisuje
-web/src/data/site.json, web/src/generated/*, web/public/{img,zdroje}, web/public/prihlaseni.html,
+web/src/data/site.json, web/src/data/graf.json, web/src/generated/*, web/public/{img,zdroje,graf}, web/public/prihlaseni.html,
 web/nginx.conf, web/apache.htaccess a web/netlify/edge-functions/brana.js.
 
 Spouští se z web/ příkazem `npm run data` (nebo přímo `python3 -I tools/export_web.py`, na Windows `python -I -X utf8 …`).
 """
-import hashlib, html, json, os, re, shutil, subprocess, sys, unicodedata
+import datetime, hashlib, html, json, os, re, shutil, subprocess, sys, unicodedata
+from html.parser import HTMLParser
 if sys.argv[1:2] in (["-h"], ["--help"]):   # nápověda místo pádu
     sys.exit(__doc__.strip())
 for _s in (sys.stdout, sys.stderr):   # UTF-8 výstup i na Windows bez -X utf8 (cp1250 neumí třeba „→“)
@@ -270,6 +271,189 @@ def cloudflare_files(cfg, digest):
           + json.dumps(wrangler, ensure_ascii=False, indent=2) + "\n")
 
 
+# Stránka Důkazy (web/src/pages/graf.astro): osoby, dokumenty a vazby mezi nimi → web/src/data/graf.json.
+GRAF_SLOZKY = ("zdroje", "vyrezy", "stopy", os.path.join("pracovni", "dk2"))   # jen odsud smí export číst soubory
+GRAF_CESTA = re.compile(r"(?<![\w./-])((?:zdroje|vyrezy|stopy|pracovni/dk2)/[^\s,;()\[\]\"'<>`]+)")
+GRAF_TEXT = 2000   # víc textu souboru na web nejde (ponechá se začátek)
+
+
+class _Text(HTMLParser):
+    """Viditelný text HTML bez skriptů a stylů."""
+    def __init__(self):
+        super().__init__()
+        self.parts, self.skip = [], 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style"):
+            self.skip += 1
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style") and self.skip:
+            self.skip -= 1
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.parts.append(data)
+
+
+def graf_cesta(rel):
+    """Skutečná cesta k souboru z poznámky nebo ze seznamu zdroje, jen když leží v povolené složce; jinak None."""
+    cil = os.path.realpath(os.path.join(ROOT, rel))
+    if any(cil.startswith(os.path.realpath(os.path.join(ROOT, s)) + os.sep) for s in GRAF_SLOZKY):
+        return cil
+    return None
+
+
+def graf_doc(**kw):
+    """Jeden dokument pro graf.json; pole, která chybí, jsou prázdná nebo null."""
+    doc = dict(kind="", title="", date="", text="", img=None, full=None, w=None, h=None, orig="", cs="", url="",
+               file=None, rejected=False, why="")
+    doc.update(kw)
+    return doc
+
+
+def graf_rozmery(path):
+    """Rozměry obrázku pro poměr stran; bez ImageMagicku prázdné, prohlížeč si je zjistí sám."""
+    return size(path) if magick_bin() else (None, None)
+
+
+def graf_soubor(rel, cil, kopie):
+    """Dokument ze souboru: obrázek a PDF se zkopírují do `kopie` (web/public/graf), text se vloží přímo do dat."""
+    doc = graf_doc(kind="file", title=os.path.basename(rel))
+    if not os.path.isfile(cil):
+        doc["why"] = "soubor chybí"
+        return doc
+    ext = os.path.splitext(cil)[1].lower()
+    if ext in (".jpg", ".jpeg", ".png", ".pdf"):
+        name = hashlib.sha1(rel.encode("utf-8")).hexdigest()[:16] + ext   # název bez cesty: nic z projektu na webu
+        shutil.copy2(cil, os.path.join(kopie, name))
+        if ext == ".pdf":
+            doc["file"] = "/graf/" + name
+        else:
+            doc["img"] = "/graf/" + name
+            doc["w"], doc["h"] = graf_rozmery(cil)
+    elif ext in (".html", ".htm"):   # HTML se na web nepouští, jen jeho viditelný text
+        parser = _Text()
+        parser.feed(open(cil, encoding="utf-8", errors="replace").read())
+        doc["text"] = " ".join(" ".join(parser.parts).split())[:GRAF_TEXT]
+    elif ext in (".txt", ".json", ".xml"):
+        doc["text"] = open(cil, encoding="utf-8", errors="replace").read()[:GRAF_TEXT]
+    else:
+        doc["why"] = "nepodporovaný typ souboru"
+    return doc
+
+
+def zije(p):
+    """Žijící (jako is_protected v ged_export.py): poznámka obsahuje „Žijící“, nebo bez roku a údaj od rodiny, nebo narozen v posledních 100 letech a bez úmrtí. Na webu jen jméno a roky."""
+    y = (p.get("y") or "").strip()
+    if "žijící" in (p.get("note") or "").lower():
+        return True
+    ys = re.findall(r"\d{4}", y)
+    if not ys:
+        return p.get("st") == "fam"
+    return not re.search(r"[–-]|†", y) and datetime.date.today().year - int(ys[0]) < 100
+
+
+def graf_export(people, SIDE, P, SAME, records, docs_cfg, line_of):
+    """Osoby, dokumenty a vazby pro stránku Důkazy. Soubory dokumentů se kopírují do web/public/graf."""
+    by_k = {p["k"]: p for p in people.values()}
+    zivi = {k for k, p in by_k.items() if zije(p)}
+    rec = {r["key"]: r for r in records}
+    kopie = os.path.join(WEB, "public", "graf")
+    shutil.rmtree(kopie, ignore_errors=True)
+    os.makedirs(kopie)
+
+    def pid(k):
+        k = SAME.get(k, k)
+        return f"p{k}" if k in by_k else None
+
+    persons = []
+    for k, p in by_k.items():
+        z = k in zivi   # žijící: jen jméno a roky, bez stavu, odkazu a poznámky
+        persons.append(dict(id=f"p{k}", name=p["name"], years=p["years"], st="" if z else p["st"], gen=p["gen"],
+                            line=p["line"], slug=None if z else p["slug"], father=pid(2 * k), mother=pid(2 * k + 1),
+                            side=False))
+    for i, s in enumerate(SIDE):
+        if s["k"] not in zivi:   # příbuzní živého předka se nevydávají
+            persons.append(dict(id=f"s{i}", name=s["n"], years="", st="", gen=gen(s["k"]), line=line_of(s["k"]),
+                                slug=None, father=None, mother=None, side=True))
+
+    docs, hrany = {}, {}
+
+    def hrana(p, d, sure=False):
+        hrany[(p, d)] = hrany.get((p, d), False) or sure
+
+    # zápis, který cítí jen žijící, se nevydává; zápis bez odkazu na osobu zůstává
+    zive = {key for k in zivi if k in by_k for key in by_k[k]["records"]}
+    zive |= {key for s in SIDE if s["k"] in zivi for key in s.get("r", [])}
+    verejne = {key for k, p in by_k.items() if k not in zivi for key in p["records"]}
+    verejne |= {key for s in SIDE if s["k"] not in zivi for key in s.get("r", [])}
+    for key, r in rec.items():
+        if key in zive and key not in verejne:
+            continue
+        w, h = graf_rozmery(os.path.join(VYREZY, key + ".jpg")) if r["img"] else (None, None)
+        docs[f"r:{key}"] = graf_doc(kind="record", title=r["title"], date=r["date"], text=r["summary"],
+                                    img=f"/img/{key}.jpg" if r["img"] else None,
+                                    full=f"/zdroje/{key}.jpg" if r["full"] else None, w=w, h=h,
+                                    orig=r["orig"], cs=r["cs"], url=r["url"])
+    for k, p in by_k.items():
+        if k not in zivi:
+            for key in p["records"]:
+                if key in rec:
+                    hrana(f"p{k}", f"r:{key}", p["st"] == "doc")
+    for i, s in enumerate(SIDE):
+        if s["k"] not in zivi:
+            for key in s.get("r", []):
+                if key in rec:
+                    hrana(f"s{i}", f"r:{key}")
+
+    for d in docs_cfg:   # rodinné fotky (dokumenty.json), jen když na nich není jen živý člověk
+        img = d["img"]
+        kdo = list(dict.fromkeys(SAME.get(k, k) for k in d.get("osoby", []) if SAME.get(k, k) in by_k))
+        if not os.path.exists(os.path.join(VYREZY, img + ".jpg")) or (kdo and all(k in zivi for k in kdo)):
+            continue
+        w, h = graf_rozmery(os.path.join(VYREZY, img + ".jpg"))
+        docs[f"d:{img}"] = graf_doc(kind="photo", title=d.get("popis", ""), img=f"/img/{img}.jpg", w=w, h=h)
+        for k in kdo:
+            if k not in zivi:
+                hrana(f"p{k}", f"d:{img}")
+
+    for k, p in by_k.items():   # soubory z poznámky a ze seznamu „zdroje“
+        if k in zivi:
+            continue
+        cesty = [m.group(1).rstrip(".:") for m in GRAF_CESTA.finditer(p["note"])] + P.get(k, {}).get("zdroje", [])
+        for rel in dict.fromkeys(cesty):
+            if "*" in rel:   # zástupný znak v poznámce (vzor_*), není to soubor
+                continue
+            cil = graf_cesta(rel)
+            if cil is None:
+                print(f"POZOR: osoba {k} cituje {rel} mimo povolené složky (zdroje/, vyrezy/, stopy/, pracovni/dk2/) – vynechávám")
+                continue
+            if f"f:{rel}" not in docs:
+                docs[f"f:{rel}"] = graf_soubor(rel, cil, kopie)
+            hrana(f"p{k}", f"f:{rel}")
+
+    for k, p in by_k.items():   # shrnutí rodiny (údaj od rodiny), jen u nežijících
+        text = strip_comments(p["note"]).strip()
+        if k not in zivi and p["st"] == "fam" and text:
+            docs[f"n:{k}"] = graf_doc(kind="statement", title=p["name"], text=text)
+            hrana(f"p{k}", f"n:{k}")
+
+    for k in by_k:   # slepé cesty: „cesta nebo klíč zápisu: důvod“, nebo jen důvod
+        if k in zivi:
+            continue
+        for i, polozka in enumerate(P.get(k, {}).get("slepe", [])):
+            ref, sep, duvod = polozka.partition(": ")
+            if not sep or not (ref in rec or re.match(r"(zdroje|vyrezy|stopy|pracovni/dk2)/", ref)):
+                ref, duvod = "", polozka
+            docs[f"x:{k}:{i}"] = graf_doc(kind="record" if ref in rec else "file" if ref else "statement",
+                                          title=ref or "Vyloučeno", rejected=True, why=duvod)
+            hrana(f"p{k}", f"x:{k}:{i}")
+
+    edges = [dict(p=p, d=d, sure=s) for (p, d), s in hrany.items() if d in docs]
+    return dict(persons=persons, docs=[dict(id=i, **d) for i, d in docs.items()], edges=edges)
+
+
 def main():
     ns = load_people()
     P, LINES, SIDE, ISSUES = ns["P"], ns["LINES"], ns["SIDE"], ns["ISSUES"]
@@ -438,6 +622,8 @@ def main():
                       for d in docs_cfg if os.path.exists(os.path.join(VYREZY, d["img"] + ".jpg"))])
 
     write(os.path.join(WEB, "src", "data", "site.json"), json.dumps(site, ensure_ascii=False, indent=1))
+    graf = graf_export(people, SIDE, P, SAME, records, docs_cfg, line_of)
+    write(os.path.join(WEB, "src", "data", "graf.json"), json.dumps(graf, ensure_ascii=False, indent=1))
     gen_dir = os.path.join(WEB, "src", "generated")
     for src, dst in (("archivni_dotazy.md", "dotazy.md"), ("research_log.md", "denik.md"), ("zajimavosti.md", "zajimavosti.md")):
         path = os.path.join(DATA, src)
