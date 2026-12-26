@@ -15,6 +15,9 @@
 #   r    klíče zápisů z data/zaznamy.json, které osobu dokládají
 #   note poznámka: proč je údaj nejistý, rozpory, odkud se vzal
 #   sex  jen u osoby 1: "M" nebo "F" (u ostatních plyne z čísla)
+#   zdroje  (nepovinné) cesty k souborům, které osobu dokládají: ["zdroje/krest.jpg", "stopy/web/strana.html"]
+#           jen složky zdroje/, vyrezy/, stopy/, pracovni/dk2/; ostatní export vynechá
+#   slepe   (nepovinné) slepé cesty, které se ukážou na stránce Důkazy: ["zdroje/x.txt: nic v matrice 1880", "jen důvod"]
 # Žijící lidé: jen jméno a rok narození (soukromí), note="Žijící – údaje jen základní."
 # Neznámý otec nemanželského dítěte: dict(n="otec neuveden", st="unk", f=[], note="…")
 

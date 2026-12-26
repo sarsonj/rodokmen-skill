@@ -4,6 +4,8 @@ dist
 .netlify
 # generuje tools/export_web.py (npm run data)
 src/data/site.json
+src/data/graf.json
+public/graf/
 src/generated/
 public/img/
 public/zdroje/
@@ -15,3 +17,5 @@ netlify/edge-functions/
 cloudflare/worker.js
 wrangler.jsonc
 .wrangler
+src/data/graf.json
+public/graf/

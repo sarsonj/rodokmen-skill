@@ -28,6 +28,7 @@ P = {
 ```
 - `n` jméno (ženy rodným příjmením), `y` roky pro přehledy (`"* 1895"`, `"1890–1944"`, `"asi 1720–1785"`, `"1680 – před 1740"`,
   `"† 1940"` když známe jen úmrtí; jen odhad narození `"* asi 1700"`; nic nevíme → `""`). Odhad („asi“) se na webu ukáže jako ≈.
+- `zdroje` (nepovinné) seznam cest k souborům, které osobu dokládají (`"zdroje/…jpg"`, `"stopy/web/…html"`); jen složky `zdroje/`, `vyrezy/`, `stopy/`, `pracovni/dk2/`, jinak export vynechá. `slepe` (nepovinné) slepé cesty jako `"zdroje/x.txt: nic v matrice 1880"` nebo jen důvod. Obojí jde na stránku Důkazy (`graf.json`).
 - `f` fakta: začínají `*` (narození), `×` (sňatek), `†` (úmrtí) nebo jsou volný text (řemeslo, bydliště).
   Názvy obcí ve faktech používá mapa (`mista.json` → `re`).
   Tvar: **`značka datum místo [čp. N], doplněk (poznámka)`** – doplněk vždy **za čárkou**: u sňatku partner
