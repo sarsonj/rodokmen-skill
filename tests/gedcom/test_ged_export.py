@@ -456,7 +456,12 @@ def test_soukromi_zijicich():
                         (dict(y="* 1924–1928"), True), (dict(y="* 1914–1918"), False), (dict(y="* 1950–1955"), True),
                         (dict(y="* 1890 – po 1950"), False), (dict(y="* 1922", note="Dcera Josefa. Žijící v Brně."), True),
                         (dict(y="* 1921", note="Žijúci – údaje len základné."), True),
-                        (dict(y="1850–1920", note="Zemřel v Brně. Žijící potomci v USA."), False)):
+                        (dict(y="1850–1920", note="Zemřel v Brně. Žijící potomci v USA."), False),
+                        (dict(y="1850–1920", note="Žijící potomci v USA."), False),
+                        (dict(y="* 1900", note="Bratr Karel, žijící v Praze."), False),
+                        (dict(y="* 1922", note="Rodinný údaj: žijící v Brně."), True),
+                        (dict(y="* 1924–1928", f=["* 1924 Brno"]), True), (dict(y="* 1914", f=["* 1924 nebo 1928 Brno"]), True),
+                        (dict(y="", f=["* Brno (1966)"]), True), (dict(y="", f=["* Brno (zápis opraven 1966)"]), False)):
         ged = gedcom({1: dict(n="Dita Malá", y="1896–1966", st="fam"), 2: dict(n="Jan Vzorový", st="doc", **osoba)})
         ok(f"může žít: {osoba}", ("Vzorov" in ged) is not muze, ged[-300:])
 
@@ -468,6 +473,13 @@ def test_soukromi_zijicich():
     ok("--koren --zijici: jméno partnerky zůstane", "Vesel" in gedcom(osoby, root=2, living=True))
     osoby[3] = dict(n="Anna Veselá", y="1931–1991", st="fam")
     ok("--koren: mrtvá partnerka jménem", "Anna Veselá" in gedcom(osoby, root=2))
+    osoby[3] = dict(n="Anna", y="1931–1991", st="fam")
+    ok("--koren: mrtvá partnerka známá jen křestním jménem", "Anna Veselá" in gedcom(osoby, root=2))
+    osoby[3] = dict(n="Anna Dymová", y="1931–1991", st="fam")
+    ok("--koren: stejné křestní jméno, jiné příjmení: jen datum", "Vesel" not in gedcom(osoby, root=2))
+    osoby[3] = dict(n="Anna Veselá", st="doc")
+    ok("--koren: partnerka bez dat, která může žít: jen datum", "Vesel" not in gedcom(osoby, root=2))
+    osoby[3] = dict(n="Anna Veselá", y="1931–1991", st="fam")
     for eva, root in (("Nová", 1), ("Nová", 2), ("Veselá", 2)):   # druhá žena, strom ji nezná
         osoby[2]["f"] = [f"× 1985 Lhota, Eva {eva}"]
         ged = gedcom(osoby, root=root)
