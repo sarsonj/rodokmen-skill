@@ -308,7 +308,9 @@ def pockej(url_nebo_host, obrazek=None):
         ted = time.time()
         if st.get("stop", 0) > ted:
             nejdele = ted + STOPKY[min(max(st.get("poradi", len(STOPKY)), 1), len(STOPKY)) - 1]
-            if st["stop"] > nejdele:   # hodiny počítače se vrátily: stopka nemá trvat déle, než byla uložená
+            # Hodiny se vrátily o víc než den: stopka nemá trvat měsíce. O méně ne – mohly jít špatně jen chvíli a zkrácená
+            # stopka by po jejich srovnání zmizela.
+            if st["stop"] > nejdele + OKNO:
                 st["stop"] = nejdele
                 _uloz(path, st)
             _ohlas(skupina, st)

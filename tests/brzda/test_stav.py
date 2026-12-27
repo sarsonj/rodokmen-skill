@@ -111,10 +111,18 @@ v.join(5)
 sl.ZAMEK_S = mez
 over("zámek držený jiným vláknem dotaz po limitu zastaví", vysledek == [True], vysledek)
 
-zapis({"stop": hodiny[0] + 12 * 3600 + 1800, "poradi": 1, "odmitnuti": [hodiny[0] + 12 * 3600]})
+zapis({"stop": hodiny[0] + 365 * 86400 + 1800, "poradi": 1, "odmitnuti": [hodiny[0] + 365 * 86400]})
 ano, _ = zastavi(sl.pockej, WEB)
 zbyva = json.load(open(sl._cesta("archiv.example"), encoding="utf-8"))["stop"] - hodiny[0]
 over("vrácené hodiny neprodlouží stopku", ano and 0 < zbyva <= 1800, zbyva)
+
+# hodiny jdou hodinu špatně a pak se srovnají: půlhodinová stopka z devíti hodin pořád platí
+hodiny[0] = 1800000000.0
+zapis({"stop": hodiny[0] + 1800, "duvod": "HTTP 429", "poradi": 1})
+hodiny[0] -= 3600
+behem = zastavi(sl.pockej, WEB)[0]
+hodiny[0] += 3660
+over("krátce špatné hodiny stopku nesmažou", behem and zastavi(sl.pockej, WEB)[0])
 
 for adresa, obrazek in (("/search?q=foo.jpg", False), ("/search#help?iiif=ref", False), ("/a?dir=/iiif/", False), ("/t/1_2.jpg?v=3", True), ("/iiif/x/info.json", True),
                         ("/fcgi-bin/iipsrv.fcgi?IIIF=a", True), ("/get?f=/isrv8.cgi", True)):
