@@ -96,7 +96,8 @@ RETEZEC_PS = re.compile(r'<#.*?#>|(?<![^\s;&|(){}])#[^\n]*|`.|@"[^\S\n]*\n.*?\n"
 _PARAMETRY = r"(?:\s+-(?!Arg)\w+(?:\s+[^\s\"'-][^\s\"']*)?)*"   # „-NoProfile -ExecutionPolicy Bypass“
 SPUSTI_RETEZEC = re.compile(r"(?:-l?c|-Command|\bcmd(?:\.exe)?\s+/c|\beval|\biex|\bInvoke-Expression|\bNew-Object(?:\s+-TypeName)?"
                             r"|\b(?:Start-Process|saps|start|(?:powershell|pwsh)(?:\.exe)?)" + _PARAMETRY + r")\s*$", re.I)
-MISTO_PRIKAZU = re.compile(r"(?:^|[;&|(\n])\s*$")
+MISTO_PRIKAZU = re.compile(CMD + "$", re.I)
+PRED = 600   # kolik znaků před textem stačí k rozhodnutí; hledat od začátku by u dlouhého příkazu trvalo desítky sekund
 PROGRAM = re.compile(_program(r"(?:curl|wget|python(?:3(?:\.\d+)?)?|py|bash|sh|zsh)"), re.I)
 PRED_SKRIPTEM = re.compile(CMD + _program(SHELLY) + VOLBY + r"\s+$", re.I)
 SLOVO = re.compile(r"""[^\S\n]*((?:"[^"]*"|'[^']*'|[^\s"';&|])+)""")
@@ -120,14 +121,15 @@ def bez_textu(cmd, ps=False):
     které se opravdu spustí: za `-c` (bash/sh -c) či `eval`, s `$(…)` nebo `…` uvnitř uvozovek, program na místě
     příkazu („"C:\\…\\python.exe" x.py“) a skript za shellem („bash "x.sh"“). ps=True: uvozovky PowerShellu."""
     def nahrad(m):
-        t, pred = m.group(0), cmd[:m.start()]
+        t, i = m.group(0), m.start()
+        pred = lambda vzor: vzor.search(cmd, max(0, i - PRED), i)   # „^“ platí jen na skutečném začátku příkazu nebo řádku
         if t[0] in "#<":              # komentář
             return re.sub(r"[^\n]", " ", t)
         if t[0] in "\\`":            # jeden znak zbavený zvláštního významu
             return t
-        if SPUSTI_RETEZEC.search(pred) or (t[0] == '"' or t[:2] == '@"') and ("$(" in t or "`" in t and not ps):
+        if pred(SPUSTI_RETEZEC) or (t[0] == '"' or t[:2] == '@"') and ("$(" in t or "`" in t and not ps):
             return t
-        if PROGRAM.fullmatch(t) and MISTO_PRIKAZU.search(pred) or PRED_SKRIPTEM.search(pred):
+        if PROGRAM.fullmatch(t) and pred(MISTO_PRIKAZU) or pred(PRED_SKRIPTEM):
             return t
         return t[0] + re.sub(r"[^\n]", " ", t[1:-1]) + t[-1] if t[0] == "@" else t[0] + " " * (len(t) - 2) + t[-1]
     return (RETEZEC_PS if ps else RETEZEC).sub(nahrad, cmd)
@@ -160,7 +162,7 @@ def posoudit(tool, cmd, cwd, url=""):
         zbytek = re.split(r"[;&|\n]", cmd[m.end():], maxsplit=1)[0]
         if (URL.search(zbytek) or "$" in zbytek) and not jen_volne(zbytek):
             return "curl nebo wget přímo na web"
-    for m in PYTHON.finditer(cmd):
+    for m in PYTHON.finditer(holy):   # ne v komentáři a textu; argumenty z původního příkazu, délka je stejná
         args = [a for a in slova(cmd[m.end():]) if a not in ("-I", "-u", "-X", "utf8", "-B", "-E", "-s")]
         if args and args[0].endswith("slusne.py"):
             continue

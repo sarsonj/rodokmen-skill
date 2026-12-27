@@ -50,7 +50,7 @@ def zastavi(fce, *a):
     return False, hlasky.getvalue()
 
 
-for obsah in ('{"stop":', "[]", ""):
+for obsah in ('{"stop":', "[]", "", '{"stop": NaN}', '{"stop": null}', '{"odmitnuti": null}'):
     zapis(obsah)
     ano, text = zastavi(sl.pockej, WEB)
     over(f"poškozený stav {obsah!r} dotaz zastaví", ano and "odblokuj archiv.example" in text, text[-90:])
@@ -65,6 +65,19 @@ c = http.client.HTTPConnection("archiv.example")
 ano, text = zastavi(c.request, "GET", "/a")
 over("stopka zapsaná během navazování spojení: na web nejde nic", ano and not SPOJENI, SPOJENI)
 behem_spojeni = lambda: None
+
+
+class Tls:   # stopku zapíše jiný proces až během TLS, tedy po navázání TCP
+    verify_mode, check_hostname, post_handshake_auth = 0, False, None
+
+    def wrap_socket(self, sock, **k):
+        zapis({"stop": hodiny[0] + 1800, "duvod": "HTTP 429"})
+        return sock
+
+
+zapis({})
+ano, text = zastavi(http.client.HTTPSConnection("archiv.example", context=Tls()).request, "GET", "/a")
+over("stopka zapsaná během TLS: na web nejde nic", ano and not SPOJENI, SPOJENI)
 zapis({})
 over("bez stopky dotaz odejde", not zastavi(http.client.HTTPConnection("archiv.example").request, "GET", "/a")[0] and SPOJENI)
 
@@ -73,7 +86,12 @@ cekani.clear()
 zastavi(sl.pockej, WEB)
 over("vrácené hodiny nezpůsobí rok čekání", sum(cekani) < 60, cekani)
 
-for adresa, obrazek in (("/search?q=foo.jpg", False), ("/a?dir=/iiif/", False), ("/t/1_2.jpg?v=3", True), ("/iiif/x/info.json", True),
+zapis({"stop": hodiny[0] + 12 * 3600 + 1800, "poradi": 1, "odmitnuti": [hodiny[0] + 12 * 3600]})
+ano, _ = zastavi(sl.pockej, WEB)
+zbyva = json.load(open(sl._cesta("archiv.example"), encoding="utf-8"))["stop"] - hodiny[0]
+over("vrácené hodiny neprodlouží stopku", ano and 0 < zbyva <= 1800, zbyva)
+
+for adresa, obrazek in (("/search?q=foo.jpg", False), ("/search#help?iiif=ref", False), ("/a?dir=/iiif/", False), ("/t/1_2.jpg?v=3", True), ("/iiif/x/info.json", True),
                         ("/fcgi-bin/iipsrv.fcgi?IIIF=a", True), ("/get?f=/isrv8.cgi", True)):
     over(f"druh dotazu určuje cesta: {adresa}", sl.je_obrazek("https://archiv.example" + adresa) == obrazek)
 
@@ -83,7 +101,7 @@ if os.name == "nt":
     skutecne = sl.time.monotonic
 
     def nejde(*a):
-        pokusy.append(1)
+        pokusy.append(a[1])
         if len(pokusy) > 1000:
             raise RuntimeError("zkouší to donekonečna")
         raise OSError(chyba, "nejde")
@@ -93,7 +111,8 @@ if os.name == "nt":
         ano, text = zastavi(sl.pockej, WEB)
         msvcrt.locking, sl.time.monotonic = puvodni, skutecne
         volny = not sl._Zamek._vlakna.locked()
-        over(f"zámek, který nejde získat (chyba {chyba}), dotaz zastaví", ano and volny and "nejde získat" in text, text[-80:])
+        over(f"zámek, který nejde získat (chyba {chyba}), dotaz zastaví", ano and volny and "nejde získat" in text
+             and set(pokusy) == {msvcrt.LK_NBLCK}, text[-80:])   # LK_LOCK by čekal přes mez
         if not volny:
             sl._Zamek._vlakna.release()
 

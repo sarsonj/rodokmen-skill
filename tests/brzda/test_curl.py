@@ -84,9 +84,13 @@ over("po 429 další dotaz neodejde", k2 == 3 and not v2, f"kód {k2}")
 
 k, out, err, v = curl("-s", "-oimg", "https://img.example.cz/[1-3].jpg")
 over("„g“ v názvu souboru (-oimg) není přepínač -g", k == 2 and not v, f"kód {k}")
-for a in (["-w", "@fmt"], ["--write-out=@fmt"], ["--stderr", "log.txt"], ["--stderr=log.txt"]):
+for a in (["-w", "@fmt"], ["-sw@fmt"], ["-sw", "@fmt"], ["--write-out=@fmt"], ["--stderr", "log.txt"], ["--stderr=log.txt"]):
     k, out, err, v = curl(*a, "https://img.example.cz/x.jpg", kod="429", stav="w")
     over(f"brzda by nepoznala odmítnutí, odmítne ({a[0]})", k == 2 and not v, f"kód {k}")
+k, out, err, v = curl("-s", "-o", "--stderr", "https://img.example.cz/x.jpg", stav="n")
+over("„--stderr“ jako název souboru za -o není přepínač", k == 0 and v, f"kód {k}")
+k, out, err, v = curl("-sw", "KOD%{http_code}", "https://img.example.cz/y.jpg", stav="n")
+over("-sw FORMÁT: výstup zůstane", k == 0 and "KOD200" in out, f"kód {k} {out!r}")
 k, out, err, v = curl("-s", "-w", "%{onerror}chyba", "https://img.example.cz/x", kod="429", stav="o")
 over("-w s %{onerror} odmítnutí neskryje", k == 3 and "zastaven" in err and "chyba" not in out, f"kód {k}")
 

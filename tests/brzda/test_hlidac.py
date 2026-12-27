@@ -174,6 +174,11 @@ PRIPADY = [
     ("Bash", f"bash -n '{POM_}/můj skript.sh'", P),
     ("Bash", f"bash -x '{POM_}/můj skript.sh'", Z),
     ("PowerShell", "Select-String -Pattern 'Invoke-WebRequest|curl.exe' tools\\*.py", P),
+    # python v textu a komentáři nic nespouští; dlouhý příkaz se posoudí včas (hook má 10 s)
+    ("Bash", f'echo "text; python {SMISENY}"', P),
+    ("Bash", f"# text; python {SMISENY}\necho ok", P),
+    ("Bash", f'time "/usr/bin/python3" {SMISENY}', Z),
+    ("Bash", "echo ok\n" + 'echo "plain text"\n' * 5000 + "curl -s https://example.cz/x", Z),
     # WebFetch (od 0.12.0, B-656) – na weby archivů zamítnout, jinam pustit
     ("WebFetch", "https://www.mza.cz/actapublica/matrika/detail/3448", Z),
     ("WebFetch", "https://digi.archives.cz/da/permalink?xid=1", Z),
