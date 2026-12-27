@@ -27,7 +27,7 @@ junction) mimo projekt a na místě záloh, složku místo souboru a cesty liš�
 Projekt bez .skill_sablona/ (ze starší verze) přepíše a původní verze změněných souborů uloží do
 pracovni/zaloha_<datum>/puvodni/.
 """
-import hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+import hashlib, json, os, re, secrets, shutil, subprocess, sys, tempfile, time
 for _s in (sys.stdout, sys.stderr):   # UTF-8 výstup i na Windows bez -X utf8 (cp1250 neumí třeba „→“)
     if hasattr(_s, "reconfigure"):
         _s.reconfigure(encoding="utf-8", errors="replace")
@@ -36,23 +36,30 @@ SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def copy(src, out):
-    if os.path.islink(out):   # nepsat přes symlink mimo projekt
-        os.remove(out)
-    shutil.copy2(src, out)
+    zapis(out, cti(src), src)
+    shutil.copystat(src, out)
 
 
 SKIP = ("node_modules", "dist", ".astro", "__pycache__")
 SABLONA = ".skill_sablona"   # kopie šablony, ze které projekt vznikl (základ pro tříčestnou aktualizaci)
+PREVOD = "prevod_nedokoncen"   # v .skill_sablona/: projekt ze starší verze se teprve převádí (zmizí, až převod doběhne)
 CEKAJICI = "cekajici.json"   # v .skill_sablona/: návrhy z konfliktů, které čekají na --vyreseno
 VZDY_SABLONA = {"web/package-lock.json"}   # mění ho npm install, ne uživatel: neslučovat, vzít nový (starý do zálohy)
 NEROZLISUJE = os.name == "nt" or sys.platform == "darwin"   # disk běžně nerozlišuje velikost písmen
 
 
-def copy_tree(src, dst):
-    """Zkopíruje chybějící soubory."""
-    for base, dirs, files in os.walk(src):
+def nejde_precist(e):
+    sys.exit(f"CHYBA: {e.filename} nejde přečíst ({e.strerror}). Aktualizaci nespouštím.")
+
+
+def copy_tree(src, dst, projekt):
+    """Zkopíruje chybějící soubory. Do složky, která vede odkazem mimo projekt, nic."""
+    for base, dirs, files in os.walk(src, onerror=nejde_precist):
         dirs[:] = [d for d in dirs if d not in SKIP]
         rel = os.path.relpath(base, src)
+        if mimo(projekt, os.path.join(dst, rel, "x")):
+            dirs[:] = []
+            continue
         os.makedirs(os.path.join(dst, rel), exist_ok=True)
         for f in files:
             new, out = os.path.join(base, f), os.path.join(dst, rel, f)
@@ -62,7 +69,7 @@ def copy_tree(src, dst):
 
 def soubory(src):
     """Relativní cesty souborů šablony (bez závislostí a buildu)."""
-    for base, dirs, files in os.walk(src):
+    for base, dirs, files in os.walk(src, onerror=nejde_precist):
         dirs[:] = [d for d in dirs if d not in SKIP]
         for f in files:
             yield os.path.relpath(os.path.join(base, f), src)
@@ -74,13 +81,29 @@ def cti(p):
 
 
 def zapis(p, data, mode_z=None):
-    if os.path.islink(p):   # nepsat přes symlink mimo projekt
-        os.remove(p)
+    """Zapíše vedle a pak jedním krokem vymění: po přerušení zůstane celá stará, nebo celá nová verze. Symlink nahradí."""
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    with open(p, "wb") as f:
-        f.write(data)
-    if mode_z:
-        shutil.copymode(mode_z, p)
+    tmp = f"{p}.{secrets.token_hex(4)}.tmp"   # náhodné jméno: cizí soubor nepřepíše a zbytek po vypnutém počítači nepřekáží
+    try:
+        with open(tmp, "xb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        prava = mode_z or (p if os.path.isfile(p) and not os.path.islink(p) else None)
+        if prava:
+            shutil.copymode(prava, tmp)
+        for pokus in range(40):
+            try:
+                os.replace(tmp, p)
+                break
+            except PermissionError:   # Windows: soubor má právě otevřený jiný program (editor, antivir)
+                if pokus == 39:
+                    raise
+                time.sleep(0.025)
+    finally:
+        if os.path.lexists(tmp):
+            os.chmod(tmp, 0o600)   # Windows: soubor jen pro čtení by nešel smazat
+            os.remove(tmp)
 
 
 def lf(data):
@@ -133,7 +156,7 @@ def zalohuj(dst, p, data=None, z=None):
         return False
     os.makedirs(os.path.dirname(p), exist_ok=True)
     if z:
-        shutil.copy2(z, p)
+        copy(z, p)
     else:
         zapis(p, data)
     return True
@@ -337,6 +360,25 @@ def hook_hlidace():
     return {"type": "command", "command": HLIDAC, "timeout": 10}
 
 
+def _je_hlidac(h):
+    """Náš hook (i z předchozích verzí skillu) spouští tools/hlidac_site.py; cizí příkaz, který ho jen zmiňuje, náš není."""
+    text = " ".join(map(str, [h.get("command", ""), *(h.get("args") or [])])) if isinstance(h, dict) else ""
+    return bool(re.search(r"tools[\\/'\", ]+hlidac_site\.py", text)) and "python" in text.lower() + os.path.basename(PY).lower()
+
+
+def _znamy_tvar(data):
+    """Má settings.json tvar, do kterého umíme zapsat zákazy a hook, aniž bychom něco cizího rozbili?"""
+    if not isinstance(data, dict):
+        return False
+    prava, hooky = data.get("permissions", {}), data.get("hooks", {})
+    if not isinstance(prava, dict) or not isinstance(prava.get("deny", []), list) or not isinstance(hooky, dict):
+        return False
+    pre = hooky.get("PreToolUse", [])
+    return isinstance(pre, list) and all(
+        isinstance(h, dict) and isinstance(h.get("hooks", []), list)
+        and all(isinstance(x, dict) and isinstance(x.get("args") or [], list) for x in h.get("hooks", [])) for h in pre)
+
+
 def nastaveni(dst, hlidac):
     """Doplní do .claude/settings.json zákaz curl/wget; hlidac=True/False zapne/vypne hook, None nechá, jak je."""
     path = os.path.join(dst, ".claude", "settings.json")
@@ -350,25 +392,28 @@ def nastaveni(dst, hlidac):
         except ValueError:
             print(f"POZOR: {path} není platný JSON – nastavení brzdy jsem nedoplnil. Oprav ho a spusť znovu.")
             return
+    if not _znamy_tvar(data):
+        print(f"POZOR: {path} má nečekaný tvar – nechávám ho a nastavení brzdy jsem nedoplnil.")
+        return
     puvodni = json.dumps(data, sort_keys=True)
     deny = data.setdefault("permissions", {}).setdefault("deny", [])
     deny += [r for r in SIT_ZAKAZ if r not in deny]
     pre = data.setdefault("hooks", {}).setdefault("PreToolUse", [])
-    nase = [h for h in pre if "hlidac_site.py" in json.dumps(h)]
-    for h in nase:   # aktualizace projektu: hook obnovit (cesta k Pythonu i tvar se mohly změnit)
-        h["matcher"] = MATCHER
-        h["hooks"] = [hook_hlidace()]
-    if hlidac is True and not nase:
+    zapnout = hlidac is True or hlidac is None and any(_je_hlidac(x) for h in pre for x in h.get("hooks", []))
+    for h in list(pre):   # náš hook vyjmout a zapsat znovu (cesta k Pythonu i tvar se mohly změnit), cizí ve stejném oddílu nechat
+        if any(map(_je_hlidac, h.get("hooks", []))):
+            h["hooks"] = [x for x in h["hooks"] if not _je_hlidac(x)]
+            if not h["hooks"]:
+                pre.remove(h)
+    if zapnout:
         pre.append({"matcher": MATCHER, "hooks": [hook_hlidace()]})
-    elif hlidac is False:
-        pre[:] = [h for h in pre if h not in nase]
     if not pre:
         del data["hooks"]["PreToolUse"]
     if not data["hooks"]:
         del data["hooks"]
     if json.dumps(data, sort_keys=True) != puvodni or os.path.islink(path):
         zapis(path, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))   # odkaz nahradí, nepíše přes něj
-    zapnuty = any("hlidac_site.py" in json.dumps(h) for h in data.get("hooks", {}).get("PreToolUse", []))
+    zapnuty = any(_je_hlidac(x) for h in data.get("hooks", {}).get("PreToolUse", []) for x in h.get("hooks", []))
     print("Hlídač sítě:", "zapnutý" if zapnuty else "vypnutý (zapnout: --hlidac)", "– platí jen v Claude Code")
 
 
@@ -427,25 +472,44 @@ def main():
         sys.exit(0 if all([vyresit(dst, c) for c in cesty]) else 1)
     zkontroluj_verzi(dst)
     demo = "--ukazka" in sys.argv
+    sablona_webu = os.path.join(SKILL, "template", "web")
+    soubory_webu = sorted(soubory(sablona_webu))
+    nastroje = sorted(f for f in os.listdir(os.path.join(SKILL, "tools"))
+                      if f.endswith((".py", ".sh")) and f != "novy_projekt.py")
+    # nečitelná složka nebo soubor: skončit dřív, než se cokoli změní
+    for src in (os.path.join(SKILL, "template", "ukazka" if demo else "data"),
+                *(os.path.join(SKILL, "template", "ukazka_" + sub) for sub in ("vyrezy", "zdroje") if demo),
+                *(os.path.join(dst, *kde, cast) for kde in ((SABLONA,), ()) for cast in ("web", "tools"))):
+        if os.path.isdir(src):
+            list(soubory(src))
+    for cast, jmena in (("web", soubory_webu), ("tools", nastroje)):
+        for p in (os.path.join(dst, *kde, cast, rel) for kde in ((SABLONA,), ()) for rel in jmena):
+            if os.path.isfile(p):
+                try:
+                    open(p, "rb").close()
+                except OSError as e:
+                    nejde_precist(e)
     os.makedirs(dst, exist_ok=True)
-    copy_tree(os.path.join(SKILL, "template", "ukazka" if demo else "data"), os.path.join(dst, "data"))
+    copy_tree(os.path.join(SKILL, "template", "ukazka" if demo else "data"), os.path.join(dst, "data"), dst)
     if demo:
         for sub in ("vyrezy", "zdroje"):
             src = os.path.join(SKILL, "template", "ukazka_" + sub)
             if os.path.isdir(src):
-                copy_tree(src, os.path.join(dst, sub))
+                copy_tree(src, os.path.join(dst, sub), dst)
     zaloha = os.path.join(dst, "pracovni", "zaloha_" + time.strftime("%Y%m%d-%H%M%S"))
     vysl = {k: [] for k in ("prepsano", "zalohovano", "slouceno", "ponechano", "smazano", "odstraneno", "konflikt")}
-    stary = not os.path.isdir(os.path.join(dst, SABLONA))   # projekt ze starší verze (nebo nový)
+    prevod = os.path.join(dst, SABLONA, PREVOD)
+    stary = not os.path.isdir(os.path.join(dst, SABLONA)) or os.path.isfile(prevod)   # projekt ze starší verze (nebo nový)
+    if stary and not mimo(dst, prevod) and not kolize(dst, prevod):   # přerušený převod se příště dokončí jako převod
+        zapis(prevod, b"")
     cek = nacti_cekajici(dst)
-    sablona_webu = os.path.join(SKILL, "template", "web")
-    aktualizuj(sablona_webu, dst, "web", sorted(soubory(sablona_webu)), zaloha, vysl, stary, cek)
+    aktualizuj(sablona_webu, dst, "web", soubory_webu, zaloha, vysl, stary, cek)
     tools = os.path.join(dst, "tools")
     os.makedirs(tools, exist_ok=True)
-    nastroje = sorted(f for f in os.listdir(os.path.join(SKILL, "tools"))
-                      if f.endswith((".py", ".sh")) and f != "novy_projekt.py")
     aktualizuj(os.path.join(SKILL, "tools"), dst, "tools", nastroje, zaloha, vysl, stary, cek)
     uloz_cekajici(dst, cek)
+    if os.path.isfile(prevod) and not mimo(dst, prevod):
+        os.remove(prevod)
     for f in nastroje:   # i ponechaný vlastní .sh s CRLF: Git Bash by skript nespustil
         p = os.path.join(tools, f)
         if f.endswith(".sh") and os.path.isfile(p) and not os.path.islink(p) and not mimo(dst, p):
