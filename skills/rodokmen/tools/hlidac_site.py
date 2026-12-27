@@ -11,10 +11,20 @@ Při jakékoli vlastní chybě příkaz pustí – rozbitý hlídač nesmí zabl
 """
 import json, os, re, sys
 
-CMD = r"(?:^|[;&|(\n`]|\$\(|\b(?:then|do|else|exec|env|time|nohup|xargs|sudo)\s|\b(?:bash|sh|zsh)\s+-c\s+[\"']|\beval\s+[\"']?)\s*"
-CURL = re.compile(CMD + r"(curl|wget)(?:\.exe)?(?=\s|$)", re.I)
-PYTHON = re.compile(CMD + r"(?:\S*/)?(?:python(?:3(?:\.\d+)?)?|py)(?:\.exe)?(?:\s+-3)?(?=\s|$)", re.I)   # i python3.11
-SHELL = re.compile(CMD + r"(?:(?:bash|sh|zsh)\s+|\./)(\S+\.sh)\b")
+CMD = r"(?:^|[;&|(\n`]|\$\(|\b(?:then|do|else|exec|env|time|nohup|xargs|sudo)\s|\b(?:bash|sh|zsh)\s+-l?c\s+[\"']|\bcmd(?:\.exe)?\s+/c\s+[\"']?|\beval\s+[\"']?)\s*"
+SHELLY = r"(?:bash|sh|zsh)"
+
+
+def _program(jmeno):
+    """Vzor programu podle jména, i s celou cestou, .exe a v uvozovkách („"C:\\Program Files\\…\\python.exe"“)."""
+    return (rf"""(?:"(?:[^"\n]*[/\\])?{jmeno}(?:\.exe)?"|'(?:[^'\n]*[/\\])?{jmeno}(?:\.exe)?'"""
+            rf"""|(?:[^\s"';&|()<>`]*[/\\])?{jmeno}(?:\.exe)?)(?=\s|$)""")
+
+
+CURL = re.compile(CMD + _program("(?:curl|wget)"), re.I)
+PYTHON = re.compile(CMD + _program(r"(?:python(?:3(?:\.\d+)?)?|py)") + r"(?:\s+-3(?:\.\d+)?(?=\s|$))?", re.I)   # i python3.11
+VOLBY = r"(?:\s+-(?!l?c\b|[a-z]*n)\S+)*"   # „bash -n x.sh“ jen zkontroluje zápis, nic nespustí
+SHELL = re.compile(CMD + r"(?:" + _program(SHELLY) + VOLBY + r"""\s+|\./)("[^"\n]+\.sh"|'[^'\n]+\.sh'|[^\s"';&|]+\.sh\b)""", re.I)
 SIT_MOD = r"(?:requests|httpx|aiohttp|urllib3|pycurl|socket|urllib\.request|http\.client)\b"
 ZAC = r"(?:^|[;\"'])\s*"   # začátek řádku, příkazu za středníkem nebo kódu v python -c "…"
 
@@ -79,21 +89,48 @@ def cist(path, cwd):
         return ""
 
 
-RETEZEC = re.compile(r'"(?:[^"\\]|\\.)*"|\'[^\']*\'')
-SPUSTI_RETEZEC = re.compile(r"(?:-c|\beval)\s*$")
+# Komentář a znak za \\ (v PowerShellu `) jsou ve vzorech první: apostrof v „# don't“ nesmí začít text
+RETEZEC = re.compile(r'(?<![^\s;&|()])#[^\n]*|\\.|"(?:[^"\\]|\\.)*"|\'[^\']*\'', re.S)
+RETEZEC_PS = re.compile(r'<#.*?#>|(?<![^\s;&|(){}])#[^\n]*|`.|@"[^\S\n]*\n.*?\n"@|@\'[^\S\n]*\n.*?\n\'@'
+                        r'|"(?:[^"`]|`.|"")*"|\'(?:[^\']|\'\')*\'', re.S)   # PowerShell: „\\“ nic neuvozuje, „`“ ano
+_PARAMETRY = r"(?:\s+-(?!Arg)\w+(?:\s+[^\s\"'-][^\s\"']*)?)*"   # „-NoProfile -ExecutionPolicy Bypass“
+SPUSTI_RETEZEC = re.compile(r"(?:-l?c|-Command|\bcmd(?:\.exe)?\s+/c|\beval|\biex|\bInvoke-Expression|\bNew-Object(?:\s+-TypeName)?"
+                            r"|\b(?:Start-Process|saps|start|(?:powershell|pwsh)(?:\.exe)?)" + _PARAMETRY + r")\s*$", re.I)
+MISTO_PRIKAZU = re.compile(r"(?:^|[;&|(\n])\s*$")
+PROGRAM = re.compile(_program(r"(?:curl|wget|python(?:3(?:\.\d+)?)?|py|bash|sh|zsh)"), re.I)
+PRED_SKRIPTEM = re.compile(CMD + _program(SHELLY) + VOLBY + r"\s+$", re.I)
+SLOVO = re.compile(r"""[^\S\n]*((?:"[^"]*"|'[^']*'|[^\s"';&|])+)""")
 HEREDOC_TELO = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n(.*?)^\s*\1\s*$", re.S | re.M)
 PY_C = re.compile(r"""^((?:\s+-[IuBEsSOqvbdx]+|\s+-X\s+\S+|\s+-W\s+\S+)*)\s+-c\s*("(?:[^"\\]|\\.)*"|'[^']*'|\S+)""")
 
 
-def bez_textu(cmd):
+def slova(text):
+    """Argumenty jednoho příkazu bez uvozovek („"moje síť.py" x“ → „moje síť.py“, „x“); končí na ; & | a konci řádku."""
+    out, i = [], 0
+    m = SLOVO.match(text)
+    while m:
+        out.append(re.sub(r"[\"']", "", m.group(1)))
+        i = m.end()
+        m = SLOVO.match(text, i)
+    return out
+
+
+def bez_textu(cmd, ps=False):
     """Příkaz s vymazaným obsahem textů v uvozovkách („git commit -m "…; curl …"“ nic nespouští) – kromě textů,
-    které se opravdu spustí: za `-c` (bash/sh -c) či `eval` a s `$(…)` nebo `…` uvnitř uvozovek."""
+    které se opravdu spustí: za `-c` (bash/sh -c) či `eval`, s `$(…)` nebo `…` uvnitř uvozovek, program na místě
+    příkazu („"C:\\…\\python.exe" x.py“) a skript za shellem („bash "x.sh"“). ps=True: uvozovky PowerShellu."""
     def nahrad(m):
-        t = m.group(0)
-        if SPUSTI_RETEZEC.search(cmd[:m.start()]) or (t[0] == '"' and ("$(" in t or "`" in t)):
+        t, pred = m.group(0), cmd[:m.start()]
+        if t[0] in "#<":              # komentář
+            return re.sub(r"[^\n]", " ", t)
+        if t[0] in "\\`":            # jeden znak zbavený zvláštního významu
             return t
-        return t[0] + " " * (len(t) - 2) + t[-1]
-    return RETEZEC.sub(nahrad, cmd)
+        if SPUSTI_RETEZEC.search(pred) or (t[0] == '"' or t[:2] == '@"') and ("$(" in t or "`" in t and not ps):
+            return t
+        if PROGRAM.fullmatch(t) and MISTO_PRIKAZU.search(pred) or PRED_SKRIPTEM.search(pred):
+            return t
+        return t[0] + re.sub(r"[^\n]", " ", t[1:-1]) + t[-1] if t[0] == "@" else t[0] + " " * (len(t) - 2) + t[-1]
+    return (RETEZEC_PS if ps else RETEZEC).sub(nahrad, cmd)
 
 
 def python_kod(cmd, od):
@@ -110,26 +147,27 @@ def posoudit(tool, cmd, cwd, url=""):
         return f"WebFetch na web archivu ({m.group(1)})" if m and archiv(m.group(1)) else None
     if tool == "Monitor":   # spouští příkaz v bashi stejně jako Bash
         tool = "Bash"
-    if tool == "PowerShell":
-        if PS.search(cmd) and "slusne.py" not in cmd and not jen_volne(cmd):
+    ps = tool == "PowerShell"
+    holy = bez_textu(cmd, ps)   # stahování jen tam, kde se opravdu spouští, ne v textu v uvozovkách
+    if ps:
+        do_shellu = re.search(r"\|\s*(?:&\s*)?(?:pwsh|powershell|iex|Invoke-Expression)\b", cmd, re.I)   # text jde rourou do PowerShellu
+        if PS.search(cmd if do_shellu else holy) and "slusne.py" not in cmd and not jen_volne(cmd):
             return "PowerShell stahuje z webu mimo brzdu"
         tool = "Bash"   # python a curl.exe v PowerShellu posoudit stejně
     if tool != "Bash":
         return None
-    holy = bez_textu(cmd)   # curl/wget/skript jen tam, kde se opravdu spouští, ne v textu v uvozovkách
     for m in CURL.finditer(holy):
         zbytek = re.split(r"[;&|\n]", cmd[m.end():], maxsplit=1)[0]
         if (URL.search(zbytek) or "$" in zbytek) and not jen_volne(zbytek):
-            return f"{m.group(1)} přímo na web"
+            return "curl nebo wget přímo na web"
     for m in PYTHON.finditer(cmd):
-        zbytek = re.split(r"[;&|]", cmd[m.end():], maxsplit=1)[0].split()
-        args = [a for a in zbytek if a not in ("-I", "-u", "-X", "utf8", "-B", "-E", "-s")]
-        if args and args[0].strip("\"'").endswith("slusne.py"):
+        args = [a for a in slova(cmd[m.end():]) if a not in ("-I", "-u", "-X", "utf8", "-B", "-E", "-s")]
+        if args and args[0].endswith("slusne.py"):
             continue
         if args and args[0] == "-m":
             continue
-        if args and args[0].strip("\"'").endswith(".py"):
-            obsah = cist(args[0].strip("\"'"), cwd)
+        if args and args[0].endswith(".py"):
+            obsah = cist(args[0], cwd)
             if "import slusne" in obsah:          # nástroje v tools/ se brzdí samy
                 continue
             if SIT_PY.search(obsah) and not jen_volne(obsah):   # síť jen na povolené weby (verze.py → GitHub) projde
@@ -141,7 +179,7 @@ def posoudit(tool, cmd, cwd, url=""):
                 any(SIT_PY_RADEK.search(t) and not jen_volne(t) for t in heredocy):
             return "Python se síťovým importem přímo v příkazu"
     for m in SHELL.finditer(holy):
-        obsah = cist(m.group(1), cwd)
+        obsah = cist(m.group(1).strip("\"'"), cwd)
         if "slusne.py" not in obsah and CURL.search(obsah) and not jen_volne(obsah):
             return f"shellový skript {m.group(1)} volá curl/wget"
     return None

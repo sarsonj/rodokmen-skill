@@ -212,9 +212,12 @@ r = spust([OPAVA, f"http://digi.archives.cz:{PA}/api?o=1", f"http://digi.archive
 check("archives.cz: zákaz – žádný dotaz neodejde", r.returncode == KOD and not zaznamy(t0, "/")
       and "Claude in Chrome" in r.stderr, f"kód {r.returncode}, dotazů {len(zaznamy(t0, '/'))}")
 
-# 9) 3 nepovedená spojení za sebou (zavřený port na 127.0.0.4)
+# 9) 3 nepovedená spojení za sebou (zavřený port na 127.0.0.4; napevno 9 to být nemůže, tam na Windows může běžet služba discard)
+import socket  # noqa: E402
+with socket.socket() as _s:
+    _s.bind(("127.0.0.4", 0)); ZAVRENY = _s.getsockname()[1]
 e = stav("s9"); t0 = time.time()
-r = spust([KLIENT] + [f"http://127.0.0.4:9/api?c={i}" for i in range(4)], e)
+r = spust([KLIENT] + [f"http://127.0.0.4:{ZAVRENY}/api?c={i}" for i in range(4)], e)
 check("3 nepovedená spojení zastaví web", r.returncode == KOD and "3 nepovedená spojení" in r.stderr,
       f"kód {r.returncode} za {round(time.time() - t0, 1)} s")
 
