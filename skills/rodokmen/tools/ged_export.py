@@ -374,7 +374,7 @@ def rok_z_faktu(p):
     fakt = next((str(f).strip() for f in p.get("f") or [] if str(f).strip().startswith("*")), "")
     ciste = re.sub(r"\([^)]*\)?|\bč(?:p|ís)?\.\s*(?:p\.\s*)?\d+", " ", fakt)
     m = re.search(rok + r"(?:\s*(?:[–/-]|až|nebo|a)\s*(?:\d{1,2}\.\s*){0,2}" + rok + ")*", ciste)
-    data = [m[0]] if m else [z for z in (re.sub(r"^\s*(?:\*|nar\w*\.?)", "", z) for z in re.findall(r"\(([^)]*)", fakt)) if ged_date(z)[1]]
+    data = [m[0]] if m else [z for z in (re.sub(r"^\s*(?:\*|nar\w*\.?|(?:po)?křt\w*|křest|pokř\.)", "", z) for z in re.findall(r"\(([^)]*)", fakt)) if ged_date(z)[1]]
     return max((int(r) for d in data for r in re.findall(rok, d)), default=0)
 
 

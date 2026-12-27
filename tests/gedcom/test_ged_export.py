@@ -461,7 +461,7 @@ def test_soukromi_zijicich():
                         (dict(y="* 1900", note="Bratr Karel, žijící v Praze."), False),
                         (dict(y="* 1922", note="Rodinný údaj: žijící v Brně."), True),
                         (dict(y="* 1924–1928", f=["* 1924 Brno"]), True), (dict(y="* 1914", f=["* 1924 nebo 1928 Brno"]), True),
-                        (dict(y="", f=["* Brno (1966)"]), True), (dict(y="", f=["* Brno (zápis opraven 1966)"]), False)):
+                        (dict(y="", f=["* Brno (1966)"]), True), (dict(y="", f=["* Brno (křest 1966)"]), True), (dict(y="", f=["* Brno (zápis opraven 1966)"]), False)):
         ged = gedcom({1: dict(n="Dita Malá", y="1896–1966", st="fam"), 2: dict(n="Jan Vzorový", st="doc", **osoba)})
         ok(f"může žít: {osoba}", ("Vzorov" in ged) is not muze, ged[-300:])
 
