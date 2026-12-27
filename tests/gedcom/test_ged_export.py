@@ -437,6 +437,43 @@ def test_ochrana_bez_roku():
     shutil.rmtree(os.path.dirname(d), ignore_errors=True)
 
 
+def test_soukromi_zijicich():
+    """Rok narození jen ve faktu, rozmezí přes hranici 100 let a partner, který může žít, nesmí ven jménem."""
+    letos = 2026
+
+    def gedcom(osoby, **volby):
+        puvodni = ge.load_people, ge.jload
+        ge.load_people, ge.jload = lambda: dict(P=osoby, SIDE=[], SAME={}), lambda jmeno, vychozi: vychozi
+        try:
+            return ge.Export(with_images=False, now=letos, **volby).build()
+        finally:
+            ge.load_people, ge.jload = puvodni
+
+    # 1 je dávno mrtvý; kdyby Jan žil, musí být v exportu bez jména
+    for osoba, muze in ((dict(y="", f=["* 14. února 1966 Brno"]), True), (dict(y="", f=["* Brno 1966"]), True),
+                        (dict(y="", f=["* Brno čp. 1720, 1966"]), True), (dict(y="", f=["* 1924 nebo 3. 4. 1928 Lhota"]), True),
+                        (dict(y="", f=["* 14. února 1866 Brno (zápis opraven 1966)"]), False),
+                        (dict(y="* 1924–1928"), True), (dict(y="* 1914–1918"), False), (dict(y="* 1950–1955"), True),
+                        (dict(y="* 1890 – po 1950"), False), (dict(y="* 1922", note="Dcera Josefa. Žijící v Brně."), True),
+                        (dict(y="* 1921", note="Žijúci – údaje len základné."), True),
+                        (dict(y="1850–1920", note="Zemřel v Brně. Žijící potomci v USA."), False)):
+        ged = gedcom({1: dict(n="Dita Malá", y="1896–1966", st="fam"), 2: dict(n="Jan Vzorový", st="doc", **osoba)})
+        ok(f"může žít: {osoba}", ("Vzorov" in ged) is not muze, ged[-300:])
+
+    osoby = {1: dict(n="Dita Vzorová", y="* 1976", st="fam"),
+             2: dict(n="Josef Vzor", y="1930–1986", st="fam", f=["× 1961 Lhota, Anna Veselá"]),
+             3: dict(n="Anna Veselá", y="* 1940", st="fam", note="Žijící – údaje jen základní.")}
+    vetev = gedcom(osoby, root=2)
+    ok("--koren: žijící partnerka jen datem sňatku", "Vesel" not in vetev and "Sňatek: 1961" in vetev, vetev[-300:])
+    ok("--koren --zijici: jméno partnerky zůstane", "Vesel" in gedcom(osoby, root=2, living=True))
+    osoby[3] = dict(n="Anna Veselá", y="1931–1991", st="fam")
+    ok("--koren: mrtvá partnerka jménem", "Anna Veselá" in gedcom(osoby, root=2))
+    for eva, root in (("Nová", 1), ("Nová", 2), ("Veselá", 2)):   # druhá žena, strom ji nezná
+        osoby[2]["f"] = [f"× 1985 Lhota, Eva {eva}"]
+        ged = gedcom(osoby, root=root)
+        ok(f"druhá žena Eva {eva}, kořen {root}: jen datum", "Eva" not in ged and "Sňatek: 1985" in ged, ged[-300:])
+
+
 def test_same_bez_radku():
     d = projekt(False)
     try:
@@ -604,6 +641,7 @@ if __name__ == "__main__":
     test_data()
     test_misto_snatku()
     test_ochrana_bez_roku()
+    test_soukromi_zijicich()
     test_import_bez_argumentu()
     test_ukazka()
     test_umely()
