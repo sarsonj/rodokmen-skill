@@ -89,9 +89,12 @@ OKNO = 24 * 3600
 BAN_TEXT = {"archives.cz": re.compile(rb"zablokov[a\xc3\xa1]n|byl[a ]+zablokov|blocked", re.I)}
 OBRAZEK_RE = re.compile(r"\.(jpe?g|png|gif|webp|tiff?|jp2|bmp)(\?|$)|_files/|/tilegroup|/ximage/|zoomify|iipsrv|"
                         r"isrv8\.cgi|/iiif/|/tile|/image/|/thumb|//img\.|/referencedfiles/", re.I)   # ARON: celý sken
+OBRAZEK_DOTAZ = re.compile(r"iipsrv|isrv8\.cgi|[?&](iiif|fif|zoomify|deepzoom)=", re.I)   # obrázkový server volaný v dotazu
 STAV = os.environ.get("SLUSNE_STAV") or os.path.join(
     os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), ".cache"), "rodokmen_slusne")
 KOD = 3
+ZAMEK_S = 60                          # déle na zámek stavu nečekat (drží se jen zlomek sekundy)
+CEKANI = 3600                         # delší fronta = vrácené hodiny počítače, ne skutečné čekání
 _slozka_ = []
 _slozka_zamek = threading.Lock()
 
@@ -137,7 +140,9 @@ def _skupina(host):
 
 
 def je_obrazek(url):
-    return bool(OBRAZEK_RE.search(url or ""))
+    """Rozhoduje cesta: „/search?q=foto.jpg“ je hledání, ne obrázek, a má pauzu dotazu."""
+    cesta, otaznik, dotaz = (url or "").partition("#")[0].partition("?")   # část za # na server neodchází
+    return bool(OBRAZEK_RE.search(cesta) or OBRAZEK_DOTAZ.search(otaznik + dotaz))
 
 
 class _Zamek:
@@ -147,8 +152,15 @@ class _Zamek:
     def __init__(self, path):
         self.path = path
 
+    def _nejde(self, proc):
+        print(f"slusne: zámek stavu {self.path} nejde získat ({proc}). Bez něj brzda nehlídá pauzy ani stopky, "
+              "proto na web nic neposílám.", file=sys.stderr)
+        raise Zastaveno(KOD)
+
     def __enter__(self):
-        self._vlakna.acquire()
+        konec = time.monotonic() + ZAMEK_S
+        if not self._vlakna.acquire(timeout=ZAMEK_S):
+            self._nejde("drží ho jiné vlákno")
         self.f = None
         if self.path.startswith("pamet:"):
             return self
@@ -158,14 +170,19 @@ class _Zamek:
             self._vlakna.release()
             raise
         if os.name == "nt":
-            import msvcrt
+            import errno, msvcrt
             while True:
                 try:
                     self.f.seek(0)
-                    msvcrt.locking(self.f.fileno(), msvcrt.LK_LOCK, 1)
+                    msvcrt.locking(self.f.fileno(), msvcrt.LK_NBLCK, 1)   # LK_LOCK by čekal až 10 s bez ohledu na konec
                     break
-                except OSError:
-                    time.sleep(0.05)
+                except OSError as e:   # jen EACCES a EDEADLK znamenají „drží ho někdo jiný“
+                    if e.errno in (errno.EACCES, errno.EDEADLK) and time.monotonic() < konec:
+                        time.sleep(0.05)
+                        continue
+                    self.f.close()
+                    self._vlakna.release()
+                    self._nejde(e)
         else:
             import fcntl
             fcntl.flock(self.f.fileno(), fcntl.LOCK_EX)
@@ -191,14 +208,37 @@ def _cesta(skupina):
 _pamet = {}
 
 
+def _cely_stav(st):
+    """Má stav tvar, který brzda zapisuje? NaN, null nebo text místo času by stopku tiše zrušily."""
+    cas = lambda x: type(x) in (int, float) and 0 <= x < 1e11
+    return (isinstance(st, dict) and all(cas(st[k]) for k in ("stop", "dalsi_obrazek", "dalsi_dotaz") if k in st)
+            and type(st.get("poradi", 1)) is int
+            and isinstance(st.get("odmitnuti", []), list) and all(map(cas, st.get("odmitnuti", []))))
+
+
 def _nacti(path):
     if path.startswith("pamet:"):
         return dict(_pamet.get(path, {}))
     try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
+        for pokus in range(40):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    st = json.load(f)
+                break
+            except PermissionError:   # Windows: jiný proces soubor právě vyměňuje, nebo ho drží antivir
+                if pokus == 39:
+                    raise
+                time.sleep(0.025)
+        if not _cely_stav(st):
+            raise ValueError("nemá tvar stavu brzdy")
+        return st
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError) as e:   # mohla v něm být stopka: jako prázdný ho brát nejde
+        web = os.path.basename(path)[:-len(".json")]
+        print(f"slusne: stav webu {web} nejde přečíst ({e}), může v něm být stopka. Dotazy na něj stojí, dokud ho neodložíš: "
+              f"python3 -I tools/slusne.py odblokuj {web}", file=sys.stderr)
+        raise Zastaveno(KOD)
 
 
 def _uloz(path, data):
@@ -267,9 +307,17 @@ def pockej(url_nebo_host, obrazek=None):
         st = _nacti(path)
         ted = time.time()
         if st.get("stop", 0) > ted:
+            nejdele = ted + STOPKY[min(max(st.get("poradi", len(STOPKY)), 1), len(STOPKY)) - 1]
+            # Hodiny se vrátily o víc než den: stopka nemá trvat měsíce. O méně ne – mohly jít špatně jen chvíli a zkrácená
+            # stopka by po jejich srovnání zmizela.
+            if st["stop"] > nejdele + OKNO:
+                st["stop"] = nejdele
+                _uloz(path, st)
             _ohlas(skupina, st)
             raise Zastaveno(KOD)
         slot = max(ted, st.get(klic, 0))
+        if slot - ted > CEKANI:
+            slot = ted
         st[klic] = slot + lim[1 if obrazek else 0]
         st.pop("stop", None)
         _uloz(path, st)
@@ -278,6 +326,16 @@ def pockej(url_nebo_host, obrazek=None):
         # Během čekání mohl web zastavit jiný proces nebo vlákno. Čte se bez zámku (zápis je atomický): zámek by na Windows
         # čekal i celou vteřinu, dotaz by odešel pozdě a sešel se s dalším, který odchází včas.
         st = _nacti(path)
+        if st.get("stop", 0) > time.time():
+            _ohlas(skupina, st)
+            raise Zastaveno(KOD)
+
+
+def _stopka(host):
+    """Platí teď pro web stopka? Navázání spojení může trvat a zastavit ho mezitím mohl jiný proces."""
+    skupina, _ = _skupina(host)
+    if skupina:
+        st = _nacti(_cesta(skupina))
         if st.get("stop", 0) > time.time():
             _ohlas(skupina, st)
             raise Zastaveno(KOD)
@@ -428,13 +486,22 @@ def _zapni():
         return None if getattr(self, "_slusne_disk", None) else endheaders(self, *a, **k)
 
     def send_(self, data, *a, **k):
-        return None if getattr(self, "_slusne_disk", None) else send(self, data, *a, **k)
+        if getattr(self, "_slusne_disk", None):
+            return None
+        if self.sock is None and self.auto_open:   # spojit tady (u https i TLS) a stopku přečíst těsně před odesláním
+            self.connect()
+            try:
+                _stopka(_host(self))
+            except Zastaveno:
+                self.close()
+                raise
+        return send(self, data, *a, **k)
 
     def connect_(self):
         if getattr(self, "_slusne_disk", None):
             return None
         try:
-            return connect(self)
+            connect(self)
         except (ConnectionRefusedError, ConnectionResetError, TimeoutError, socket.timeout) as e:
             _spojeni_selhalo(_host(self), e)
             raise
@@ -576,35 +643,57 @@ _CURL_KRATKE = set("oHAdeuxwbcXTFmrKCDEYyz")
 _HOLY_HOST = re.compile(r"(?i)^[a-z0-9-]+(\.[a-z0-9-]+)+\.?(:\d+)?([/?#].*)?$")   # www.mza.cz/… bez https://
 
 
-def _curl_adresy(args):
-    """Adresy v příkazu curl: [(index, adresa pro brzdu)]; adresa bez schématu dostane http:// (curl ji tak bere)."""
-    out, i = [], 0
+def _curl_volby(args):
+    """Jeden průchod příkazem curl: [(přepínač, hodnota, i, j)] – args[i], u krátkého j-tý znak. Adresa má přepínač „“,
+    přepínač bez hodnoty None. Hodnota (i „--stderr“ za -o) se za přepínač nebere; za „--“ jsou už jen adresy."""
+    out, i, jen_adresy = [], 0, False
+    dalsi = lambda i: args[i] if i < len(args) else ""
     while i < len(args):
-        a = args[i]
-        if a == "--url" and i + 1 < len(args):
-            u = args[i + 1]
-            out.append((i + 1, u if "://" in u else "http://" + u))
-            i += 2
-            continue
-        if a.startswith("--url="):
-            u = a[6:]
-            out.append((i, u if "://" in u else "http://" + u))
+        a, zde = args[i], i
+        if jen_adresy or not a.startswith("-") or a == "-":
+            out.append(("", a, zde, 0))
+        elif a == "--":
+            jen_adresy = True
         elif a.startswith("--"):
-            if a in _CURL_HODNOTA:
-                i += 1
-        elif a.startswith("-") and len(a) > 1:
-            k = a[1:]
-            for j, c in enumerate(k):
-                if c in _CURL_KRATKE:
-                    if j == len(k) - 1:
-                        i += 1   # hodnota je další argument
-                    break        # jinak je hodnota přilepená („-ofile“)
-        elif re.match(r"(?i)https?://", a):
-            out.append((i, a))
-        elif _HOLY_HOST.match(a):
-            out.append((i, "http://" + a))
+            jm, rovna, h = a.partition("=")
+            if not rovna:
+                h = None
+                if jm in _CURL_HODNOTA or jm == "--url":
+                    i += 1
+                    h = dalsi(i)
+            out.append((jm, h, zde, 0))
+        else:
+            for j, c in enumerate(a[1:], 1):
+                if c in _CURL_KRATKE:   # hodnota je přilepená („-ofile“), nebo další argument
+                    h = a[j + 1:]
+                    if not h:
+                        i += 1
+                        h = dalsi(i)
+                    out.append(("-" + c, h, zde, j))
+                    break
+                out.append(("-" + c, None, zde, j))
         i += 1
     return out
+
+
+def _curl_adresy(args):
+    """Adresy v příkazu curl pro brzdu; adresa bez schématu dostane http:// (curl ji tak bere)."""
+    return [h if "://" in h else "http://" + h for p, h, _, _ in _curl_volby(args)
+            if p == "--url" and h or p == "" and (re.match(r"(?i)https?://", h) or _HOLY_HOST.match(h))]
+
+
+def _bez_w(args, volby):
+    """Příkaz bez vlastních -w („-sw FORMÁT“ → „-s“)."""
+    pryc, args = set(), list(args)
+    for p, _, i, j in volby:
+        if p in ("-w", "--write-out"):
+            if not (args[i][j + 1:] if j else "=" in args[i]):   # hodnota je další argument
+                pryc.add(i + 1)
+            if j > 1:
+                args[i] = args[i][:j]
+            else:
+                pryc.add(i)
+    return [a for i, a in enumerate(args) if i not in pryc]
 
 
 def _curl(args):
@@ -612,32 +701,31 @@ def _curl(args):
     if not any(a in ("-A", "--user-agent") or a.startswith("--user-agent=") or re.match(r"(?i)\s*user-agent\s*:", a)
                for a in args):
         args = ["-A", UA, *args]   # představit se jako nástroje; výchozí „curl/…“ některé archivy odmítají (403)
-    urls = [u for _, u in _curl_adresy(args)]
+    urls, volby = _curl_adresy(args), _curl_volby(args)
     if len(urls) > 1:   # curl by je poslal hned za sebou, brzda by nestihla čekat ani zastavit
         print("slusne: jeden curl = jedna adresa. Víc snímků stahuj postupně (každý zvlášť přes brzdu).", file=sys.stderr)
         return 2
-    globoff = any(a in ("-g", "--globoff") or (re.match(r"-[a-zA-Z]+$", a) and "g" in a) for a in args)
+    globoff = any(p in ("-g", "--globoff") for p, *_ in volby)   # „-oimg“ není -g
     if urls and not globoff and re.search(r"[\[\]{}]", urls[0]):   # rozsah [1-200] / {a,b} = mnoho dotazů naráz
         print("slusne: rozsahy [..] a {..} v adrese nejdou (curl by je stáhl všechny naráz). Stahuj snímky postupně, "
               "nebo je-li závorka v adrese doslova, přidej -g.", file=sys.stderr)
         return 2
-    for u in urls:
-        pockej(u)
-    # vlastní -w: brzda ho spojí se svou značkou (curl použije jen poslední -w); -w @soubor a starý curl beze značky
+    if any(p == "--stderr" for p, *_ in volby):
+        print("slusne: --stderr nejde, brzda by z hlášek curlu nepoznala odmítnutí archivu. Použij 2> soubor.", file=sys.stderr)
+        return 2
+    # vlastní -w: brzda ho spojí se svou značkou (curl použije jen poslední -w); starý curl je beze značky
     # \n jako zpětné lomítko + n: curl ho v -w sám převede na nový řádek a argument nemá skutečný konec řádku –
     # ten by se přes curl.cmd/.bat (i podvržený curl v testu na Windows) nepředal a značka by se usekla
-    znacka = r"%{stderr}\n@@slusne %{http_code} %{url_effective}\n"
-    w_poz = [i for i, a in enumerate(args) if a in ("-w", "--write-out") or a.startswith("--write-out=")]
-    vlastni = None
-    if w_poz:
-        i = w_poz[-1]
-        vlastni = args[i][len("--write-out="):] if args[i].startswith("--write-out=") else (args[i + 1] if i + 1 < len(args) else "")
-        if not vlastni.startswith("@"):
-            args = [a for j, a in enumerate(args) if j not in w_poz and not (j - 1 in w_poz and not args[j - 1].startswith("--write-out="))]
-    if not umi_stderr or (vlastni or "").startswith("@"):
-        extra = []
-    else:
-        extra = ["-w", (vlastni or "") + znacka]
+    znacka = r"%{stderr}\n@@slusne %{http_code} %{url_effective}\n%{stdout}"   # první: za %{onerror} by po úspěchu nevyšla
+    vlastni = ([h for p, h, *_ in volby if p in ("-w", "--write-out")] or [None])[-1]
+    if vlastni is not None:
+        if vlastni.startswith("@"):
+            print("slusne: -w @soubor nejde, brzda by nepoznala odmítnutí archivu. Napiš formát přímo do příkazu.", file=sys.stderr)
+            return 2
+        args = _bez_w(args, volby)
+    for u in urls:
+        pockej(u)
+    extra = ["-w", znacka + (vlastni or "")] if umi_stderr else ["-w", vlastni] if vlastni else []
     p = _bez_prepisu(subprocess.run, [real, *args, *extra], stderr=subprocess.PIPE)
     err = p.stderr.decode("utf-8", "replace").replace("\r\n", "\n")   # curl na Windows píše do stderr \r\n
     kody = re.findall(r"^@@slusne (\d+) (\S*)$", err, re.M)
@@ -706,7 +794,11 @@ def _stav():
     nic, ted = True, time.time()
     for f in sorted(os.listdir(d)) if d else []:
         if f.endswith(".json"):
-            st = _nacti(os.path.join(d, f))
+            try:
+                st = _nacti(os.path.join(d, f))
+            except Zastaveno:
+                nic = False
+                continue
             odm = [t for t in st.get("odmitnuti", []) if t > ted - OKNO]
             if st.get("stop", 0) > ted:
                 nic = False
@@ -723,7 +815,13 @@ def _stav():
 
 def _stav_mezipameti(d):
     """Kolik obrázků se stáhlo z archivu a kolikrát se místo dalšího stažení vzaly z disku (tools/cache.py)."""
-    weby = [(f[:-5], _nacti(os.path.join(d, f))) for f in sorted(os.listdir(d)) if f.endswith(".json")] if d else []
+    weby = []
+    for f in sorted(os.listdir(d)) if d else []:
+        if f.endswith(".json"):
+            try:
+                weby.append((f[:-5], _nacti(os.path.join(d, f))))
+            except Zastaveno:   # ohlásil ho už _stav()
+                pass
     weby = [(w, st) for w, st in weby if st.get("z_mezipameti") or st.get("stazeno")]
     if not weby:
         return
@@ -753,7 +851,12 @@ def _odblokuj(web=None):
         if f.endswith(".json") and (not web or f[:-5] in (web, _skupina(web)[0])):
             path = os.path.join(d, f)
             with _Zamek(path + ".lock"):
-                st = _nacti(path)
+                try:
+                    st = _nacti(path)
+                except Zastaveno:
+                    os.replace(path, path + ".poskozeny")
+                    print(f"poškozený stav odložen: {path}.poskozeny")
+                    continue
                 if st.pop("stop", None):
                     print("odblokováno:", f[:-5])
                     st["odmitnuti"] = st.get("odmitnuti", [])[:-1]   # byla to naše chyba – do prodlužování se nepočítá

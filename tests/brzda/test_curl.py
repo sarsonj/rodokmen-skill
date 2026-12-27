@@ -13,7 +13,7 @@ TMP = tempfile.mkdtemp(prefix="test_curl_")
 FAKE = os.path.join(TMP, "fakecurl.py")
 LOG = os.path.join(TMP, "log")
 with open(FAKE, "w", encoding="utf-8") as f:
-    f.write(r'''import sys, os, json
+    f.write(r'''import sys, os, json, re
 a = sys.argv[1:]
 if a == ["--version"]:
     print("curl 8.5.0 (fake)"); sys.exit(0)
@@ -25,8 +25,9 @@ url = next((x for x in a if "://" in x), "")
 if w:
     w = w.replace("%{http_code}", os.environ.get("FAKE_KOD", "200")).replace("%{url_effective}", url)
     w = w.replace("\\n", "\n")   # jako skutečný curl: \n v -w (zpětné lomítko + n) = nový řádek
-    for i, part in enumerate(w.split("%{stderr}")):
-        (sys.stdout if i == 0 else sys.stderr).write(part)
+    w, kam = w.split("%{onerror}")[0], sys.stdout   # dotaz se povedl: co je za %{onerror}, curl nevypíše
+    for part in re.split(r"(%\{std(?:err|out)\})", w):
+        kam = {"%{stderr}": sys.stderr, "%{stdout}": sys.stdout}.get(part) or (kam.write(part), kam)[1]
 ''')
 if os.name == "nt":
     CURL = os.path.join(TMP, "fakecurl.cmd")
@@ -50,7 +51,7 @@ def curl(*args, kod="200", stav="a"):
 
 
 def over(nazev, podminka, info=""):
-    vysledky.append(podminka)
+    vysledky.append(bool(podminka))
     print(f"[{'OK ' if podminka else 'CHYBA'}] {nazev} {info}")
 
 
@@ -80,6 +81,18 @@ over("vlastní -w: výstup uživateli zůstane", out == "429", repr(out))
 over("vlastní -w: 429 web zastaví", k == 3 and "zastaven" in err, f"kód {k}")
 k2, _, err2, v2 = curl("-s", "https://digi.nacr.cz/prihlasky2/y", stav="b")
 over("po 429 další dotaz neodejde", k2 == 3 and not v2, f"kód {k2}")
+
+k, out, err, v = curl("-s", "-oimg", "https://img.example.cz/[1-3].jpg")
+over("„g“ v názvu souboru (-oimg) není přepínač -g", k == 2 and not v, f"kód {k}")
+for a in (["-w", "@fmt"], ["-sw@fmt"], ["-sw", "@fmt"], ["--write-out=@fmt"], ["--stderr", "log.txt"], ["--stderr=log.txt"]):
+    k, out, err, v = curl(*a, "https://img.example.cz/x.jpg", kod="429", stav="w")
+    over(f"brzda by nepoznala odmítnutí, odmítne ({a[0]})", k == 2 and not v, f"kód {k}")
+k, out, err, v = curl("-s", "-o", "--stderr", "https://img.example.cz/x.jpg", stav="n")
+over("„--stderr“ jako název souboru za -o není přepínač", k == 0 and v, f"kód {k}")
+k, out, err, v = curl("-sw", "KOD%{http_code}", "https://img.example.cz/y.jpg", stav="n")
+over("-sw FORMÁT: výstup zůstane", k == 0 and "KOD200" in out, f"kód {k} {out!r}")
+k, out, err, v = curl("-s", "-w", "%{onerror}chyba", "https://img.example.cz/x", kod="429", stav="o")
+over("-w s %{onerror} odmítnutí neskryje", k == 3 and "zastaven" in err and "chyba" not in out, f"kód {k}")
 
 print(f"\n{sum(vysledky)} z {len(vysledky)} testů prošlo")
 sys.exit(0 if all(vysledky) else 1)

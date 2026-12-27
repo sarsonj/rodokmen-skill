@@ -26,7 +26,7 @@ elif os.name == "nt" and os.path.isfile(r"C:\Program Files\Git\usr\bin\bash.exe"
     SHELLY["Git Bash"] = [r"C:\Program Files\Git\usr\bin\bash.exe", "-c", PRIKAZ]
 elif shutil.which("bash"):
     SHELLY["bash"] = [shutil.which("bash"), "-c", PRIKAZ]
-if shutil.which("pwsh") and "args" not in HOOK:
+if os.name == "nt" and shutil.which("pwsh") and "args" not in HOOK:
     SHELLY["PowerShell"] = [shutil.which("pwsh"), "-NoProfile", "-Command", PRIKAZ]
 
 POM = tempfile.mkdtemp(prefix="test_hlidac_")
@@ -43,6 +43,12 @@ with open(GITHUB, "w", encoding="utf-8") as f:
 SMISENY = os.path.join(POM, "github_a_archiv.py").replace("\\", "/")  # povolený web i archiv → zamítnout
 with open(SMISENY, "w", encoding="utf-8") as f:
     f.write("import urllib.request\nA = 'https://api.github.com/x'\nB = 'https://aron.vychodoceskearchivy.cz/'\n")
+
+with open(os.path.join(POM, "moje síť.py"), "w", encoding="utf-8") as f:   # mezera a diakritika v názvu
+    f.write("import urllib.request\n")
+with open(os.path.join(POM, "můj skript.sh"), "w", encoding="utf-8") as f:
+    f.write("curl -s https://example.cz/x\n")
+POM_ = POM.replace("\\", "/")
 
 Z, P = "zamítnout", "pustit"
 PRIPADY = [
@@ -137,6 +143,42 @@ PRIPADY = [
     ("PowerShell", "Invoke-WebRequest https://rodokmen-adelka.netlify.app/ -UseBasicParsing", P),
     ("PowerShell", "python -m http.server 8000", P),
     ("PowerShell", "git commit -m 'Use curl https://x.cz'", P),
+    # celá cesta k programu, uvozovky a mezera v názvu; název příkazu v textu nic nestahuje
+    ("Bash", "/usr/bin/curl -s https://example.cz/x", Z),
+    ("Bash", '"/usr/bin/curl" -s https://example.cz/x', Z),
+    ("Bash", f'python "{POM_}/moje síť.py"', Z),
+    ("Bash", f"python3 -I '{POM_}/moje síť.py' 1", Z),
+    ("Bash", f'bash "{POM_}/můj skript.sh"', Z),
+    ("Bash", f"/bin/bash '{POM_}/můj skript.sh'", Z),
+    ("Bash", 'grep -n "curl" tools/slusne.py; ls "a; curl https://example.cz"', P),
+    ("Bash", "cat > x.py <<'EOF'\nprint(\"a; curl https://example.cz\")\nEOF", P),
+    ("PowerShell", '& "C:\\Program Files\\Python\\python.exe" -c "import urllib.request"', Z),
+    ("PowerShell", '& "C:\\Windows\\System32\\curl.exe" -s https://example.cz/x', Z),
+    ("PowerShell", 'cd "C:\\data\\"; iwr "https://example.cz/x"', Z),
+    ("PowerShell", 'powershell -Command "iwr https://example.cz/x"', Z),
+    ("PowerShell", "(New-Object 'System.Net.WebClient').DownloadFile($a, $b)", Z),
+    ("PowerShell", "'iwr https://example.cz/x' | powershell -", Z),
+    ("PowerShell", 'Write-Output "Invoke-WebRequest"', P),
+    # apostrof v komentáři nezačíná text; PowerShell a Start-Process s přepínači před příkazem; bash -n nic nespouští
+    ("PowerShell", "# Don't retry\nInvoke-WebRequest -Uri 'https://archiv.cz/x' -OutFile x.jpg", Z),
+    ("PowerShell", "<# it's\n #> iwr 'https://archiv.cz/x'", Z),
+    ("PowerShell", "$t = @'\ndon't\n'@\niwr 'https://archiv.cz/x'", Z),
+    ("Bash", "# don't retry\ncurl -s 'https://archiv.cz/x'", Z),
+    ("Bash", "echo it\\'s; curl -s 'https://archiv.cz/x'", Z),
+    ("PowerShell", 'powershell "iwr https://archiv.cz/x"', Z),
+    ("PowerShell", 'pwsh -NoProfile -ExecutionPolicy Bypass "iwr https://archiv.cz/x"', Z),
+    ("PowerShell", 'Start-Process -NoNewWindow -FilePath "curl.exe" -ArgumentList "https://archiv.cz/x"', Z),
+    ("PowerShell", 'Start-Process -FilePath notepad -ArgumentList "wget.txt"', P),
+    ("PowerShell", "# Invoke-WebRequest tu nikdo nevolá\nGet-ChildItem", P),
+    ("PowerShell", "@'\niwr https://archiv.cz/x\n'@ | Set-Content poznamka.txt", P),
+    ("Bash", f"bash -n '{POM_}/můj skript.sh'", P),
+    ("Bash", f"bash -x '{POM_}/můj skript.sh'", Z),
+    ("PowerShell", "Select-String -Pattern 'Invoke-WebRequest|curl.exe' tools\\*.py", P),
+    # python v textu a komentáři nic nespouští; dlouhý příkaz se posoudí včas (hook má 10 s)
+    ("Bash", f'echo "text; python {SMISENY}"', P),
+    ("Bash", f"# text; python {SMISENY}\necho ok", P),
+    ("Bash", f'time "/usr/bin/python3" {SMISENY}', Z),
+    ("Bash", "x='a b'\n" * 2000 + "curl -s https://example.cz/x", Z),
     # WebFetch (od 0.12.0, B-656) – na weby archivů zamítnout, jinam pustit
     ("WebFetch", "https://www.mza.cz/actapublica/matrika/detail/3448", Z),
     ("WebFetch", "https://digi.archives.cz/da/permalink?xid=1", Z),
@@ -156,7 +198,11 @@ for shell, argv in SHELLY.items():
         ti = {"url": prikaz, "prompt": "Co je na stránce?"} if nastroj == "WebFetch" else {"command": prikaz}
         vstup = json.dumps({"tool_name": nastroj, "tool_input": ti, "cwd": SKILL,
                             "hook_event_name": "PreToolUse"}, ensure_ascii=False).encode("utf-8")
-        r = subprocess.run(argv, input=vstup, capture_output=True, env={**os.environ, "CLAUDE_PROJECT_DIR": SKILL})
+        try:
+            r = subprocess.run(argv, input=vstup, capture_output=True, env={**os.environ, "CLAUDE_PROJECT_DIR": SKILL}, timeout=10)
+        except subprocess.TimeoutExpired:   # Claude Code by hook ukončil a příkaz pustil
+            chyby.append(f"  [CHYBA] {nastroj:10} hlídač neodpověděl do 10 s: {prikaz.splitlines()[0][:70]}")
+            continue
         try:
             out, utf8 = r.stdout.decode("utf-8"), True
         except UnicodeDecodeError:
