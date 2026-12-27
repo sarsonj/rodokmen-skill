@@ -437,6 +437,116 @@ def test_ochrana_bez_roku():
     shutil.rmtree(os.path.dirname(d), ignore_errors=True)
 
 
+def _osoby(radky):
+    return "P = {\n" + "".join(f' {k}: dict(n="{n}", y="{y}", st="{st}", f={f!r}, r={r!r}),\n' for k, n, y, st, f, r in radky) + "}\n"
+
+
+BEZ_ROKU_OSOBY = _osoby([
+    (1, "Petr Vzor", "", "doc", [], []), (7, "Hana Tichá", "* 1850", "doc", [], []), (8, "Matěj Vzor", "", "doc", [], []),
+    (9, "Dorota Stará", "", "doc", ["× 1850 Holice"], ["kronika_2001"]),
+    (10, "Josef Malý", "", "doc", ["× 1850 Holice, Rozina Krátká"], []), (11, "Rozina Krátká", "", "doc", [], []),
+    (12, "Karel Dolní", "", "doc", [], ["krest_1861"]), (13, "Ota Dubínek", "", "doc", [], ["vzor_jiny_1840"]),
+    (17, "Tibor Dýmka", "", "doc", [], []), (25, "Anna Dolní", "", "doc", [], []), (16, "Marek Vzor", "", "doc", [], []),
+    (32, "Jakub Vzor", "", "doc", ["× Holice, Nela Brázdová"], []), (33, "Jana Pozdní", "", "doc", ["× 1960 Holice"], []),
+    (64, "Vít Vzor", "", "fam", [], []),
+    (128, "Pavel Vzor", "", "doc", [], [])]) + """SAME = {14: 17}
+SIDE = [dict(k=8, n="Zafirina Vzorová", t="sestra", r=[]), dict(k=9, n="Barbora Stará", t="sestra", r=[]),
+        dict(k=32, n="Zorina Vlnová", t="sestra", r=["krest_1861"]), dict(k=9, n="Luneta Dýmová (2001)", t="", r=["kronika_2001"])]
+"""
+BEZ_ROKU_ZAPISY = [
+    dict(klic="krest_1861", svazek="s1", snimek=1, druh="N", datum="2. 5. 1861", nazev="Křest dcery", shrnuti="Anna."),
+    dict(klic="vzor_jiny_1840", svazek="s1", snimek=2, druh="J", datum="", nazev="Dopis", shrnuti="Dopis z roku 1960."),
+    dict(klic="kronika_2001", svazek="s1", snimek=3, druh="J", datum="2001", nazev="Kronika Lunety", shrnuti="Žije Luneta Dýmová",
+         odkaz="https://example.org/luneta"),
+    dict(klic="krest_1945", svazek="s1", snimek=4, druh="N", datum="1945", nazev="Křest", shrnuti="Matce je 15 let.")]
+
+
+def test_linie_bez_roku():
+    """V linii není žádné narození ani úmrtí: předek může žít, dokud stáří nedoloží generace, sňatek nebo zápis."""
+    def vyvez(osoby):
+        open(os.path.join(d, "data", "osoby.py"), "w", encoding="utf-8").write(osoby)
+        export(d, "--prepsat")
+        ged, recs, _ = nacti_zip(os.path.join(d, "pracovni", "rodokmen.zip"))
+        return str(ged), recs, {int(k[2:-1]) for k, z in recs.items() if k.startswith("@I") and gi.first(z, "NAME") == "Žijící osoba"}
+    d = projekt(False)
+    json.dump(BEZ_ROKU_ZAPISY, open(os.path.join(d, "data", "zaznamy.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    ged, recs, skryti = vyvez(BEZ_ROKU_OSOBY)
+    ok("linie bez roků: skryti jen lidé do 4. generace bez dokladu stáří, předek z vyprávění a žena vdaná 1960; rok v klíči zápisu nestačí",
+       skryti == {1, 8, 13, 16, 33, 64}, skryti)
+    ok("sourozenec: bez dokladu vynechán, podle sňatku předka nebo vlastního zápisu zůstal",
+       "Zafirina" not in ged and "Barbora" in ged and "Zorina" in ged)
+    ok("nedatovaný sňatek předka neznámého stáří neprozradí partnerku", "Brázdová" not in ged)
+    ok("zápis společný s chráněným příbuzným: bez názvu, textu a odkazu", "Lunet" not in ged and "luneta" not in ged)
+    ged, recs, skryti = vyvez(_osoby([
+        (1, "Petr Vzor", "", "doc", [], ["krest_1945"]), (2, "Ota Dubínek", "", "doc", ["× po 1905 Holice"], []),
+        (3, "Vela Měsíčná", "", "doc", [], [])]) + "SAME = {}\nSIDE = []\n")
+    ok("„po 1905“ není doklad stáří, matka dítěte z roku 1945 může žít",
+       skryti == {1, 2, 3}, skryti)
+    ged, recs, skryti = vyvez(_osoby([(1, "Petr Vzor", "* 1945", "doc", [], []), (3, "Vela Měsíčná", "", "doc", [], [])])
+                              + "SAME = {}\nSIDE = []\n")
+    ok("matka dítěte narozeného 1945 může žít", 3 in skryti, skryti)
+    shutil.rmtree(os.path.dirname(d), ignore_errors=True)
+
+
+def test_kotva_bez_jmena():
+    """--rozdil: osoba, která ve stromu jméno nemá, ho u chráněného člověka nedostane z projektu."""
+    ex = ge.Export()
+    ex.P, ex.tree_ind = {1: dict(n="Ivo Zářil", ged="@Z1@"), 2: dict(n="Jan Dávný", ged="@Z1@")}, {"@Z1@": dict(_sub=[])}
+    ex.info = {1: dict(protected=True, died=False), 2: dict(protected=False, died=True)}
+    ex.famc = ex.fams_of = {}
+    ok("--rozdil: chráněná kotva bez jména ve stromu má zástupné jméno", "1 NAME Žijící osoba" in ex.anchor_lines(1)
+       and "1 NAME Jan Dávný" in ex.anchor_lines(2), ex.anchor_lines(1))
+
+
+def test_soukromi_zijicich():
+    """Rok narození jen ve faktu, rozmezí přes hranici 100 let a partner, který může žít, nesmí ven jménem."""
+    letos = 2026
+
+    def gedcom(osoby, **volby):
+        puvodni = ge.load_people, ge.jload
+        ge.load_people, ge.jload = lambda: dict(P=osoby, SIDE=[], SAME={}), lambda jmeno, vychozi: vychozi
+        try:
+            return ge.Export(with_images=False, now=letos, **volby).build()
+        finally:
+            ge.load_people, ge.jload = puvodni
+
+    # 1 je dávno mrtvý; kdyby Jan žil, musí být v exportu bez jména
+    for osoba, muze in ((dict(y="", f=["* 14. února 1966 Brno"]), True), (dict(y="", f=["* Brno 1966"]), True),
+                        (dict(y="", f=["* Brno čp. 1720, 1966"]), True), (dict(y="", f=["* 1924 nebo 3. 4. 1928 Lhota"]), True),
+                        (dict(y="", f=["* 14. února 1866 Brno (zápis opraven 1966)"]), False),
+                        (dict(y="* 1924–1928"), True), (dict(y="* 1914–1918"), False), (dict(y="* 1950–1955"), True),
+                        (dict(y="* 1890 – po 1950"), False), (dict(y="* 1922", note="Dcera Josefa. Žijící v Brně."), True),
+                        (dict(y="* 1921", note="Žijúci – údaje len základné."), True),
+                        (dict(y="1850–1920", note="Zemřel v Brně. Žijící potomci v USA."), False),
+                        (dict(y="1850–1920", note="Žijící potomci v USA."), False),
+                        (dict(y="* 1900", note="Bratr Karel, žijící v Praze."), False),
+                        (dict(y="* 1922", note="Rodinný údaj: žijící v Brně."), True),
+                        (dict(y="* 1924–1928", f=["* 1924 Brno"]), True), (dict(y="* 1914", f=["* 1924 nebo 1928 Brno"]), True),
+                        (dict(y="", f=["* Brno (1966)"]), True), (dict(y="", f=["* Brno (křest 1966)"]), True), (dict(y="", f=["* Brno (zápis opraven 1966)"]), False)):
+        ged = gedcom({1: dict(n="Dita Malá", y="1896–1966", st="fam"), 2: dict(n="Jan Vzorový", st="doc", **osoba)})
+        ok(f"může žít: {osoba}", ("Vzorov" in ged) is not muze, ged[-300:])
+
+    osoby = {1: dict(n="Dita Vzorová", y="* 1976", st="fam"),
+             2: dict(n="Josef Vzor", y="1930–1986", st="fam", f=["× 1961 Lhota, Anna Veselá"]),
+             3: dict(n="Anna Veselá", y="* 1940", st="fam", note="Žijící – údaje jen základní.")}
+    vetev = gedcom(osoby, root=2)
+    ok("--koren: žijící partnerka jen datem sňatku", "Vesel" not in vetev and "Sňatek: 1961" in vetev, vetev[-300:])
+    ok("--koren --zijici: jméno partnerky zůstane", "Vesel" in gedcom(osoby, root=2, living=True))
+    osoby[3] = dict(n="Anna Veselá", y="1931–1991", st="fam")
+    ok("--koren: mrtvá partnerka jménem", "Anna Veselá" in gedcom(osoby, root=2))
+    osoby[3] = dict(n="Anna", y="1931–1991", st="fam")
+    ok("--koren: mrtvá partnerka známá jen křestním jménem", "Anna Veselá" in gedcom(osoby, root=2))
+    osoby[3] = dict(n="Anna Dymová", y="1931–1991", st="fam")
+    ok("--koren: stejné křestní jméno, jiné příjmení: jen datum", "Vesel" not in gedcom(osoby, root=2))
+    osoby[3] = dict(n="Anna Veselá", st="doc")
+    ok("--koren: partnerka bez dat, která může žít: jen datum", "Vesel" not in gedcom(osoby, root=2))
+    osoby[3] = dict(n="Anna Veselá", y="1931–1991", st="fam")
+    for eva, root in (("Nová", 1), ("Nová", 2), ("Veselá", 2)):   # druhá žena, strom ji nezná
+        osoby[2]["f"] = [f"× 1985 Lhota, Eva {eva}"]
+        ged = gedcom(osoby, root=root)
+        ok(f"druhá žena Eva {eva}, kořen {root}: jen datum", "Eva" not in ged and "Sňatek: 1985" in ged, ged[-300:])
+
+
 def test_same_bez_radku():
     d = projekt(False)
     try:
@@ -601,9 +711,12 @@ def test_import_bez_argumentu():
 
 
 if __name__ == "__main__":
+    test_linie_bez_roku()
+    test_kotva_bez_jmena()
     test_data()
     test_misto_snatku()
     test_ochrana_bez_roku()
+    test_soukromi_zijicich()
     test_import_bez_argumentu()
     test_ukazka()
     test_umely()
