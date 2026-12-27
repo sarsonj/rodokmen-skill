@@ -87,6 +87,20 @@ zastavi(sl.pockej, WEB)
 over("vrácené hodiny nezpůsobí rok čekání", sum(cekani) < 60, cekani)
 
 zapis({})
+for potize, projde in ((3, True), (1000, False)):   # soubor stavu na okamžik drží jiný proces; trvale nečitelný dotaz zastaví
+    zbyva = [potize]
+
+    def drzi(cesta, *a, **k):
+        if str(cesta).endswith("archiv.example.json") and zbyva[0]:
+            zbyva[0] -= 1
+            raise PermissionError(13, "Permission denied", str(cesta))
+        return open(cesta, *a, **k)
+    sl.open = drzi
+    ano, _ = zastavi(sl.pockej, WEB)
+    del sl.open
+    over(f"stav držený jiným procesem ({potize}×): {'dotaz odejde' if projde else 'dotaz se zastaví'}", ano is not projde)
+
+zapis({})
 mez, sl.ZAMEK_S = sl.ZAMEK_S, 0.2
 vysledek = []
 with sl._Zamek._vlakna:   # zámek drží jiné vlákno a nepustí ho

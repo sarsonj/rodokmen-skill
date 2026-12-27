@@ -220,8 +220,15 @@ def _nacti(path):
     if path.startswith("pamet:"):
         return dict(_pamet.get(path, {}))
     try:
-        with open(path, encoding="utf-8") as f:
-            st = json.load(f)
+        for pokus in range(40):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    st = json.load(f)
+                break
+            except PermissionError:   # Windows: jiný proces soubor právě vyměňuje, nebo ho drží antivir
+                if pokus == 39:
+                    raise
+                time.sleep(0.025)
         if not _cely_stav(st):
             raise ValueError("nemá tvar stavu brzdy")
         return st
