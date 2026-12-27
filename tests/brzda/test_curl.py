@@ -51,7 +51,7 @@ def curl(*args, kod="200", stav="a"):
 
 
 def over(nazev, podminka, info=""):
-    vysledky.append(podminka)
+    vysledky.append(bool(podminka))
     print(f"[{'OK ' if podminka else 'CHYBA'}] {nazev} {info}")
 
 

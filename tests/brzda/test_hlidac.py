@@ -178,7 +178,7 @@ PRIPADY = [
     ("Bash", f'echo "text; python {SMISENY}"', P),
     ("Bash", f"# text; python {SMISENY}\necho ok", P),
     ("Bash", f'time "/usr/bin/python3" {SMISENY}', Z),
-    ("Bash", "echo ok\n" + 'echo "plain text"\n' * 5000 + "curl -s https://example.cz/x", Z),
+    ("Bash", "x='a b'\n" * 2000 + "curl -s https://example.cz/x", Z),
     # WebFetch (od 0.12.0, B-656) – na weby archivů zamítnout, jinam pustit
     ("WebFetch", "https://www.mza.cz/actapublica/matrika/detail/3448", Z),
     ("WebFetch", "https://digi.archives.cz/da/permalink?xid=1", Z),
@@ -198,7 +198,11 @@ for shell, argv in SHELLY.items():
         ti = {"url": prikaz, "prompt": "Co je na stránce?"} if nastroj == "WebFetch" else {"command": prikaz}
         vstup = json.dumps({"tool_name": nastroj, "tool_input": ti, "cwd": SKILL,
                             "hook_event_name": "PreToolUse"}, ensure_ascii=False).encode("utf-8")
-        r = subprocess.run(argv, input=vstup, capture_output=True, env={**os.environ, "CLAUDE_PROJECT_DIR": SKILL})
+        try:
+            r = subprocess.run(argv, input=vstup, capture_output=True, env={**os.environ, "CLAUDE_PROJECT_DIR": SKILL}, timeout=10)
+        except subprocess.TimeoutExpired:   # Claude Code by hook ukončil a příkaz pustil
+            chyby.append(f"  [CHYBA] {nastroj:10} hlídač neodpověděl do 10 s: {prikaz.splitlines()[0][:70]}")
+            continue
         try:
             out, utf8 = r.stdout.decode("utf-8"), True
         except UnicodeDecodeError:

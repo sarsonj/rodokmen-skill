@@ -2,7 +2,7 @@
 
 Z kořene repozitáře:  python3 -I -X utf8 tests/brzda/test_stav.py skills/rodokmen/tools
 """
-import contextlib, http.client, importlib.util, io, json, os, sys, tempfile
+import contextlib, http.client, importlib.util, io, json, os, sys, tempfile, threading
 
 TOOLS = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "skills/rodokmen/tools")
 os.environ["SLUSNE_STAV"] = tempfile.mkdtemp(prefix="test_stav_")
@@ -85,6 +85,17 @@ zapis({"dalsi_dotaz": hodiny[0] + 365 * 86400})
 cekani.clear()
 zastavi(sl.pockej, WEB)
 over("vrácené hodiny nezpůsobí rok čekání", sum(cekani) < 60, cekani)
+
+zapis({})
+mez, sl.ZAMEK_S = sl.ZAMEK_S, 0.2
+vysledek = []
+with sl._Zamek._vlakna:   # zámek drží jiné vlákno a nepustí ho
+    v = threading.Thread(target=lambda: vysledek.append(zastavi(sl.pockej, WEB)[0]), daemon=True)
+    v.start()
+    v.join(5)
+v.join(5)
+sl.ZAMEK_S = mez
+over("zámek držený jiným vláknem dotaz po limitu zastaví", vysledek == [True], vysledek)
 
 zapis({"stop": hodiny[0] + 12 * 3600 + 1800, "poradi": 1, "odmitnuti": [hodiny[0] + 12 * 3600]})
 ano, _ = zastavi(sl.pockej, WEB)
