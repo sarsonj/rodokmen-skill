@@ -52,8 +52,9 @@ zhruba po roce 1910 často online nebudou (kniha pokračuje za rok 1926, lhůta 
    **Když matrika chybí** (není online nebo se nedochovala), zkus rejstřík – bývá vedený zvlášť a přežil i tam, kde kniha
    ne. Zápis v rejstříku dokládá datum, místo a otce; zapiš ho jako `prob` (opis, ne originál) a matriku zkus později.
 4. **Bez indexu: neber snímek po snímku, půl interval** – nejdřív ověř, že kniha není řazená po vsích (níže), a hledej
-   uvnitř oddílu své vsi. Otevři prostřední snímek, přečti rok, ponech správnou polovinu a opakuj (200 snímků ≈ 8
-   stažení). Pořadí není přesné (zpětné dopisky): kolem nalezeného místa přečti ještě asi 3 snímky na obě strany.
+   uvnitř oddílu své vsi. První snímek odhadni ze známých bodů rok ↔ snímek (karta knihy, okraje oddílu): leží-li
+   1750 na snímku 10 a 1780 na snímku 100, rok 1760 čekej kolem snímku 40. Přečti rok, přidej ho k bodům a odhad
+   zpřesni; nepřibližuje-li se, otevři prostřední snímek zbylého úseku (200 snímků ≈ 8 stažení i v nejhorším). Pořadí není přesné (zpětné dopisky): kolem nalezeného místa přečti ještě asi 3 snímky na obě strany.
    Neznáš-li rok, půlením najdi začátek a konec možného období a to pak projdi celé. „Zápis tam není“ z pouhého
    půlení neplyne.
    Staré knihy svázané z **ročních výtahů** (Extractus, Consignatio, 18. stol.) nemusí jít po sobě a ročníky chybí;
