@@ -15,9 +15,11 @@ const names = [...new Set(Object.values(people).filter((p) => p.k > 1).map((p) =
     <span class="fan-btns">
       <button type="button" data-z="1.5" aria-label="Přiblížit">+</button>
       <button type="button" data-z="0.667" aria-label="Oddálit">−</button>
+      <button type="button" data-o="-30" aria-label="Otočit doleva" title="Otočit doleva">↺</button>
+      <button type="button" data-o="30" aria-label="Otočit doprava" title="Otočit doprava">↻</button>
       <button type="button" data-z="0">Celý</button>
     </span>
-    <span class="small muted fan-hint">Kolečkem myši přibližujte, tažením posouvejte, klepnutím na jméno otevřete stránku.</span>
+    <span class="small muted fan-hint">Kolečkem myši přibližujte, tažením posouvejte, šipkami ↺ ↻ nebo tažením se Shiftem otáčejte, klepnutím na jméno otevřete stránku.</span>
   </div>
   <div class="fan-stage" set:html={fan} />
 
@@ -28,6 +30,64 @@ const names = [...new Set(Object.values(people).filter((p) => p.k > 1).map((p) =
     const home = { x: full.x, y: full.y, w: full.width, h: full.height };
     let vb = { ...home };
     const apply = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+
+    // Otáčení vějíře: kolo se natočí o `uhel` a jména, která by skončila vzhůru nohama, se překlopí.
+    const kolo = svg.querySelector<SVGGElement>('.fan-kolo');
+    const [sx, sy] = kolo?.dataset.stred?.split(' ').map(Number) ?? [0, 0];
+    const stred = kolo?.querySelector('.fan-stred');
+    const paprsky = [...(kolo?.querySelectorAll<SVGGElement>('[data-paprsek]') ?? [])]
+      .map((el) => ({ el, a: Number(el.dataset.paprsek), t: el.getAttribute('transform')!, preklopeno: false }));
+    const oblouky = [...(kolo?.querySelectorAll<SVGGElement>('[data-oblouk]') ?? [])]
+      .map((el) => ({ el, a: Number(el.dataset.oblouk), dole: el.children[0].hasAttribute('display') }));
+    let uhel = 0;
+    const mod = (a: number) => ((a % 360) + 360) % 360;
+    const otocBod = (x: number, y: number, d: number) => {
+      const c = Math.cos(d * Math.PI / 180), s = Math.sin(d * Math.PI / 180);
+      return { x: sx + (x - sx) * c - (y - sy) * s, y: sy + (x - sx) * s + (y - sy) * c };
+    };
+    const natoc = (a: number) => {
+      if (!kolo) return;
+      uhel = mod(a);
+      kolo.setAttribute('transform', `rotate(${uhel} ${sx} ${sy})`);
+      stred?.setAttribute('transform', `rotate(${-uhel} ${sx} ${sy})`);
+      for (const p of paprsky) {
+        const preklopit = (mod(p.a) < 180) !== (mod(p.a + uhel) < 180);
+        if (preklopit === p.preklopeno) continue;
+        p.preklopeno = preklopit;
+        p.el.setAttribute('transform', preklopit ? `${p.t} rotate(180)` : p.t);
+      }
+      for (const o of oblouky) {
+        const e = mod(o.a + uhel), dole = e > 90 && e < 270;
+        if (dole === o.dole) continue;
+        o.dole = dole;
+        o.el.children[dole ? 0 : 1].setAttribute('display', 'none');
+        o.el.children[dole ? 1 : 0].removeAttribute('display');
+      }
+    };
+    // Otočí o d stupňů kolem bodu obrazovky (výchozí: střed), takže přiblížené místo při otáčení neuteče.
+    const otocO = (d: number, cx?: number, cy?: number) => {
+      const r = svg.getBoundingClientRect();
+      const p = toSvg(cx ?? r.left + r.width / 2, cy ?? r.top + r.height / 2);
+      const n = otocBod(p.x, p.y, d);
+      vb.x += n.x - p.x; vb.y += n.y - p.y;
+      natoc(uhel + d); apply();
+    };
+    let zbyva = 0, bezi = 0, cas = 0;   // plynulé otáčení tlačítky (podle času, ne počtu snímků); další klepnutí se přičte
+    const zastav = () => { cancelAnimationFrame(bezi); bezi = 0; zbyva = 0; };
+    const otacej = (d: number) => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { otocO(d); return; }
+      zbyva += d;
+      if (bezi) return;
+      cas = performance.now();
+      const krok = (ted: number) => {
+        let k = zbyva * (1 - Math.exp(-Math.max(0, ted - cas) / 80));
+        if (Math.abs(zbyva - k) < 0.5) k = zbyva;
+        cas = ted;
+        zbyva -= k; otocO(k);
+        bezi = zbyva ? requestAnimationFrame(krok) : 0;
+      };
+      bezi = requestAnimationFrame(krok);
+    };
     const toSvg = (cx: number, cy: number) => {
       const r = svg.getBoundingClientRect();
       const s = Math.max(vb.w / r.width, vb.h / r.height);
@@ -54,8 +114,10 @@ const names = [...new Set(Object.values(people).filter((p) => p.k > 1).map((p) =
 
     // drag to pan (mouse + one finger), pinch to zoom (two fingers)
     const pts = new Map<number, { x: number; y: number }>();
-    let moved = 0, pinch = 0;
-    stage.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; });
+    let moved = 0, pinch = 0, smer = 0, natoceni = 0;   // smer = úhel spojnice dvou prstů, natoceni = součet změn
+    const rozdil = (a: number, b: number) => mod(a - b + 180) - 180;
+    const smerOd = (x0: number, y0: number, x: number, y: number) => Math.atan2(y - y0, x - x0) * 180 / Math.PI;
+    stage.addEventListener('pointerdown', (e) => { zastav(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; });
     stage.addEventListener('pointermove', (e) => {
       const prev = pts.get(e.pointerId);
       if (!prev) return;
@@ -64,21 +126,40 @@ const names = [...new Set(Object.values(people).filter((p) => p.k > 1).map((p) =
         const [a, b] = [...pts.values()];
         const d = Math.hypot(a.x - b.x, a.y - b.y);
         if (pinch) zoomAt(d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2);
+        const u = smerOd(a.x, a.y, b.x, b.y);
+        if (kolo && pinch) {   // dva prsty i otáčejí, ale až po zřetelném pootočení (jinak by se kolo viklalo při zoomu)
+          const du = rozdil(u, smer);
+          natoceni += du;
+          if (Math.abs(natoceni) > 12) { otocO(du, (a.x + b.x) / 2, (a.y + b.y) / 2); natoceni = Math.sign(natoceni) * 1000; }
+        }
+        smer = u;
         pinch = d; moved += 10;
         return;
       }
       const { s } = toSvg(e.clientX, e.clientY);
       const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
       moved += Math.abs(dx) + Math.abs(dy);
+      if (kolo && e.shiftKey) {
+        if (moved > 4) {
+          stage.setPointerCapture(e.pointerId);
+          const r = svg.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2;
+          otocO(rozdil(smerOd(mx, my, e.clientX, e.clientY), smerOd(mx, my, prev.x, prev.y)));
+        }
+        return;
+      }
       if (moved > 4) { stage.setPointerCapture(e.pointerId); vb.x -= dx * s; vb.y -= dy * s; apply(); }
     });
-    const up = (e: PointerEvent) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
+    const up = (e: PointerEvent) => { pts.delete(e.pointerId); if (pts.size < 2) { pinch = 0; natoceni = 0; } };
     stage.addEventListener('pointerup', up);
     stage.addEventListener('pointercancel', up);
     stage.addEventListener('click', (e) => { if (moved > 4) { e.preventDefault(); e.stopPropagation(); } }, true);
 
     document.querySelectorAll<HTMLButtonElement>('.fan-btns button').forEach((b) =>
-      b.addEventListener('click', () => { const z = Number(b.dataset.z); if (z) zoomAt(z); else { vb = { ...home }; apply(); } })
+      b.addEventListener('click', () => {
+        if (b.dataset.o) { otacej(Number(b.dataset.o)); return; }
+        const z = Number(b.dataset.z);
+        if (z) zoomAt(z); else { zastav(); vb = { ...home }; natoc(0); apply(); }
+      })
     );
 
     // search: zoom to the ancestor's segment and highlight it
@@ -91,9 +172,11 @@ const names = [...new Set(Object.values(people).filter((p) => p.k > 1).map((p) =
       const hits = [...svg.querySelectorAll<SVGAElement>('.fan-links a')].filter((a) => norm(a.querySelector('title')?.textContent ?? '').includes(q));
       if (!hits.length) return;
       hits.forEach((a) => a.classList.add('hit'));
+      zastav();
       const bb = (hits[0].lastElementChild as SVGGraphicsElement).getBBox();
+      const m = otocBod(bb.x + bb.width / 2, bb.y + bb.height / 2, uhel);
       const w = Math.max(bb.width, bb.height) * 7;
-      vb = { x: bb.x + bb.width / 2 - w / 2, y: bb.y + bb.height / 2 - w / 2, w, h: w };
+      vb = { x: m.x - w / 2, y: m.y - w / 2, w, h: w };
       apply();
     });
   </script>

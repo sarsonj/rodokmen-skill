@@ -25,15 +25,18 @@ exec(open(os.path.join(ROOT, "data", "osoby.py"), encoding="utf-8-sig").read(), 
 P, LINES = ns["P"], ns.get("LINES", {})
 WEBCFG = json.load(open(os.path.join(ROOT, "data", "web.json"), encoding="utf-8-sig")) if os.path.exists(os.path.join(ROOT, "data", "web.json")) else {}
 
-# Web lze přibližovat – má i generace 11–13 v tenkých prstencích s drobným písmem. Větší plátno jen když takové předky
-# známe, jinak by se menší rodokmen zbytečně zmenšil.
-HLUBOKY = WEB and any(isinstance(k, int) and k >= 2 ** 11 for k in P)
-W, H = ((5200, 5200) if HLUBOKY else (4520, 4520)) if WEB else (4600, 5650)
-CX, CY = (W / 2, 2760) if not WEB else (W // 2, H // 2)
+# Generace od 11 výš mají tenké prstence s drobným písmem. Větší plátno jen když takové předky známe, jinak by se menší
+# rodokmen zbytečně zmenšil. Kreslí se vždy všechny známé generace, na webu i na plakátu.
+NEJDAL = max((k.bit_length() - 1 for k in P if isinstance(k, int)), default=0)   # nejstarší známá generace
 RINGS = [(0, 240), (240, 440), (440, 650), (650, 880), (880, 1100), (1100, 1380),
          (1380, 1640), (1640, 1870), (1870, 2010), (2010, 2130), (2130, 2240)]
-if HLUBOKY:
-    RINGS += [(2240, 2370), (2370, 2480), (2480, 2580)]
+if NEJDAL >= 11:
+    RINGS += [(2240, 2370), (2370, 2480), (2480, 2580)] + [(2580 + 90 * i, 2670 + 90 * i) for i in range(NEJDAL - 13)]
+    RINGS = RINGS[:NEJDAL + 1]
+OKRAJ = RINGS[-1][1]                # poloměr celého vějíře
+NAVIC = OKRAJ - 2240                # o kolik je větší než základních 11 prstenců
+W, H = (2 * OKRAJ + 40,) * 2 if WEB else (4600 + 2 * NAVIC, 5650 + 2 * NAVIC)
+CX, CY = (W / 2, 2760 + NAVIC) if not WEB else (W // 2, H // 2)
 BASE = {8: "#EFB45F", 9: "#F09A78", 10: "#E58AA6", 11: "#B99AE0",
         12: "#86B8E8", 13: "#6FCBB9", 14: "#9CD17A", 15: "#D3D46A"}
 LIGHT = {3: 0.0, 4: 0.18, 5: 0.32, 6: 0.44, 7: 0.55, 8: 0.64, 9: 0.72, 10: 0.78, 11: 0.82, 12: 0.85, 13: 0.88}
@@ -109,10 +112,20 @@ for _a, _c in sorted(SAME.items()):
                 HREFS.setdefault(_t, HREFS[_k])
 
 
+def sam(k):
+    """Druhý rodič téhož dítěte není znám → k zaplní i jeho místo, aby výseč nezůstala do hloubky prázdná.
+    Rodiče výchozí osoby se nerozšiřují: levá polovina je vždy otcova, pravá matčina."""
+    return gen(k) > 1 and k in P and k ^ 1 not in P
+
+
 def angles(k):
-    g = gen(k); n = 2 ** g; i = k - n
-    span = 360 / n
-    return 180 + i * span, 180 + (i + 1) * span
+    if k == 1:
+        return 180, 540
+    a0, a1 = angles(k >> 1)
+    if sam(k):
+        return a0, a1
+    am = (a0 + a1) / 2
+    return (am, a1) if k & 1 else (a0, am)
 
 
 def fill(k):
@@ -123,7 +136,7 @@ def fill(k):
         return "#5B4A3A"
     if g <= 2:
         return SIDE_COL[(k >> (g - 1)) & 1]
-    c = mix(BASE[k >> (g - 3)], LIGHT[g])
+    c = mix(BASE[k >> (g - 3)], LIGHT.get(g, 0.88))
     return mix(c, 0.45) if p.get("st") in ("prob", "mh") else c
 
 
@@ -131,9 +144,33 @@ def fit(text, avail, fmax, fmin):
     return max(fmin, min(fmax, avail / (0.56 * max(len(text), 1))))
 
 
+def oblouk(k, lines, r0, r1, a0, a1, bottom):
+    """Řádky textu po oblouku; bottom = čitelné ve spodní polovině kruhu. Cesty přidá do defs, vrátí prvky <text>."""
+    gap = [s * 1.25 for _, s, _ in lines]
+    # radii from outer to inner as read top-to-bottom
+    cur = (r0 + r1) / 2 + sum(gap) / 2
+    order, out = [], []
+    for (t, s, a), h in zip(lines, gap):
+        cur -= h
+        order.append((t, s, a, cur + h * 0.28))
+    if bottom:   # read inner→outer, so reverse radii
+        radii = [o[3] for o in order][::-1]
+        order = [(t, s, a, r + s * 0.55) for (t, s, a, _), r in zip(order, radii)]
+    pad = min(3.0, (a1 - a0) * 0.04)
+    b0, b1 = a0 + pad, a1 - pad
+    for j, (t, s, a, r) in enumerate(order):
+        pid = f"p{k}_{j}{'d' if bottom else ''}"
+        s = min(s, math.radians(b1 - b0) * r / (0.56 * max(len(t), 1)))
+        (xa, ya), (xb, yb) = (pt(r, b1), pt(r, b0)) if bottom else (pt(r, b0), pt(r, b1))
+        defs.append(f'<path id="{pid}" d="M{xa:.1f},{ya:.1f} A{r:.1f},{r:.1f} 0 {1 if b1 - b0 > 180 else 0} '
+                    f'{0 if bottom else 1} {xb:.1f},{yb:.1f}" fill="none"/>')
+        out.append(f'<text font-size="{s:.1f}" {a}><textPath href="#{pid}" startOffset="50%" text-anchor="middle">{html.escape(t)}</textPath></text>')
+    return out
+
+
 paths, defs, texts, links = [], [], [], []
-slots = sorted({k for k in P if gen(k) < len(RINGS)} |   # starší předky než poslední prstenec vynech
-               {c for k in P for c in (2 * k, 2 * k + 1) if gen(c) < len(RINGS) and k in P})
+# Neznámé rodiče nekresli – větev prostě skončí; jen u rodičů výchozí osoby zůstane šedé místo, ať nechybí půlka kruhu.
+slots = sorted(set(P) | {2, 3})
 for k in slots:
     g = gen(k)
     r0, r1 = RINGS[g]
@@ -152,56 +189,37 @@ for k in slots:
     unknown = st == "unk"
     style = 'font-style="italic" fill="#8A8278"' if unknown else ('font-style="italic" fill="#2B2620"' if st in ("prob", "mh") else 'fill="#1F1A15"')
     if g == 0:
+        texts.append('<g class="fan-stred">')
         texts.append(f'<text x="{CX}" y="{CY - 8}" text-anchor="middle" font-size="44" font-weight="700" fill="#FFF8EE">{html.escape(name)}</text>')
-        texts.append(f'<text x="{CX}" y="{CY + 46}" text-anchor="middle" font-size="34" fill="#F1E3CF">{html.escape(yrs)}</text>')
+        texts.append(f'<text x="{CX}" y="{CY + 46}" text-anchor="middle" font-size="34" fill="#F1E3CF">{html.escape(yrs)}</text></g>')
         continue
     am = (a0 + a1) / 2
     if g <= 4:   # tangential text on arcs
-        rm = (r0 + r1) / 2
         lines = []
         if g == 3 and k in LINES:
             lines.append((LINES[k][0].upper(), 21, 'font-weight="700" letter-spacing="4" fill="#5A4632"'))
         lines.append((name, {1: 40, 2: 34, 3: 30, 4: 27}[g], f'font-weight="600" {style}'))
         if yrs:
             lines.append((yrs, {1: 30, 2: 27, 3: 24, 4: 22}[g], f'{style}'))
-        gap = [s * 1.25 for _, s, _ in lines]
-        total = sum(gap)
         bottom = 90 < (am % 360) < 270
-        # radii from outer to inner as read top-to-bottom
-        cur = rm + total / 2
-        order = []
-        for (t, s, a), h in zip(lines, gap):
-            cur -= h
-            order.append((t, s, a, cur + h * 0.28))
-        if bottom:   # read inner→outer, so reverse radii
-            radii = [o[3] for o in order][::-1]
-            order = [(t, s, a, r + s * 0.55) for (t, s, a, _), r in zip(order, radii)]
-        for j, (t, s, a, r) in enumerate(order):
-            pid = f"p{k}_{j}"
-            pad = min(3.0, (a1 - a0) * 0.04)
-            b0, b1 = a0 + pad, a1 - pad
-            arc_len = math.radians(b1 - b0) * r
-            s = min(s, arc_len / (0.56 * max(len(t), 1)))
-            if bottom:
-                xa, ya = pt(r, b1); xb, yb = pt(r, b0)
-                d = f"M{xa:.1f},{ya:.1f} A{r:.1f},{r:.1f} 0 {1 if b1 - b0 > 180 else 0} 0 {xb:.1f},{yb:.1f}"
-            else:
-                xa, ya = pt(r, b0); xb, yb = pt(r, b1)
-                d = f"M{xa:.1f},{ya:.1f} A{r:.1f},{r:.1f} 0 {1 if b1 - b0 > 180 else 0} 1 {xb:.1f},{yb:.1f}"
-            defs.append(f'<path id="{pid}" d="{d}" fill="none"/>')
-            texts.append(f'<text font-size="{s:.1f}" {a}><textPath href="#{pid}" startOffset="50%" text-anchor="middle">{html.escape(t)}</textPath></text>')
+        if WEB:   # web vějíř otáčí: připravit čtení shora i zdola, přepíná Platno.astro podle natočení
+            texts.append(f'<g data-oblouk="{am:.2f}">'
+                         f'<g{" display=\"none\"" if bottom else ""}>{"".join(oblouk(k, lines, r0, r1, a0, a1, False))}</g>'
+                         f'<g{"" if bottom else " display=\"none\""}>{"".join(oblouk(k, lines, r0, r1, a0, a1, True))}</g></g>')
+        else:
+            texts += oblouk(k, lines, r0, r1, a0, a1, bottom)
     else:        # radial text
         rm = (r0 + r1) / 2
         depth = (r1 - r0) - 22
         arc = math.radians(a1 - a0) * rm
-        f1 = fit(name, depth, MAXF[g], MINF[g])
-        f2 = fit(yrs, depth, MAXF[g] * 0.85, MINF[g] * 0.9) if yrs else 0
+        f1 = fit(name, depth, MAXF.get(g, 5), MINF.get(g, 0.3))
+        f2 = fit(yrs, depth, MAXF.get(g, 5) * 0.85, MINF.get(g, 0.3) * 0.9) if yrs else 0
         two = yrs and arc >= (f1 + f2) * 1.15
         if not two:
             f1 = min(f1, arc / 1.25)
         rot = am - 90 if (am % 360) < 180 else am + 90
         x, y = pt(rm, am)
-        tw = f'transform="translate({x:.1f},{y:.1f}) rotate({rot:.2f})"'
+        tw = f'transform="translate({x:.1f},{y:.1f}) rotate({rot:.2f})"' + (f' data-paprsek="{am:.2f}"' if WEB else "")
         if two:
             h = (f1 + f2) * 1.08
             texts.append(f'<g {tw}><text y="{-h / 2 + f1 * 0.85:.1f}" text-anchor="middle" font-size="{f1:.1f}" font-weight="600" {style}>{html.escape(name)}</text>'
@@ -219,7 +237,7 @@ maxg = max(gen(k) for k in P)
 title = (f'<text x="{W / 2}" y="250" text-anchor="middle" font-family="Georgia, \'Times New Roman\', serif" font-size="128" fill="#3B2E22">{html.escape(WEBCFG.get("nazev", "Rodokmen"))}</text>'
          f'<text x="{W / 2}" y="370" text-anchor="middle" font-size="50" fill="#6B5A48">{len(known)} známých předků v {maxg + 1} generacích · {len(doc)} doloženo matrikou · {len(recs)} matričních zápisů</text>')
 
-lx, ly = 300, CY + 2240 + 170
+lx, ly = 300 + NAVIC, CY + OKRAJ + 170
 legend = []
 items = [(k, LINES[k][0]) for k in range(8, 16) if k in LINES]
 
@@ -249,13 +267,15 @@ for idx, (k, nm) in enumerate(items):
                   f'<text x="{x + 76}" y="{y}" font-size="40"><tspan font-weight="700" fill="#3B2E22">{html.escape(nm)}</tspan>'
                   f'<tspan fill="#5E5245"> – {html.escape(desc[k])}</tspan></text>')
 sy = ly + 4 * 78 + 50
+SEDA = any(fill(k) == EMPTY for k in slots)
 legend.append(f'<rect x="{lx}" y="{sy - 34}" width="44" height="44" rx="6" fill="{mix(BASE[8], 0.2)}"/>'
               f'<text x="{lx + 64}" y="{sy}" font-size="36" fill="#3B2E22">doloženo matrikou</text>'
               f'<rect x="{lx + 520}" y="{sy - 34}" width="44" height="44" rx="6" fill="{mix(mix(BASE[8], 0.2), 0.45)}"/>'
               f'<text x="{lx + 584}" y="{sy}" font-size="36" font-style="italic" fill="#3B2E22">pravděpodobné</text>'
-              f'<rect x="{lx + 1000}" y="{sy - 34}" width="44" height="44" rx="6" fill="{EMPTY}"/>'
-              f'<text x="{lx + 1064}" y="{sy}" font-size="36" fill="#3B2E22">zatím neznámé</text>'
-              f'<text x="{lx + 1500}" y="{sy}" font-size="36" fill="#5E5245">uprostřed {html.escape(P[1]["n"].split()[0])}, každý prstenec = o generaci starší; vlevo otcova, vpravo matčina strana</text>')
+              + (f'<rect x="{lx + 1000}" y="{sy - 34}" width="44" height="44" rx="6" fill="{EMPTY}"/>'
+                 f'<text x="{lx + 1064}" y="{sy}" font-size="36" fill="#3B2E22">zatím neznámé</text>'
+                 if SEDA else "") +
+              f'<text x="{lx + (1500 if SEDA else 1000)}" y="{sy}" font-size="36" fill="#5E5245">uprostřed {html.escape(P[1]["n"].split()[0])}, každý prstenec = o generaci starší; vlevo otcova, vpravo matčina strana</text>')
 footer = (f'<text x="{W / 2}" y="{H - 50}" text-anchor="middle" font-size="36" fill="#7A6B5B">'
           f'{html.escape(WEBCFG.get("zapati", ""))}</text>')
 
@@ -265,7 +285,8 @@ svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBo
 if WEB:
     open(OUT, "w", encoding="utf-8", newline="\n").write(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" font-family="{FONT}" class="fan">'
-        f'<defs>{"".join(defs)}</defs>{"".join(paths)}{"".join(texts)}<g class="fan-links">{"".join(links)}</g></svg>')
+        f'<defs>{"".join(defs)}</defs><g class="fan-kolo" data-stred="{CX} {CY}">'
+        f'{"".join(paths)}{"".join(texts)}<g class="fan-links">{"".join(links)}</g></g></svg>')
     print(OUT, len(links), "odkazů")
     sys.exit(0)
 os.makedirs(OUT, exist_ok=True)
@@ -282,7 +303,8 @@ prof = tempfile.mkdtemp(prefix="fanchart-")
 before = os.path.getmtime(png_path) if os.path.exists(png_path) else 0
 try:   # velký plakát na pomalejším stroji: Chrome PNG dopíše, ale skončí až po limitu – rozhoduje, zda PNG vznikl
     subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={prof}",
-                    "--force-device-scale-factor=1", f"--window-size={W},{H}", f"--screenshot={png_path}",
+                    f"--force-device-scale-factor={2 if NEJDAL >= 11 else 1}",   # drobná jména nejstarších generací
+                    f"--window-size={W},{H}", f"--screenshot={png_path}",
                     __import__("pathlib").Path(html_path).as_uri()], check=True, capture_output=True, timeout=300)
 except subprocess.TimeoutExpired:
     pass
