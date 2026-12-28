@@ -198,7 +198,7 @@ tolik neubývají.
   a ohlásit). Ať u každého prošlého snímku napíše, co na něm skutečně přečetl (rok, první jméno), a zmíní i zjevně
   související výskyty. Rejstřík ať čte po sloupcích (`mapa_knihy.py … --sloupce`, `reference/matriky.md` → Čtení
   písma) – jeho „v rejstříku není“ bez toho neber jako výsledek. Výsledky
-  hledání v katalogu ať čte do poslední stránky. Dej mu kartu knihy (`knihy.py ukaz <klíč>`) a chtěj zpět, co se do ní má doplnit.
+  hledání v katalogu ať čte do poslední stránky. V knize bez rejstříku ať hledá půlením (`reference/matriky.md`, bod 4). Dej mu kartu knihy (`knihy.py ukaz <klíč>`) a chtěj zpět, co se do ní má doplnit.
 - Pomocník píše jen do `pracovni/pom_<větev>/`, **do `data/` nikdy**. Zapisuješ ty; výstupy nemaž, dokud nejsou vytěžené.
 - **Záporný výsledek pomocníka („prošel jsem snímky 20–60, není tam“) není hotový výsledek** – chybné „není“ schová
   předka natrvalo. Přijmi ho jen s dokladem: u každého snímku první a poslední jméno a rozsah dat, čtené ve zvětšení
