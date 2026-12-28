@@ -25,17 +25,18 @@ exec(open(os.path.join(ROOT, "data", "osoby.py"), encoding="utf-8-sig").read(), 
 P, LINES = ns["P"], ns.get("LINES", {})
 WEBCFG = json.load(open(os.path.join(ROOT, "data", "web.json"), encoding="utf-8-sig")) if os.path.exists(os.path.join(ROOT, "data", "web.json")) else {}
 
-# Web lze přibližovat – má i generace od 11 výš v tenkých prstencích s drobným písmem. Větší plátno jen když takové předky
-# známe, jinak by se menší rodokmen zbytečně zmenšil.
+# Generace od 11 výš mají tenké prstence s drobným písmem. Větší plátno jen když takové předky známe, jinak by se menší
+# rodokmen zbytečně zmenšil. Kreslí se vždy všechny známé generace, na webu i na plakátu.
 NEJDAL = max((k.bit_length() - 1 for k in P if isinstance(k, int)), default=0)   # nejstarší známá generace
-HLUBOKY = WEB and NEJDAL >= 11
-NAVIC = max(0, NEJDAL - 13) if WEB else 0   # generace nad 13: každá dostane další prstenec a plátno se zvětší
-W, H = ((5200 + 180 * NAVIC,) * 2 if HLUBOKY else (4520, 4520)) if WEB else (4600, 5650)
-CX, CY = (W / 2, 2760) if not WEB else (W // 2, H // 2)
 RINGS = [(0, 240), (240, 440), (440, 650), (650, 880), (880, 1100), (1100, 1380),
          (1380, 1640), (1640, 1870), (1870, 2010), (2010, 2130), (2130, 2240)]
-if HLUBOKY:
-    RINGS += [(2240, 2370), (2370, 2480), (2480, 2580)] + [(2580 + 90 * i, 2670 + 90 * i) for i in range(NAVIC)]
+if NEJDAL >= 11:
+    RINGS += [(2240, 2370), (2370, 2480), (2480, 2580)] + [(2580 + 90 * i, 2670 + 90 * i) for i in range(NEJDAL - 13)]
+    RINGS = RINGS[:NEJDAL + 1]
+OKRAJ = RINGS[-1][1]                # poloměr celého vějíře
+NAVIC = OKRAJ - 2240                # o kolik je větší než základních 11 prstenců
+W, H = (2 * OKRAJ + 40,) * 2 if WEB else (4600 + 2 * NAVIC, 5650 + 2 * NAVIC)
+CX, CY = (W / 2, 2760 + NAVIC) if not WEB else (W // 2, H // 2)
 BASE = {8: "#EFB45F", 9: "#F09A78", 10: "#E58AA6", 11: "#B99AE0",
         12: "#86B8E8", 13: "#6FCBB9", 14: "#9CD17A", 15: "#D3D46A"}
 LIGHT = {3: 0.0, 4: 0.18, 5: 0.32, 6: 0.44, 7: 0.55, 8: 0.64, 9: 0.72, 10: 0.78, 11: 0.82, 12: 0.85, 13: 0.88}
@@ -168,8 +169,8 @@ def oblouk(k, lines, r0, r1, a0, a1, bottom):
 
 
 paths, defs, texts, links = [], [], [], []
-slots = sorted({k for k in P if gen(k) < len(RINGS)} |   # plakát: starší předky než poslední prstenec vynech
-               {c for k in P for c in (2 * k, 2 * k + 1) if gen(c) < len(RINGS) and not sam(c ^ 1)})
+# Neznámé rodiče nekresli – větev prostě skončí; jen u rodičů výchozí osoby zůstane šedé místo, ať nechybí půlka kruhu.
+slots = sorted(set(P) | {2, 3})
 for k in slots:
     g = gen(k)
     r0, r1 = RINGS[g]
@@ -236,7 +237,7 @@ maxg = max(gen(k) for k in P)
 title = (f'<text x="{W / 2}" y="250" text-anchor="middle" font-family="Georgia, \'Times New Roman\', serif" font-size="128" fill="#3B2E22">{html.escape(WEBCFG.get("nazev", "Rodokmen"))}</text>'
          f'<text x="{W / 2}" y="370" text-anchor="middle" font-size="50" fill="#6B5A48">{len(known)} známých předků v {maxg + 1} generacích · {len(doc)} doloženo matrikou · {len(recs)} matričních zápisů</text>')
 
-lx, ly = 300, CY + 2240 + 170
+lx, ly = 300 + NAVIC, CY + OKRAJ + 170
 legend = []
 items = [(k, LINES[k][0]) for k in range(8, 16) if k in LINES]
 
@@ -266,13 +267,15 @@ for idx, (k, nm) in enumerate(items):
                   f'<text x="{x + 76}" y="{y}" font-size="40"><tspan font-weight="700" fill="#3B2E22">{html.escape(nm)}</tspan>'
                   f'<tspan fill="#5E5245"> – {html.escape(desc[k])}</tspan></text>')
 sy = ly + 4 * 78 + 50
+SEDA = any(fill(k) == EMPTY for k in slots)
 legend.append(f'<rect x="{lx}" y="{sy - 34}" width="44" height="44" rx="6" fill="{mix(BASE[8], 0.2)}"/>'
               f'<text x="{lx + 64}" y="{sy}" font-size="36" fill="#3B2E22">doloženo matrikou</text>'
               f'<rect x="{lx + 520}" y="{sy - 34}" width="44" height="44" rx="6" fill="{mix(mix(BASE[8], 0.2), 0.45)}"/>'
               f'<text x="{lx + 584}" y="{sy}" font-size="36" font-style="italic" fill="#3B2E22">pravděpodobné</text>'
-              f'<rect x="{lx + 1000}" y="{sy - 34}" width="44" height="44" rx="6" fill="{EMPTY}"/>'
-              f'<text x="{lx + 1064}" y="{sy}" font-size="36" fill="#3B2E22">zatím neznámé</text>'
-              f'<text x="{lx + 1500}" y="{sy}" font-size="36" fill="#5E5245">uprostřed {html.escape(P[1]["n"].split()[0])}, každý prstenec = o generaci starší; vlevo otcova, vpravo matčina strana</text>')
+              + (f'<rect x="{lx + 1000}" y="{sy - 34}" width="44" height="44" rx="6" fill="{EMPTY}"/>'
+                 f'<text x="{lx + 1064}" y="{sy}" font-size="36" fill="#3B2E22">zatím neznámé</text>'
+                 if SEDA else "") +
+              f'<text x="{lx + (1500 if SEDA else 1000)}" y="{sy}" font-size="36" fill="#5E5245">uprostřed {html.escape(P[1]["n"].split()[0])}, každý prstenec = o generaci starší; vlevo otcova, vpravo matčina strana</text>')
 footer = (f'<text x="{W / 2}" y="{H - 50}" text-anchor="middle" font-size="36" fill="#7A6B5B">'
           f'{html.escape(WEBCFG.get("zapati", ""))}</text>')
 
@@ -300,7 +303,8 @@ prof = tempfile.mkdtemp(prefix="fanchart-")
 before = os.path.getmtime(png_path) if os.path.exists(png_path) else 0
 try:   # velký plakát na pomalejším stroji: Chrome PNG dopíše, ale skončí až po limitu – rozhoduje, zda PNG vznikl
     subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={prof}",
-                    "--force-device-scale-factor=1", f"--window-size={W},{H}", f"--screenshot={png_path}",
+                    f"--force-device-scale-factor={2 if NEJDAL >= 11 else 1}",   # drobná jména nejstarších generací
+                    f"--window-size={W},{H}", f"--screenshot={png_path}",
                     __import__("pathlib").Path(html_path).as_uri()], check=True, capture_output=True, timeout=300)
 except subprocess.TimeoutExpired:
     pass
