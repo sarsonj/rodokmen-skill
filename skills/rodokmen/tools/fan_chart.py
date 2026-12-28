@@ -109,10 +109,20 @@ for _a, _c in sorted(SAME.items()):
                 HREFS.setdefault(_t, HREFS[_k])
 
 
+def sam(k):
+    """Druhý rodič téhož dítěte není znám → k zaplní i jeho místo, aby výseč nezůstala do hloubky prázdná.
+    Rodiče výchozí osoby se nerozšiřují: levá polovina je vždy otcova, pravá matčina."""
+    return gen(k) > 1 and k in P and k ^ 1 not in P
+
+
 def angles(k):
-    g = gen(k); n = 2 ** g; i = k - n
-    span = 360 / n
-    return 180 + i * span, 180 + (i + 1) * span
+    if k == 1:
+        return 180, 540
+    a0, a1 = angles(k >> 1)
+    if sam(k):
+        return a0, a1
+    am = (a0 + a1) / 2
+    return (am, a1) if k & 1 else (a0, am)
 
 
 def fill(k):
@@ -131,9 +141,33 @@ def fit(text, avail, fmax, fmin):
     return max(fmin, min(fmax, avail / (0.56 * max(len(text), 1))))
 
 
+def oblouk(k, lines, r0, r1, a0, a1, bottom):
+    """Řádky textu po oblouku; bottom = čitelné ve spodní polovině kruhu. Cesty přidá do defs, vrátí prvky <text>."""
+    gap = [s * 1.25 for _, s, _ in lines]
+    # radii from outer to inner as read top-to-bottom
+    cur = (r0 + r1) / 2 + sum(gap) / 2
+    order, out = [], []
+    for (t, s, a), h in zip(lines, gap):
+        cur -= h
+        order.append((t, s, a, cur + h * 0.28))
+    if bottom:   # read inner→outer, so reverse radii
+        radii = [o[3] for o in order][::-1]
+        order = [(t, s, a, r + s * 0.55) for (t, s, a, _), r in zip(order, radii)]
+    pad = min(3.0, (a1 - a0) * 0.04)
+    b0, b1 = a0 + pad, a1 - pad
+    for j, (t, s, a, r) in enumerate(order):
+        pid = f"p{k}_{j}{'d' if bottom else ''}"
+        s = min(s, math.radians(b1 - b0) * r / (0.56 * max(len(t), 1)))
+        (xa, ya), (xb, yb) = (pt(r, b1), pt(r, b0)) if bottom else (pt(r, b0), pt(r, b1))
+        defs.append(f'<path id="{pid}" d="M{xa:.1f},{ya:.1f} A{r:.1f},{r:.1f} 0 {1 if b1 - b0 > 180 else 0} '
+                    f'{0 if bottom else 1} {xb:.1f},{yb:.1f}" fill="none"/>')
+        out.append(f'<text font-size="{s:.1f}" {a}><textPath href="#{pid}" startOffset="50%" text-anchor="middle">{html.escape(t)}</textPath></text>')
+    return out
+
+
 paths, defs, texts, links = [], [], [], []
 slots = sorted({k for k in P if gen(k) < len(RINGS)} |   # starší předky než poslední prstenec vynech
-               {c for k in P for c in (2 * k, 2 * k + 1) if gen(c) < len(RINGS) and k in P})
+               {c for k in P for c in (2 * k, 2 * k + 1) if gen(c) < len(RINGS) and not sam(c ^ 1)})
 for k in slots:
     g = gen(k)
     r0, r1 = RINGS[g]
@@ -152,44 +186,25 @@ for k in slots:
     unknown = st == "unk"
     style = 'font-style="italic" fill="#8A8278"' if unknown else ('font-style="italic" fill="#2B2620"' if st in ("prob", "mh") else 'fill="#1F1A15"')
     if g == 0:
+        texts.append('<g class="fan-stred">')
         texts.append(f'<text x="{CX}" y="{CY - 8}" text-anchor="middle" font-size="44" font-weight="700" fill="#FFF8EE">{html.escape(name)}</text>')
-        texts.append(f'<text x="{CX}" y="{CY + 46}" text-anchor="middle" font-size="34" fill="#F1E3CF">{html.escape(yrs)}</text>')
+        texts.append(f'<text x="{CX}" y="{CY + 46}" text-anchor="middle" font-size="34" fill="#F1E3CF">{html.escape(yrs)}</text></g>')
         continue
     am = (a0 + a1) / 2
     if g <= 4:   # tangential text on arcs
-        rm = (r0 + r1) / 2
         lines = []
         if g == 3 and k in LINES:
             lines.append((LINES[k][0].upper(), 21, 'font-weight="700" letter-spacing="4" fill="#5A4632"'))
         lines.append((name, {1: 40, 2: 34, 3: 30, 4: 27}[g], f'font-weight="600" {style}'))
         if yrs:
             lines.append((yrs, {1: 30, 2: 27, 3: 24, 4: 22}[g], f'{style}'))
-        gap = [s * 1.25 for _, s, _ in lines]
-        total = sum(gap)
         bottom = 90 < (am % 360) < 270
-        # radii from outer to inner as read top-to-bottom
-        cur = rm + total / 2
-        order = []
-        for (t, s, a), h in zip(lines, gap):
-            cur -= h
-            order.append((t, s, a, cur + h * 0.28))
-        if bottom:   # read inner→outer, so reverse radii
-            radii = [o[3] for o in order][::-1]
-            order = [(t, s, a, r + s * 0.55) for (t, s, a, _), r in zip(order, radii)]
-        for j, (t, s, a, r) in enumerate(order):
-            pid = f"p{k}_{j}"
-            pad = min(3.0, (a1 - a0) * 0.04)
-            b0, b1 = a0 + pad, a1 - pad
-            arc_len = math.radians(b1 - b0) * r
-            s = min(s, arc_len / (0.56 * max(len(t), 1)))
-            if bottom:
-                xa, ya = pt(r, b1); xb, yb = pt(r, b0)
-                d = f"M{xa:.1f},{ya:.1f} A{r:.1f},{r:.1f} 0 {1 if b1 - b0 > 180 else 0} 0 {xb:.1f},{yb:.1f}"
-            else:
-                xa, ya = pt(r, b0); xb, yb = pt(r, b1)
-                d = f"M{xa:.1f},{ya:.1f} A{r:.1f},{r:.1f} 0 {1 if b1 - b0 > 180 else 0} 1 {xb:.1f},{yb:.1f}"
-            defs.append(f'<path id="{pid}" d="{d}" fill="none"/>')
-            texts.append(f'<text font-size="{s:.1f}" {a}><textPath href="#{pid}" startOffset="50%" text-anchor="middle">{html.escape(t)}</textPath></text>')
+        if WEB:   # web vějíř otáčí: připravit čtení shora i zdola, přepíná Platno.astro podle natočení
+            texts.append(f'<g data-oblouk="{am:.2f}">'
+                         f'<g{" display=\"none\"" if bottom else ""}>{"".join(oblouk(k, lines, r0, r1, a0, a1, False))}</g>'
+                         f'<g{"" if bottom else " display=\"none\""}>{"".join(oblouk(k, lines, r0, r1, a0, a1, True))}</g></g>')
+        else:
+            texts += oblouk(k, lines, r0, r1, a0, a1, bottom)
     else:        # radial text
         rm = (r0 + r1) / 2
         depth = (r1 - r0) - 22
@@ -201,7 +216,7 @@ for k in slots:
             f1 = min(f1, arc / 1.25)
         rot = am - 90 if (am % 360) < 180 else am + 90
         x, y = pt(rm, am)
-        tw = f'transform="translate({x:.1f},{y:.1f}) rotate({rot:.2f})"'
+        tw = f'transform="translate({x:.1f},{y:.1f}) rotate({rot:.2f})"' + (f' data-paprsek="{am:.2f}"' if WEB else "")
         if two:
             h = (f1 + f2) * 1.08
             texts.append(f'<g {tw}><text y="{-h / 2 + f1 * 0.85:.1f}" text-anchor="middle" font-size="{f1:.1f}" font-weight="600" {style}>{html.escape(name)}</text>'
@@ -265,7 +280,8 @@ svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBo
 if WEB:
     open(OUT, "w", encoding="utf-8", newline="\n").write(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" font-family="{FONT}" class="fan">'
-        f'<defs>{"".join(defs)}</defs>{"".join(paths)}{"".join(texts)}<g class="fan-links">{"".join(links)}</g></svg>')
+        f'<defs>{"".join(defs)}</defs><g class="fan-kolo" data-stred="{CX} {CY}">'
+        f'{"".join(paths)}{"".join(texts)}<g class="fan-links">{"".join(links)}</g></g></svg>')
     print(OUT, len(links), "odkazů")
     sys.exit(0)
 os.makedirs(OUT, exist_ok=True)
