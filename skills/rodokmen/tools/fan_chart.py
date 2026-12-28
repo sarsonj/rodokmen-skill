@@ -25,15 +25,17 @@ exec(open(os.path.join(ROOT, "data", "osoby.py"), encoding="utf-8-sig").read(), 
 P, LINES = ns["P"], ns.get("LINES", {})
 WEBCFG = json.load(open(os.path.join(ROOT, "data", "web.json"), encoding="utf-8-sig")) if os.path.exists(os.path.join(ROOT, "data", "web.json")) else {}
 
-# Web lze přibližovat – má i generace 11–13 v tenkých prstencích s drobným písmem. Větší plátno jen když takové předky
+# Web lze přibližovat – má i generace od 11 výš v tenkých prstencích s drobným písmem. Větší plátno jen když takové předky
 # známe, jinak by se menší rodokmen zbytečně zmenšil.
-HLUBOKY = WEB and any(isinstance(k, int) and k >= 2 ** 11 for k in P)
-W, H = ((5200, 5200) if HLUBOKY else (4520, 4520)) if WEB else (4600, 5650)
+NEJDAL = max((k.bit_length() - 1 for k in P if isinstance(k, int)), default=0)   # nejstarší známá generace
+HLUBOKY = WEB and NEJDAL >= 11
+NAVIC = max(0, NEJDAL - 13) if WEB else 0   # generace nad 13: každá dostane další prstenec a plátno se zvětší
+W, H = ((5200 + 180 * NAVIC,) * 2 if HLUBOKY else (4520, 4520)) if WEB else (4600, 5650)
 CX, CY = (W / 2, 2760) if not WEB else (W // 2, H // 2)
 RINGS = [(0, 240), (240, 440), (440, 650), (650, 880), (880, 1100), (1100, 1380),
          (1380, 1640), (1640, 1870), (1870, 2010), (2010, 2130), (2130, 2240)]
 if HLUBOKY:
-    RINGS += [(2240, 2370), (2370, 2480), (2480, 2580)]
+    RINGS += [(2240, 2370), (2370, 2480), (2480, 2580)] + [(2580 + 90 * i, 2670 + 90 * i) for i in range(NAVIC)]
 BASE = {8: "#EFB45F", 9: "#F09A78", 10: "#E58AA6", 11: "#B99AE0",
         12: "#86B8E8", 13: "#6FCBB9", 14: "#9CD17A", 15: "#D3D46A"}
 LIGHT = {3: 0.0, 4: 0.18, 5: 0.32, 6: 0.44, 7: 0.55, 8: 0.64, 9: 0.72, 10: 0.78, 11: 0.82, 12: 0.85, 13: 0.88}
@@ -133,7 +135,7 @@ def fill(k):
         return "#5B4A3A"
     if g <= 2:
         return SIDE_COL[(k >> (g - 1)) & 1]
-    c = mix(BASE[k >> (g - 3)], LIGHT[g])
+    c = mix(BASE[k >> (g - 3)], LIGHT.get(g, 0.88))
     return mix(c, 0.45) if p.get("st") in ("prob", "mh") else c
 
 
@@ -166,7 +168,7 @@ def oblouk(k, lines, r0, r1, a0, a1, bottom):
 
 
 paths, defs, texts, links = [], [], [], []
-slots = sorted({k for k in P if gen(k) < len(RINGS)} |   # starší předky než poslední prstenec vynech
+slots = sorted({k for k in P if gen(k) < len(RINGS)} |   # plakát: starší předky než poslední prstenec vynech
                {c for k in P for c in (2 * k, 2 * k + 1) if gen(c) < len(RINGS) and not sam(c ^ 1)})
 for k in slots:
     g = gen(k)
@@ -209,8 +211,8 @@ for k in slots:
         rm = (r0 + r1) / 2
         depth = (r1 - r0) - 22
         arc = math.radians(a1 - a0) * rm
-        f1 = fit(name, depth, MAXF[g], MINF[g])
-        f2 = fit(yrs, depth, MAXF[g] * 0.85, MINF[g] * 0.9) if yrs else 0
+        f1 = fit(name, depth, MAXF.get(g, 5), MINF.get(g, 0.3))
+        f2 = fit(yrs, depth, MAXF.get(g, 5) * 0.85, MINF.get(g, 0.3) * 0.9) if yrs else 0
         two = yrs and arc >= (f1 + f2) * 1.15
         if not two:
             f1 = min(f1, arc / 1.25)

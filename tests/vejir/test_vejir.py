@@ -73,6 +73,14 @@ check("jediný rodič výchozí osoby zůstane ve své půlce", u[3] in ((0, 180
 check("prarodič zaplní celou půlku", u[6] == u[3], u)
 check("neznámý otec výchozí osoby zůstane šedý", prazdnych(koren) >= 1)
 
+# starší generace než pevné prstence: každá dostane další a vejde se na plátno
+linie = [2 ** g for g in range(17)] + [3]
+koren, u = vejir(linie)
+strana = float(koren.get("viewBox").split()[2])
+check("předek v 16. generaci nazpět je na webu vidět", 2 ** 16 in u, max(u))
+cisla = [float(x) for p in koren.iter(f"{NS}path") if p.get("fill") != "none" for x in re.findall(r"[ML]([\d.-]+),", p.get("d"))]
+check("vějíř se vejde na plátno", min(cisla) >= 0 and max(cisla) <= strana, (min(cisla), max(cisla), strana))
+
 vejir([1])
 check("samotná výchozí osoba nespadne", True)
 
