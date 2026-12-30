@@ -27,7 +27,8 @@ P = {
 }
 ```
 - `n` jméno (ženy rodným příjmením), `y` roky pro přehledy (`"* 1895"`, `"1890–1944"`, `"asi 1720–1785"`, `"1680 – před 1740"`,
-  `"† 1940"` když známe jen úmrtí; jen odhad narození `"* asi 1700"`; nic nevíme → `""`). Odhad („asi“) se na webu ukáže jako ≈.
+  `"† 1940"` když známe jen úmrtí; jen odhad narození `"* asi 1700"`; neznámé narození `"* ? – po 1750"`; nic nevíme → `""`).
+  Odhad („asi“, „~“, „nejspíš“) se na webu ukáže jako ≈.
 - `f` fakta: začínají `*` (narození), `×` (sňatek), `†` (úmrtí) nebo jsou volný text (řemeslo, bydliště).
   Názvy obcí ve faktech používá mapa (`mista.json` → `re`).
   Tvar: **`značka datum místo [čp. N], doplněk (poznámka)`** – doplněk vždy **za čárkou**: u sňatku partner

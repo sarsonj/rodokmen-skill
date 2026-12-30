@@ -33,6 +33,16 @@ PRIKLADY = [
     ("1707–před 1753", "1707–před 1753"),
     ("* 1700 – †", "* 1700"),                  # úmrtí bez roku: zůstane značka narození, obě kopie stejně
     ("* 1700 – † ?", "* 1700"),
+    ("* ? – po 1750", "žil 1750"),             # dřív „* 1750“: rok, kdy žil, vypadal jako narození
+    ("* ? – před 1750", "† před 1750"),
+    ("* ? – 1810/1815", "† 1815"),
+    ("~1730 – 1800", "≈1730–1800"),            # odhad nesmí vypadat jako doložený rok
+    ("* nejspíš 1760", "* ≈1760"),
+    ("1750 (?) – 1820", "1750?–1820"),
+    ("před 1740 – 1790", "před 1740–1790"),
+    ("žil 1718", "žil 1718"),                  # dřív „1718“ a „1724–1728“: vypadalo to jako narození a úmrtí
+    ("doložen 1724–1728", "žil 1724–1728"),
+    ("zmiňována 1651", "žil 1651"),
 ]
 
 chyby = 0
