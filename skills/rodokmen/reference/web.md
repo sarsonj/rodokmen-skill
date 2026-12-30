@@ -163,6 +163,12 @@ a po úpravě zkontroluj web na mobilu i počítači.
 
 ## Vějíř jako plakát
 `python3 -I tools/fan_chart.py vystupy/` → SVG a HTML (a PNG, je-li nainstalovaný Google Chrome, na Windows i Microsoft Edge) k tisku.
+Vějíř ukáže všechny generace, ať je rodokmen jakkoli hluboký. Má dvě rozložení:
+- `--klasicky` – každý předek stejně široký díl jako ostatní z jeho generace; od 10. generace jsou díly tenké jako vlas.
+- `--vetve` – šířka dílu podle počtu známých předků ve větvi (polovina kruhu se dělí klasicky, aby žádný rod nezmizel),
+  takže se čitelně vejdou i větve do 17. století.
+Bez přepínače se pro rodokmen s 10 a více generacemi vybere `--vetve`. Na webu má stránka Vějíř přepínač „Podle větví /
+Klasický“ (odkaz přímo na klasické rozložení: `/vejir/#klasicky`); úvodní stránka ukazuje výchozí rozložení.
 
 ## Aktualizace staršího projektu
 Znovu spusť `python3 -I SKILL_DIR/tools/novy_projekt.py <složka projektu>`. Data (`data/`, výřezy) zůstanou. Projekt má
