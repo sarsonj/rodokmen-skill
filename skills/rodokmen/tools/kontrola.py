@@ -217,6 +217,12 @@ def main():
         for f in ("klic", "druh", "datum", "nazev", "shrnuti"):
             if not z.get(f):
                 err.append(f"zápis {k}: chybí pole '{f}'")
+            elif f in ("datum", "nazev", "shrnuti"):
+                h = z[f]
+                if not isinstance(h, str) or len(h.strip()) < 2:   # skript vzal text místo seznamu a uložil jen první písmeno
+                    err.append(f"zápis {k}: pole '{f}' je zkomolené ({h!r}) – oprav podle snímku nebo zálohy")
+                elif f == "datum" and not re.search(r"\d{4}", h):
+                    warn.append(f"zápis {k}: datum „{h}“ nemá čtyřmístný rok")
         if z.get("svazek") and z["svazek"] not in svazky:
             err.append(f"zápis {k}: svazek '{z['svazek']}' není v data/svazky.json")
         if z.get("ukazka"):   # vymyšlený zápis ukázkové rodiny – nemá snímek ani přepis
