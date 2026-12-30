@@ -61,6 +61,7 @@ PRIPADY = [   # (název, údaje, muž?, obce na mapě)
     ("poddaní panství", ["rodiče Jan a Marie; poddaní do Hořic", "sedlák ve Střelné"], True, ["Střelná"]),
     ("„poddaný v …“ je bydliště", ["poddaný v Hořicích", "poddaná ve Střelné"], True, ["Hořice", "Střelná"]),
     ("„poddaného v …“ je otec", ["syn Jana, poddaného v Hořicích"], True, []),
+    ("„poddaní v …“ jsou rodiče", ["rodiče Jan a Marie, poddaní v Hořicích"], True, []),
     ("matka: „matka Marie z …“", ["matka Marie z Bašnic"], True, []),
 ]
 for nazev, fakty, muz, cekam in PRIPADY:

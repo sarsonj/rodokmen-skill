@@ -132,10 +132,10 @@ NEVESTA = re.compile(rf"(^×[^,;()]*\(ze?\s+[^()]+\)(?=\s+{_JMENO}))|(?<!ženich
 
 # Kde se událost stala osobě, poví začátek věty; co následuje o lidech kolem zápisu (kmotři, svědci, oddávající, vrchnost,
 # u muže nevěsta), jsou cizí obce: „kmotr Jan Kolář z Lhoty“, „svědci … z Dolan“, „poddaní lhotského panství“.
-# „poddaný v Hořicích“ je bydliště; „poddaného v …“ bývá otec.
+# „poddaný v Hořicích“ je bydliště; „poddaného v …“ bývá otec, „poddaní v …“ rodiče.
 OKOLNOSTI = re.compile(r"^\s*(?:\w+\s+)?okolnosti zápisu\s*:")
 KOLEM_ZAPISU = (r"\b(?:kmot[rř]|svěd[ek]|svědc|družb|družič|řečník|factor|oddáv|oddal|křtil|pokřtil|zaopat[rř]|porodní b|bába|souhlas|svolil|"
-                r"přítomn|poddan(?!(?:ý|á|í)\s+ve?\s+[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ])|ohlášk|na rukou ho držel{})[^;]*")
+                r"přítomn|poddan(?!(?:ý|á)\s+ve?\s+[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ])|ohlášk|na rukou ho držel{})[^;]*")
 KOLEM_MUZ, KOLEM_ZENA = re.compile(KOLEM_ZAPISU.format("|nevěst")), re.compile(KOLEM_ZAPISU.format(""))
 
 
