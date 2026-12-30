@@ -5,6 +5,18 @@ import Record from '../../components/Record.astro';
 import Pedigree from '../../components/Pedigree.astro';
 import MobileTree from '../../components/MobileTree.astro';
 import { people, families, lineByK, records, dateKey, href, statusClass } from '../../lib/data.js';
+import strom from '../../generated/strom.json';
+import cas from '../../generated/cas.json';
+import { zazil, regionsOf, when, type CasData } from '../../lib/cas-dejiny';
+
+// „Co zažil/a“: dějinné události za života (stejný výpočet jako panel na záložce Strom)
+const casData = cas as unknown as CasData;
+const kin = new Map<string, string[]>();
+for (const n of strom.nodes as { id: string; p?: string[] }[]) for (const par of n.p ?? []) {
+  kin.set(n.id, [...(kin.get(n.id) ?? []), par]);
+  kin.set(par, [...(kin.get(par) ?? []), n.id]);
+}
+const regionOf = regionsOf(casData, (id) => kin.get(id) ?? []);
 
 export function getStaticPaths() {
   return Object.keys(people).map((slug) => ({ params: { slug } }));
@@ -13,6 +25,8 @@ const p = people[Astro.params.slug];
 const line = p.line ? lineByK[p.line] : null;
 const recs = [...new Set(p.records)].filter((r) => records[r]).sort((a, b) => dateKey(records[a].date) - dateKey(records[b].date));
 const path = [...p.path].reverse().filter(Boolean);
+const zz = casData.osoby ? zazil(p.slug, p.sex, casData, regionOf) : [];
+const she = p.sex === 'F';
 ---
 <Base title={p.name} description={`${p.name} ${p.years} – ${p.rel}`}>
   <div class="crumbs">
@@ -24,6 +38,7 @@ const path = [...p.path].reverse().filter(Boolean);
     <span class="chip">{p.rel}</span>
     {line && <a class="chip" href={href.line(line.slug)}><span class="dot" style={`background:${line.color}`}></span>rod {line.name}</a>}
     <span class={`chip ${statusClass(p.st)}`}>{p.status}</span>
+    <a class="chip" href={`/strom/#${p.slug}`}>Ukázat ve stromu</a>
   </div>
 
   {p.also.length > 0 && (
@@ -64,6 +79,27 @@ const path = [...p.path].reverse().filter(Boolean);
     </>
   )}
 
+  {zz.length > 0 && (
+    <>
+      <h2>Co {she ? 'zažila' : 'zažil'}</h2>
+      <p class="muted small">Velké dějinné události za {she ? 'jejího' : 'jeho'} života a {she ? 'její' : 'jeho'} věk v té době.
+        <a href={`/strom/?pohled=cas#${p.slug}`}>Ukázat na časové ose</a></p>
+      <ul class="zazil">
+        {zz.map(({ e, age, died }) => (
+          <li>
+            <span class="zz-age">{age}</span>
+            <span class="zz-ev">
+              <strong>{e.zdroj ? <a href={e.zdroj} target="_blank" rel="noopener">{e.nazev}</a> : e.nazev}</strong>
+              <span class="muted"> · {when(e)}</span>
+              {died && <span class="zz-died"> · ve stejné době {she ? 'zemřela' : 'zemřel'} – příčina z toho neplyne</span>}
+              {e.popis && <span class="zz-popis">{e.popis}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
+
   <h2>Předci</h2>
   <div class="only-desktop"><Pedigree k={p.k} /></div>
   <div class="only-mobile"><MobileTree k={p.k} /></div>
@@ -79,3 +115,14 @@ const path = [...p.path].reverse().filter(Boolean);
   {recs.length ? <div class="recs">{recs.map((r) => <Record id={r} showPeople exclude={p.slug} />)}</div>
     : <p class="muted">K této osobě zatím nemáme vlastní matriční zápis – údaje pocházejí ze zápisů jejích dětí{p.st === 'fam' ? ' nebo od rodiny' : ''}.</p>}
 </Base>
+
+<style>
+  .zazil { list-style: none; margin: 0.6rem 0 0; padding: 0; max-width: 46rem; }
+  .zazil li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.8rem; padding: 0.55rem 0; border-top: 1px solid var(--line); }
+  .zazil li:first-child { border-top: 0; }
+  .zz-age { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+  .zz-ev strong { font-weight: 600; }
+  .zz-died { color: var(--accent); font-size: 0.9rem; }
+  .zz-popis { display: block; font-size: 0.9rem; color: var(--muted); margin-top: 0.15rem; text-wrap: pretty; }
+  @media (max-width: 600px) { .zazil li { grid-template-columns: 1fr; gap: 0.15rem; } }
+</style>

@@ -165,6 +165,40 @@ def main():
                 err.append(f"boční příbuzný '{s.get('n')}' cituje neexistující zápis '{r}'")
         if not (s.get("t") or "").strip():
             warn.append(f"boční příbuzný '{s.get('n')}' nemá text (t) – na webu bude jen jméno")
+        # nepovinná pole pro záložku Strom (vztah, y, st, sex, partner)
+        if s.get("vztah") not in (None, "sourozenec", "dite", "manzel", "pribuzny"):
+            err.append(f"boční příbuzný '{s.get('n')}': neznámý vztah '{s.get('vztah')}' "
+                       "(sourozenec / dite / manzel / pribuzny)")
+        if s.get("st") not in (None, "doc", "prob", "fam", "mh", "unk"):
+            err.append(f"boční příbuzný '{s.get('n')}': neznámý stav '{s.get('st')}'")
+        if s.get("sex") not in (None, "M", "F"):
+            err.append(f"boční příbuzný '{s.get('n')}': pohlaví (sex) musí být \"M\" nebo \"F\"")
+        if s.get("st") == "doc" and not s.get("r"):
+            warn.append(f"boční příbuzný '{s.get('n')}' je 'doc', ale necituje žádný zápis (r)")
+        if s.get("vztah") == "dite" and s.get("k") == 1:
+            err.append(f"boční příbuzný '{s.get('n')}': vztah 'dite' u výchozí osoby nedává smysl")
+    # nepovinné dějinné události pro pohled „V čase“ (data/historie.json)
+    hist = jload("historie.json", {})
+    mista = jload("mista.json", {})
+    ids = set()
+    for i, e in enumerate(hist.get("udalosti", []) if isinstance(hist, dict) else []):
+        nm = f"historie.json: událost {e.get('id') or i + 1}"
+        if not e.get("id") or e["id"] in ids:
+            err.append(f"{nm}: chybí nebo se opakuje id")
+        ids.add(e.get("id"))
+        if not isinstance(e.get("od"), int) or (e.get("do") is not None and (not isinstance(e["do"], int) or e["do"] < e["od"])):
+            err.append(f"{nm}: od/do musí být roky (čísla) a do ≥ od")
+        if not (e.get("nazev") or "").strip():
+            err.append(f"{nm}: chybí název")
+        if e.get("druh") not in ("valka", "epidemie", "hlad", "reforma", "stat", "povstani"):
+            err.append(f"{nm}: neznámý druh '{e.get('druh')}' (valka / epidemie / hlad / reforma / stat / povstani)")
+        if e.get("oblast") not in ("cz", "cechy", "morava", "sk", "cs"):
+            err.append(f"{nm}: neznámá oblast '{e.get('oblast')}' (cz / cechy / morava / sk / cs)")
+        for x in e.get("mista", []):
+            if x not in mista:
+                err.append(f"{nm}: obec '{x}' není v mista.json")
+        if not (e.get("zdroj") or "").strip():
+            warn.append(f"{nm}: chybí zdroj (odkaz) – doplnit před zveřejněním")
     for a, c in SAME.items():
         if isinstance(a, int) and isinstance(c, int) and (je_predek(a, c) or je_predek(c, a)):
             err.append(f"SAME: {a} -> {c}, ale jedno číslo je předkem druhého – osoba by byla svým vlastním předkem")
