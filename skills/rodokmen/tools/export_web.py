@@ -270,6 +270,297 @@ def cloudflare_files(cfg, digest):
           + json.dumps(wrangler, ensure_ascii=False, indent=2) + "\n")
 
 
+SIDE_VZTAH = ("sourozenec", "dite", "manzel", "pribuzny")
+
+
+def tree_data(P, SIDE, slugs, people, recs):
+    """Data pro záložku Strom: osoby (předci + SIDE s polem `vztah`) a vazby. Každá osoba má `p` (rodiče) a `sp`
+    (manželé); děti a sourozence si stránka dopočítá. Sourozenec předka, jehož rodiče neznáme, nese `sib` = předek."""
+    nodes, side_of = {}, {}
+    for k in sorted(P):
+        s = slugs.get(k)
+        if not s or s not in people or people[s]["k"] != k:
+            continue
+        p = people[s]
+        nodes[s] = dict(id=s, n=p["name"], y=p["y"], st=p["st"], sex=p["sex"], k=k, rel=p["rel"], line=p["lineSlug"],
+                        f=p["facts"][:8], note=p["note"][:320] + ("…" if len(p["note"]) > 320 else ""),
+                        nr=len(p["records"]), p=[x for x in (p["father"], p["mother"]) if x],
+                        sp=[x for x in [p["spouse"]] if x and k > 1])
+    used = set(nodes)
+    for i, s in enumerate(SIDE):
+        v, anc = s.get("vztah"), slugs.get(s.get("k"))
+        if v not in SIDE_VZTAH or anc not in nodes:
+            continue
+        full = s["n"].strip()
+        short = re.sub(r"\s*\([^()]*\)$", "", full).strip() or full   # „Marie Nováková (sestra Jana)“ → jméno
+        sid = slugify(short) or f"osoba-{i}"
+        while sid in used:
+            sid += "-" + str(i)
+        used.add(sid)
+        st = s.get("st") or ("doc" if s.get("r") else "fam")
+        sex = s.get("sex") or ("F" if re.search(r"ová\b", short) else "M")
+        node = dict(id=sid, n=short, nf=full if full != short else None, y=s.get("y", ""), st=st, sex=sex, vztah=v,
+                    of=anc, t=s.get("t", ""), partner=s.get("partner"), p=[], sp=[],
+                    r=[dict(key=r, title=recs[r]["title"]) for r in s.get("r", []) if r in recs])
+        a = nodes[anc]
+        if v == "sourozenec":
+            node["p"] = list(a["p"]) or []
+            if not a["p"]:
+                node["sib"] = anc
+        elif v == "dite":
+            node["p"] = [anc] + [x for x in a["sp"] if nodes.get(x, {}).get("k")][:1]
+        elif v == "manzel":
+            node["sp"] = [anc]
+            a["sp"].append(sid)
+        side_of.setdefault(anc, []).append(sid)
+        nodes[sid] = node
+    for n in nodes.values():   # prázdná pole pryč – menší soubor
+        for key in [k for k, x in n.items() if x in (None, "", [])]:
+            del n[key]
+    return dict(root=slugs[1], nodes=list(nodes.values()))
+
+
+# --- Časová osa (pohled „V čase“ na záložce Strom): události osob s datem a mírou přesnosti -----------------------
+# Data se jen čtou. Datum = dict(y, m?, d?, q?): q = "asi" | "před" | "po" | "snad" (snad = nejisté čtení „(?)“).
+_DATE_FULL = re.compile(r"(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})")
+_DATE_MY = re.compile(r"\b(\d{1,2})/(\d{4})\b")
+_DATE_Y = re.compile(r"(?<![\d/.])(1[5-9]\d\d|20[0-4]\d)(?!\d)")
+_QUAL = (("před", "před"), ("nejpozději", "před"), ("po", "po"), ("nejdříve", "po"), ("asi", "asi"), ("kolem", "asi"),
+         ("cca", "asi"), ("mezi", "mezi"), ("≈", "asi"), ("snad", "snad"), ("pravděpodobně", "snad"))
+_MONTHS = {"led": 1, "únor": 2, "břez": 3, "dub": 4, "květ": 5, "června": 6, "červen": 6, "července": 7, "červenec": 7,
+           "srp": 8, "září": 9, "říj": 10, "listop": 11, "prosin": 12}
+
+
+def parse_date(text):
+    """První datum v textu → dict(y, m, d, q, at) nebo None (at = pozice v textu). Kvalifikátor hledá těsně před datem."""
+    best = None
+    for rx, kind in ((_DATE_FULL, "dmy"), (_DATE_MY, "my"), (_DATE_Y, "y")):
+        for m in rx.finditer(text):
+            if kind == "my" and not 1 <= int(m.group(1)) <= 12:   # „22/1492“ je číslo domu, ne měsíc/rok
+                continue
+            if kind != "dmy" and re.search(r"(č\.|čp\.|č\. p\.|No\.?)\s*(\d+/)?$", text[:m.start()]):   # „čp. 1050“
+                continue
+            if best is None or m.start() < best[0].start():
+                best = (m, kind)
+            break
+    if not best:
+        return None
+    m, kind = best
+    if kind == "dmy":
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        out = dict(y=y, m=mo, d=d) if 1 <= mo <= 12 and 1 <= d <= 31 else dict(y=y)
+    elif kind == "my":
+        out = dict(y=int(m.group(2)), m=int(m.group(1))) if 1 <= int(m.group(1)) <= 12 else dict(y=int(m.group(2)))
+    else:
+        out = dict(y=int(m.group(1)))
+        before = text[max(0, m.start() - 22):m.start()].lower()
+        mon = next((v for k, v in _MONTHS.items() if re.search(r"\b" + k + r"\w*\s*$", before)), None)
+        if mon:   # „v březnu 1809“
+            out["m"] = mon
+    before = text[max(0, m.start() - 16):m.start()].lower()
+    for word, q in _QUAL:
+        if re.search(r"(^|[\s(])" + re.escape(word) + r"\b[^\d]*$", before) or (word == "≈" and before.rstrip().endswith("≈")):
+            out["q"] = q
+            break
+    after = text[m.end():m.end() + 20]
+    rng = re.match(r"\s*(?:[–-]|a\b)\s*(?:asi\s+)?(?:\d{1,2}/)?(1[5-9]\d\d|20[0-4]\d)\b", after)
+    if rng and not rng.group(0).lstrip().startswith(("–", "-")) and out.get("q") != "mezi":
+        rng = None   # „… 1773 a 1780“ jen po „mezi“
+    if rng and int(rng.group(1)) > out["y"]:   # „† 1781–1783“, „asi 1730–1739“
+        out["y2"] = int(rng.group(1))
+        out.setdefault("q", "mezi")
+    if "q" not in out and re.match(r"\s*\(\?\)", after):
+        out["q"] = "snad"
+    out["at"] = m.start()
+    return out
+
+
+def _clean(dt):
+    return {k: v for k, v in dt.items() if k != "at"} if dt else None
+
+
+def parse_years(y):
+    """Pole `y` („1746–1825“, „* asi 1769“, „1768 (?) – před 1841“, „* 1825 – † před 1906“, „† 1809“, „– po 1921“)
+    → (narození, úmrtí) jako data, nebo None. Úmrtí „po X“ znamená jen „žil X“ – vrací se zvlášť jako zmínka."""
+    y = (y or "").strip()
+    if not re.search(r"\d{4}", y):
+        return None, None, None
+    parts = re.split(r"\s*[–—]\s*|,\s*(?=†)", y, maxsplit=1)
+    head, tail = (parts + [""])[:2]
+    if y.startswith("†"):
+        head, tail = "", y
+    if head.strip().startswith("?"):
+        head = ""
+    b = _clean(parse_date(head)) if re.search(r"\d{4}", head) else None
+    d = _clean(parse_date(tail)) if re.search(r"\d{4}", tail) else None
+    alive = None
+    if d and d.get("q") == "po":   # „– po 1921“ = ještě žil
+        alive, d = d, None
+    return b, d, alive
+
+
+_EV_SYM = (("*", "b"), ("†", "d"))
+
+
+def fact_event(f):
+    """Jeden fakt z `f` → (druh, datum) nebo None. Druhy: b narození/křest, m sňatek, d úmrtí, f jiný fakt s rokem."""
+    s = f.strip()
+    lead = re.match(r"^(\d\.\s*)?(×|\*|†)\s*(I{1,3}\b|\d\.)?", s)
+    if lead:
+        sym = lead.group(2)
+        kind = {"*": "b", "×": "m", "†": "d"}[sym]
+        rest = s[lead.end():]
+        if kind == "b" and ";" in rest:   # „* asi 1755 …; pravděpodobně * a pokř. 21. 4. 1756“ – první část
+            rest = rest.split(";")[0]
+        dt = parse_date(rest)
+        return (kind, dt) if dt and dt["at"] < 40 else (kind, None)
+    if re.match(r"^(pokřt|křest)", s):
+        dt = parse_date(s)
+        return ("b", dt) if dt else None
+    if re.search(r"[*†×]", s):   # fakt o někom jiném („1. manžel … († před 1864)“) – rok nepatří této osobě
+        return None
+    dt = parse_date(s)
+    if not dt:
+        return None
+    if dt.get("q") == "mezi":   # „rychtář (1790–1799)“ = doloženo v rozmezí, ne nejisté datum
+        del dt["q"]
+    return ("f", dt)
+
+
+def _place(text, places_rx):
+    for name, rx in places_rx:
+        if rx.search(text):
+            return name
+    return None
+
+
+def _ord(dt):
+    return dt["y"] * 10000 + dt.get("m", 0) * 100 + dt.get("d", 0) if dt else None
+
+
+def timeline_data(tree, people, recs, places_rx):
+    """Data pro pohled „V čase“ (web/src/generated/cas.json), klíčované stejnými id jako strom.json.
+    Vrací (data, nečitelné, podezřelé) – nečitelné a podezřelé export jen vypíše, data nemění."""
+    out, unread, odd = {}, [], []
+    rec_date = {k: _clean(parse_date(r["date"] or "")) for k, r in recs.items()}
+    byid = {n["id"]: n for n in tree["nodes"]}
+    for n in tree["nodes"]:
+        sid = n["id"]
+        p = people.get(sid) if n.get("k") else None
+        facts = list(p["facts"]) if p else []
+        text = n.get("t", "")
+        evs = []
+        for f in facts:
+            r = fact_event(f)
+            if r is None:
+                continue
+            kind, dt = r
+            if dt is None:
+                if kind in "bd" and re.search(r"\d{4}", f[:40]):
+                    unread.append(f"{n['n']}: {f}")
+                continue
+            ev = dict(k=kind, t=f, **_clean(dt))
+            pl = _place(f, places_rx)
+            if pl:
+                ev["pl"] = pl
+            evs.append(ev)
+        yb, yd, alive = parse_years(n.get("y", ""))
+        if text:   # příbuzní ze SIDE: narození, křest a úmrtí z textu (pole y má přednost – text zmiňuje i jiné lidi)
+            for kind, rx in (("b", r"(?:\*|pokřt\w*|narozen\w*)\s*(?:a pokř\.\s*)?"), ("d", r"(?:†|zemřel\w*)\s*")):
+                for m in re.finditer(rx, text):
+                    dt = parse_date(text[m.end():m.end() + 30])
+                    ref = yb if kind == "b" else yd
+                    if dt and dt["at"] < 8 and (ref is None or ref["y"] == dt["y"]):
+                        snip = re.split(r"[,;()]", text[m.end() + dt["at"]:m.end() + 40])[0]
+                        evs.append(dict(k=kind, t=(text[m.start():m.end() + dt["at"]] + snip).strip(" ,;:"), **_clean(dt)))
+                        break
+            for m in re.finditer(r"\b(?:vdala|vdávala|oženil|ženil|sňatek|svatb\w*)\b", text):   # „8. 6. 1920 se … vdala“
+                win0 = max(0, m.start() - 40)
+                cands = [(abs(x.start() + win0 - m.start()), x) for x in _DATE_FULL.finditer(text[win0:m.end() + 40])]
+                cands += [(abs(x.start() + win0 - m.start()) + 5, x) for x in _DATE_Y.finditer(text[m.start():m.end() + 25])]
+                if cands:
+                    x = min(cands, key=lambda c: c[0])[1]
+                    dt = parse_date(x.group(0))
+                    evs.append(dict(k="m", t=text[max(0, m.start() - 20):m.end() + 30].strip(" ,;"), **_clean(dt)))
+                    break
+        rkeys = (p["records"] if p else [x["key"] for x in n.get("r", [])])
+        for key in rkeys:
+            dt = rec_date.get(key)
+            r = recs.get(key)
+            if not r:
+                continue
+            if not dt:
+                if r["date"] and not re.search(r"stol", r["date"]):
+                    unread.append(f"{n['n']}: zápis {key} – datum „{r['date']}“")
+                continue
+            same = next((e for e in evs if e["k"] in "bmd" and e["y"] == dt["y"] and e.get("m") == dt.get("m")
+                         and e.get("d") == dt.get("d") and {"N": "b", "O": "m", "Z": "d"}.get(r["kind"]) == e["k"]), None)
+            if same:   # zápis dokládá událost, kterou už máme z faktů – jen připojit odkaz
+                same["r"] = key
+                continue
+            evs.append(dict(k="r", rk=r["kind"], t=r["title"], r=key, **dt))
+        b = next((e for e in evs if e["k"] == "b"), None)
+        d = next((e for e in evs if e["k"] == "d"), None)
+        for fe, ye, what in ((b, yb, "narození"), (d, yd, "úmrtí")):
+            if fe and ye and abs(fe["y"] - ye["y"]) > 1 and not {fe.get("q"), ye.get("q")} & {"před", "po", "mezi"}:
+                odd.append(f"{n['n']}: {what} v poli y ({ye['y']}) a ve faktech ({fe['y']}) nesouhlasí")
+        if not b and yb:
+            b = dict(k="b", t=n.get("y", ""), **yb)
+            if text or not p:   # příbuzný: narození jen z pole y
+                evs.append(b)
+        if not d and yd:
+            d = dict(k="d", t=n.get("y", ""), **yd)
+        if alive:
+            evs.append(dict(k="f", t="žil(a) ještě " + str(alive["y"]), **alive))
+        evs.sort(key=lambda e: (_ord(e), "bmrfd".index(e["k"])))
+        dated = [e for e in evs if e.get("y")]
+        if not dated and not b and not d:
+            continue
+        if d and d.get("q") != "před":   # zápisy po smrti (sňatek dítěte, „syn zemřelého …“) jen označit, rozpětí neprodlužují
+            for e in dated:
+                if e["k"] in "rf" and e["y"] > d["y"]:
+                    e["pm"] = 1
+        if b and b.get("q") not in ("před", "po"):   # zápisy o rodině z doby před narozením (sňatek rodičů, křest sourozence)
+            for e in dated:
+                if e["k"] == "r" and e["y"] < b["y"]:
+                    e["pre"] = 1
+            if b.get("q") not in ("asi", "snad"):
+                early = [e for e in dated if e["k"] in "mf" and e["y"] < b["y"]]
+                if early:
+                    odd.append(f"{n['n']}: „{early[0]['t'][:60]}“ ({early[0]['y']}) je před narozením ({b['y']})")
+        own = [e for e in dated if not e.get("pm") and not e.get("pre")]
+        ys = [e["y"] for e in own] + [e["y2"] for e in own if e.get("y2")]
+        item = dict(ev=evs)
+        if b:
+            item["b"] = {k: v for k, v in b.items() if k in ("y", "m", "d", "q", "y2")}
+        if d:
+            item["d"] = {k: v for k, v in d.items() if k in ("y", "m", "d", "q", "y2")}
+        if ys:
+            item["att"] = [min(ys), max(ys)]
+        live = "Žijící" in (p["note"] if p else text) and not d
+        if live:
+            item["live"] = 1
+        out[sid] = item
+        # kontrola rozumnosti (jen výpis): úmrtí před narozením, události po úmrtí, nemožný věk
+        if b and d and b.get("q") not in ("před", "po") and d.get("q") != "po" and d["y"] < b["y"]:
+            odd.append(f"{n['n']}: úmrtí {d['y']} před narozením {b['y']}")
+    # věk rodičů při narození dítěte
+    for sid, item in out.items():
+        cb = item.get("b")
+        if not cb or cb.get("q") in ("před", "po"):
+            continue
+        for par in byid[sid].get("p", []):
+            pb = out.get(par, {}).get("b")
+            pd = out.get(par, {}).get("d")
+            if pb and pb.get("q") not in ("před", "po"):
+                age = cb["y"] - pb["y"]
+                if age < 14 or age > (70 if byid[par].get("sex") == "M" else 50):
+                    odd.append(f"{byid[par]['n']} → {byid[sid]['n']}: rodiči by bylo {age} let")
+            if pd and pd.get("q") not in ("po",) and pd["y"] < cb["y"] - (1 if byid[par].get("sex") == "M" else 0):
+                odd.append(f"{byid[par]['n']} († {pd['y']}) → {byid[sid]['n']} (* {cb['y']}): narození po úmrtí rodiče")
+    return out, unread, odd
+
+
 def main():
     ns = load_people()
     P, LINES, SIDE, ISSUES = ns["P"], ns["LINES"], ns["SIDE"], ns["ISSUES"]
@@ -439,6 +730,23 @@ def main():
 
     write(os.path.join(WEB, "src", "data", "site.json"), json.dumps(site, ensure_ascii=False, indent=1))
     gen_dir = os.path.join(WEB, "src", "generated")
+    tree = tree_data(P, ns["SIDE"], slugs, people, recs)
+    write(os.path.join(gen_dir, "strom.json"), json.dumps(tree, ensure_ascii=False, separators=(",", ":")))
+    places_rx = [(name, re.compile(e.get("re") or re.escape(name))) for name, e in jload("mista.json", {}).items()]
+    cas, unread, odd = timeline_data(tree, people, recs, places_rx)
+    hist = jload("historie.json", {})
+    dejiny = [{k: v for k, v in e.items() if v not in ("", None, [])} for e in (hist.get("udalosti", []) if isinstance(hist, dict) else [])]
+    def region(e):   # oblast obce pro dějinné události: sk / morava / cechy (podle kraje v odpovědi OpenStreetMap)
+        t = " ".join(str(e.get(k, "")) for k in ("osm", "dotaz"))
+        if re.search(r"Slovensk", t):
+            return "sk"
+        return "morava" if re.search(r"Jihomoravský|Olomoucký|Zlínský|Moravskoslezský", t) else "cechy"
+    oblasti = {name: region(e) for name, e in jload("mista.json", {}).items()}
+    write(os.path.join(gen_dir, "cas.json"), json.dumps(dict(osoby=cas, dejiny=dejiny, mista=oblasti), ensure_ascii=False, separators=(",", ":")))
+    for msg in unread:
+        print("ČAS: datum nepřečteno –", msg)
+    for msg in odd:
+        print("ČAS: zkontroluj –", msg)
     for src, dst in (("archivni_dotazy.md", "dotazy.md"), ("research_log.md", "denik.md"), ("zajimavosti.md", "zajimavosti.md")):
         path = os.path.join(DATA, src)
         text = open(path, encoding="utf-8-sig").read() if os.path.exists(path) else ""

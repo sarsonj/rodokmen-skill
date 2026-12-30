@@ -199,3 +199,9 @@ nebo složku na místě zálohy skript odmítne s hláškou POZOR a soubory za n
 3. **Sloučeno:** prohlédni výsledek (`git diff`), jestli dává smysl.
 4. Ve `web/` `npm install`, `npm run data` a `npm run build`, pak `python3 -I tools/kontrola.py`.
 Starou šablonu přihlášení `export_web.py` odmítne s výzvou k aktualizaci.
+
+## Strom a „V čase“
+Záložka Strom ukáže předky i příbuzné ze `SIDE` s polem `vztah` (`data.md`). Přepínač „V čase“ (`/strom/?pohled=cas`) nakreslí
+životy jako pruhy a za ně dějinné události z `data/historie.json` (smaž, uprav nebo přidej vlastní; `mista` omezí událost na
+obce z `mista.json`). Ze stejných dat je na stránce osoby „Co zažil/a“. Hlášky `ČAS:` z `npm run data` ukazují nečitelná
+a podezřelá data – oprav je v `osoby.py`.

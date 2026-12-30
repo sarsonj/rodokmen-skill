@@ -1,0 +1,441 @@
+{
+ "_popis": "Dějinné události pro pohled „V čase“ na záložce Strom. od/do = roky (do jen u delších událostí), datum = přesné datum k zobrazení. druh: valka | epidemie | hlad | reforma | stat | povstani. oblast: cz (Čechy, Morava a Slezsko) | cechy | morava | sk (Slovensko) | cs (celé Československo). mista = jen pro lidi z těchto obcí (názvy z mista.json). zdroj = odkaz na ověřený článek; prázdný = doplnit.",
+ "udalosti": [
+  {
+   "id": "tricetileta-valka",
+   "od": 1618,
+   "do": 1648,
+   "nazev": "Třicetiletá válka",
+   "druh": "valka",
+   "oblast": "cz",
+   "popis": "Válka zpustošila české země, obyvatel podle odhadů ubyla až třetina. Mnoho vsí zůstalo pustých a matriky z té doby se často nedochovaly.",
+   "zdroj": "https://cs.wikipedia.org/wiki/T%C5%99icetilet%C3%A1_v%C3%A1lka"
+  },
+  {
+   "id": "bila-hora",
+   "od": 1620,
+   "datum": "8. 11. 1620",
+   "nazev": "Bitva na Bílé hoře",
+   "druh": "stat",
+   "oblast": "cz",
+   "popis": "Porážka českých stavů. Následovalo pronásledování nekatolíků a vláda Habsburků na celá staletí.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Bitva_na_B%C3%ADl%C3%A9_ho%C5%99e"
+  },
+  {
+   "id": "obnovene-zrizeni",
+   "od": 1627,
+   "nazev": "Obnovené zřízení zemské",
+   "druh": "stat",
+   "oblast": "cz",
+   "popis": "Jediným povoleným vyznáním se stalo katolictví. Kdo nechtěl přestoupit, musel ze země; tisíce rodin odešly do exilu.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Obnoven%C3%A9_z%C5%99%C3%ADzen%C3%AD_zemsk%C3%A9"
+  },
+  {
+   "id": "soupis-1651",
+   "od": 1651,
+   "nazev": "Soupis poddaných podle víry",
+   "druh": "reforma",
+   "oblast": "cechy",
+   "popis": "První soupis všech obyvatel Čech, sepsaný kvůli kontrole víry. Jmenuje hospodáře, jejich rodiny i čeleď, proto je cenným pramenem pro rodopis.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Soupis_poddan%C3%BDch_podle_v%C3%ADry_z_roku_1651"
+  },
+  {
+   "id": "berni-rula",
+   "od": 1654,
+   "nazev": "Berní rula",
+   "druh": "reforma",
+   "oblast": "cechy",
+   "popis": "Soupis daňových povinností po třicetileté válce: kdo hospodařil na kterém gruntu, kolik měl polí a dobytka.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Bern%C3%AD_rula"
+  },
+  {
+   "id": "selske-povstani-1680",
+   "od": 1680,
+   "nazev": "Selské povstání a robotní patent",
+   "druh": "povstani",
+   "oblast": "cechy",
+   "popis": "Poddaní se bouřili proti rostoucí robotě. Po potlačení povstání vyšel robotní patent, který robotu poprvé omezil, zpravidla na tři dny v týdnu.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Selsk%C3%A9_povst%C3%A1n%C3%AD_(1680)"
+  },
+  {
+   "id": "mor-1680",
+   "od": 1679,
+   "do": 1681,
+   "nazev": "Velká morová epidemie",
+   "druh": "epidemie",
+   "oblast": "cz",
+   "popis": "Mor zabil v českých zemích desetitisíce lidí, jen v Praze tisíce. Na památku obětí se stavěly morové sloupy.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Morov%C3%A1_epidemie_v_%C4%8Desk%C3%BDch_zem%C3%ADch_(1679%E2%80%931681)"
+  },
+  {
+   "id": "mor-1713",
+   "od": 1713,
+   "do": 1715,
+   "nazev": "Poslední velký mor",
+   "druh": "epidemie",
+   "oblast": "cz",
+   "popis": "Poslední velká morová epidemie v českých zemích. Z této doby pochází mnoho morových sloupů na náměstích.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Morov%C3%A9_epidemie_v_%C4%8Desk%C3%BDch_zem%C3%ADch"
+  },
+  {
+   "id": "valky-o-dedictvi",
+   "od": 1740,
+   "do": 1748,
+   "nazev": "Války o rakouské dědictví",
+   "druh": "valka",
+   "oblast": "cz",
+   "popis": "Po nástupu Marie Terezie vtrhla do Čech cizí vojska a Prusko získalo většinu Slezska. Vojáci táhli zemí, brali zásoby a šířili nemoci.",
+   "zdroj": "https://cs.wikipedia.org/wiki/V%C3%A1lky_o_rakousk%C3%A9_d%C4%9Bdictv%C3%AD"
+  },
+  {
+   "id": "sedmileta-valka",
+   "od": 1756,
+   "do": 1763,
+   "nazev": "Sedmiletá válka",
+   "druh": "valka",
+   "oblast": "cz",
+   "popis": "Další válka s Pruskem, v Čechách se bojovalo u Prahy a u Kolína (1757). Pro venkov znamenala odvody vojáků a ubytování vojsk.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Sedmilet%C3%A1_v%C3%A1lka"
+  },
+  {
+   "id": "cisla-popisna",
+   "od": 1770,
+   "nazev": "Soupis obyvatel a čísla domů",
+   "druh": "reforma",
+   "oblast": "cz",
+   "popis": "Kvůli odvodům vojáků se sepsali všichni obyvatelé a domy dostaly čísla. Od té doby matriky uvádějí dům, podle kterého jde rodinu sledovat přes generace.",
+   "zdroj": "https://cs.wikipedia.org/wiki/%C4%8C%C3%ADslo_popisn%C3%A9"
+  },
+  {
+   "id": "hladomor-1771",
+   "od": 1770,
+   "do": 1772,
+   "nazev": "Velký hladomor",
+   "druh": "hlad",
+   "oblast": "cz",
+   "popis": "Po neúrodě zemřely v Čechách podle odhadů statisíce lidí hladem a tyfem. Úmrtní matriky z těch let jsou nezvykle plné.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Hladomor_v_%C4%8Desk%C3%BDch_zem%C3%ADch_(1770%E2%80%931772)"
+  },
+  {
+   "id": "skolni-dochazka-1774",
+   "od": 1774,
+   "nazev": "Povinná školní docházka",
+   "druh": "reforma",
+   "oblast": "cz",
+   "popis": "Školní řád Marie Terezie zavedl povinnou docházku pro děti od 6 do 12 let. Na venkově ale děti chodily do školy hlavně v zimě, v létě pomáhaly doma.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Povinn%C3%A1_%C5%A1koln%C3%AD_doch%C3%A1zka"
+  },
+  {
+   "id": "selske-povstani-1775",
+   "od": 1775,
+   "nazev": "Selské povstání",
+   "druh": "povstani",
+   "oblast": "cechy",
+   "popis": "Největší selské povstání v Čechách, hlavně ve východních Čechách; sedláci táhli na Prahu. Po jeho potlačení vyšel nový robotní patent.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Selsk%C3%A9_povst%C3%A1n%C3%AD_(1775)"
+  },
+  {
+   "id": "toleranci-patent",
+   "od": 1781,
+   "datum": "13. 10. 1781",
+   "nazev": "Toleranční patent",
+   "druh": "reforma",
+   "oblast": "cz",
+   "popis": "Vedle katolíků byli povoleni i luteráni, kalvinisté a pravoslavní. Na některých místech se lidé hned přihlásili k evangelické víře.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Toleran%C4%8Dn%C3%AD_patent"
+  },
+  {
+   "id": "zruseni-nevolnictvi",
+   "od": 1781,
+   "datum": "1. 11. 1781",
+   "nazev": "Zrušení nevolnictví",
+   "druh": "reforma",
+   "oblast": "cz",
+   "popis": "Poddaní se mohli bez svolení vrchnosti stěhovat, ženit se a posílat děti na řemesla. Robota ale zůstala až do roku 1848.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Patent_o_zru%C5%A1en%C3%AD_nevolnictv%C3%AD"
+  },
+  {
+   "id": "matriky-1784",
+   "od": 1784,
+   "nazev": "Matriky úřední listinou",
+   "druh": "reforma",
+   "oblast": "cz",
+   "popis": "Josef II. udělal z farních matrik úřední záznamy s předepsanými kolonkami. Proto jsou zápisy od té doby úplnější: číslo domu, rodiče, kmotři.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Matrika"
+  },
+  {
+   "id": "bankrot-1811",
+   "od": 1811,
+   "nazev": "Státní bankrot",
+   "druh": "stat",
+   "oblast": "cz",
+   "popis": "Stát snížil hodnotu papírových peněz na pětinu. Rodiny přišly o velkou část úspor.",
+   "zdroj": "https://cs.wikipedia.org/wiki/St%C3%A1tn%C3%AD_bankrot_Rakousk%C3%A9ho_c%C3%ADsa%C5%99stv%C3%AD_(1811)"
+  },
+  {
+   "id": "rok-bez-leta",
+   "od": 1816,
+   "do": 1817,
+   "nazev": "Rok bez léta",
+   "druh": "hlad",
+   "oblast": "cz",
+   "popis": "Po výbuchu sopky Tambora bylo léto studené a deštivé. Neúroda a drahota trvaly do roku 1817.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Rok_bez_l%C3%A9ta"
+  },
+  {
+   "id": "cholera-1831",
+   "od": 1831,
+   "do": 1832,
+   "nazev": "První cholera",
+   "druh": "epidemie",
+   "oblast": "cz",
+   "popis": "Do českých zemí poprvé dorazila cholera. Šířila se vodou a lidé na ni umírali během několika dnů.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Cholera"
+  },
+  {
+   "id": "cholera-1836",
+   "od": 1836,
+   "nazev": "Cholera",
+   "druh": "epidemie",
+   "oblast": "cz",
+   "popis": "Druhá vlna cholery.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Cholera"
+  },
+  {
+   "id": "zruseni-roboty",
+   "od": 1848,
+   "datum": "7. 9. 1848",
+   "nazev": "Zrušení roboty a poddanství",
+   "druh": "reforma",
+   "oblast": "cz",
+   "popis": "Konec roboty a poddanství. Sedláci se stali vlastníky svých gruntů, část výkupného za robotu ale museli zaplatit sami.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Zru%C5%A1en%C3%AD_poddanstv%C3%AD_v_Rakousk%C3%A9m_c%C3%ADsa%C5%99stv%C3%AD"
+  },
+  {
+   "id": "cholera-1849",
+   "od": 1849,
+   "do": 1850,
+   "nazev": "Cholera",
+   "druh": "epidemie",
+   "oblast": "cz",
+   "popis": "Další vlna cholery po revolučním roce.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Cholera"
+  },
+  {
+   "id": "cholera-1855",
+   "od": 1854,
+   "do": 1855,
+   "nazev": "Cholera",
+   "druh": "epidemie",
+   "oblast": "cz",
+   "popis": "Jedna z nejhorších vln cholery v 19. století.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Cholera"
+  },
+  {
+   "id": "valka-1866",
+   "od": 1866,
+   "nazev": "Prusko-rakouská válka",
+   "druh": "valka",
+   "oblast": "cz",
+   "popis": "Prusové obsadili velkou část Čech a Moravy. S vojsky se rozšířila cholera, na kterou zemřelo víc lidí než v bojích.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Prusko-rakousk%C3%A1_v%C3%A1lka"
+  },
+  {
+   "id": "vyrovnani-1867",
+   "od": 1867,
+   "nazev": "Rakousko-Uhersko",
+   "druh": "stat",
+   "oblast": "cs",
+   "popis": "Monarchie se rozdělila na rakouskou a uherskou polovinu. České země patřily k té rakouské, Slovensko k Uhrám.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Rakousko-uhersk%C3%A9_vyrovn%C3%A1n%C3%AD"
+  },
+  {
+   "id": "skola-1869",
+   "od": 1869,
+   "nazev": "Osmiletá školní docházka",
+   "druh": "reforma",
+   "oblast": "cz",
+   "popis": "Říšský školský zákon prodloužil povinnou docházku na osm let, od 6 do 14 let.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Povinn%C3%A1_%C5%A1koln%C3%AD_doch%C3%A1zka"
+  },
+  {
+   "id": "cholera-1873",
+   "od": 1873,
+   "nazev": "Cholera",
+   "druh": "epidemie",
+   "oblast": "cz",
+   "popis": "Poslední velká vlna cholery v českých zemích.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Cholera"
+  },
+  {
+   "id": "prvni-svetova",
+   "od": 1914,
+   "do": 1918,
+   "nazev": "První světová válka",
+   "druh": "valka",
+   "oblast": "cs",
+   "popis": "Muži narukovali na frontu, doma byl nedostatek jídla a lístky na potraviny. Ze stovek tisíc vojáků z českých zemí se mnozí nevrátili.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Prvn%C3%AD_sv%C4%9Btov%C3%A1_v%C3%A1lka"
+  },
+  {
+   "id": "vznik-csr",
+   "od": 1918,
+   "datum": "28. 10. 1918",
+   "nazev": "Vznik Československa",
+   "druh": "stat",
+   "oblast": "cs",
+   "popis": "Po rozpadu Rakouska-Uherska vznikl samostatný stát Čechů a Slováků.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Vznik_%C4%8Ceskoslovenska"
+  },
+  {
+   "id": "spanelska-chripka",
+   "od": 1918,
+   "do": 1920,
+   "nazev": "Španělská chřipka",
+   "druh": "epidemie",
+   "oblast": "cs",
+   "popis": "Celosvětová chřipková pandemie, umírali hlavně mladí dospělí.",
+   "zdroj": "https://cs.wikipedia.org/wiki/%C5%A0pan%C4%9Blsk%C3%A1_ch%C5%99ipka"
+  },
+  {
+   "id": "pozemkova-reforma",
+   "od": 1919,
+   "nazev": "Pozemková reforma",
+   "druh": "reforma",
+   "oblast": "cs",
+   "popis": "Stát zabral velké statky šlechty a církve a půdu rozprodal malým zemědělcům.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Pozemkov%C3%A1_reforma_v_%C4%8Ceskoslovensku"
+  },
+  {
+   "id": "hospodarska-krize",
+   "od": 1929,
+   "do": 1934,
+   "nazev": "Hospodářská krize",
+   "druh": "stat",
+   "oblast": "cs",
+   "popis": "Továrny propouštěly, statisíce lidí byly bez práce a zemědělci nemohli prodat úrodu.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Velk%C3%A1_hospod%C3%A1%C5%99sk%C3%A1_krize"
+  },
+  {
+   "id": "mnichov",
+   "od": 1938,
+   "datum": "29.–30. 9. 1938",
+   "nazev": "Mnichovská dohoda",
+   "druh": "stat",
+   "oblast": "cs",
+   "popis": "Československo muselo odstoupit pohraničí Německu. Z pohraničí odešly tisíce Čechů do vnitrozemí.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Mnichovsk%C3%A1_dohoda"
+  },
+  {
+   "id": "protektorat",
+   "od": 1939,
+   "do": 1945,
+   "datum": "od 15. 3. 1939",
+   "nazev": "Protektorát Čechy a Morava",
+   "druh": "valka",
+   "oblast": "cz",
+   "popis": "Německá okupace českých zemí. Totální nasazení na práci v Německu, potraviny na lístky, popravy a transporty.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Protektor%C3%A1t_%C4%8Cechy_a_Morava"
+  },
+  {
+   "id": "slovensky-stat",
+   "od": 1939,
+   "do": 1945,
+   "nazev": "Slovenský stát",
+   "druh": "stat",
+   "oblast": "sk",
+   "popis": "Samostatný slovenský stát pod vlivem nacistického Německa.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Slovensk%C3%A1_republika_(1939%E2%80%931945)"
+  },
+  {
+   "id": "druha-svetova",
+   "od": 1939,
+   "do": 1945,
+   "nazev": "Druhá světová válka",
+   "druh": "valka",
+   "oblast": "cs",
+   "popis": "Největší válka v dějinách. Pro české země skončila osvobozením v květnu 1945.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Druh%C3%A1_sv%C4%9Btov%C3%A1_v%C3%A1lka"
+  },
+  {
+   "id": "snp",
+   "od": 1944,
+   "datum": "29. 8. 1944",
+   "nazev": "Slovenské národní povstání",
+   "druh": "valka",
+   "oblast": "sk",
+   "popis": "Ozbrojené povstání proti fašistickému režimu a německé armádě na Slovensku.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Slovensk%C3%A9_n%C3%A1rodn%C3%AD_povst%C3%A1n%C3%AD"
+  },
+  {
+   "id": "odsun",
+   "od": 1945,
+   "do": 1946,
+   "nazev": "Vysídlení Němců",
+   "druh": "stat",
+   "oblast": "cz",
+   "popis": "Z Československa bylo vysídleno asi tři miliony Němců. Do pohraničí se pak stěhovali lidé z vnitrozemí.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Vys%C3%ADdlen%C3%AD_N%C4%9Bmc%C5%AF_z_%C4%8Ceskoslovenska"
+  },
+  {
+   "id": "unor-1948",
+   "od": 1948,
+   "datum": "25. 2. 1948",
+   "nazev": "Komunistický převrat",
+   "druh": "stat",
+   "oblast": "cs",
+   "popis": "Moc převzala komunistická strana. Následovalo znárodnění firem a živností a politické procesy.",
+   "zdroj": "https://cs.wikipedia.org/wiki/%C3%9Anor_1948"
+  },
+  {
+   "id": "kolektivizace",
+   "od": 1949,
+   "do": 1960,
+   "nazev": "Kolektivizace zemědělství",
+   "druh": "stat",
+   "oblast": "cs",
+   "popis": "Soukromá hospodářství se pod nátlakem slučovala do JZD. Kdo odmítal, byl často označen za „kulaka“ a pronásledován.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Kolektivizace_v_%C4%8Ceskoslovensku"
+  },
+  {
+   "id": "menova-reforma-1953",
+   "od": 1953,
+   "datum": "1. 6. 1953",
+   "nazev": "Měnová reforma",
+   "druh": "stat",
+   "oblast": "cs",
+   "popis": "Úspory se přepočítávaly v poměru až 50 : 1, lidé přišli o většinu peněz.",
+   "zdroj": "https://cs.wikipedia.org/wiki/%C4%8Ceskoslovensk%C3%A1_m%C4%9Bnov%C3%A1_reforma_(1953)"
+  },
+  {
+   "id": "srpen-1968",
+   "od": 1968,
+   "datum": "21. 8. 1968",
+   "nazev": "Okupace vojsky Varšavské smlouvy",
+   "druh": "stat",
+   "oblast": "cs",
+   "popis": "Konec pražského jara. Sovětská vojska zůstala v zemi až do roku 1991.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Invaze_vojsk_Var%C5%A1avsk%C3%A9_smlouvy_do_%C4%8Ceskoslovenska"
+  },
+  {
+   "id": "listopad-1989",
+   "od": 1989,
+   "datum": "17. 11. 1989",
+   "nazev": "Sametová revoluce",
+   "druh": "stat",
+   "oblast": "cs",
+   "popis": "Pád komunistického režimu a návrat demokracie.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Sametov%C3%A1_revoluce"
+  },
+  {
+   "id": "rozdeleni-1993",
+   "od": 1993,
+   "datum": "1. 1. 1993",
+   "nazev": "Rozdělení Československa",
+   "druh": "stat",
+   "oblast": "cs",
+   "popis": "Vznikly samostatná Česká republika a Slovenská republika.",
+   "zdroj": "https://cs.wikipedia.org/wiki/Z%C3%A1nik_%C4%8Ceskoslovenska"
+  }
+ ]
+}
