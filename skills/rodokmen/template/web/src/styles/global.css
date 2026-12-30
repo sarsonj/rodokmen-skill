@@ -24,6 +24,7 @@ h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); margin: 0.2em 0 0.3em; }
 h2 { font-size: 1.5rem; margin: 2rem 0 0.8rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--line); }
 h3 { font-size: 1.15rem; margin: 1.4rem 0 0.5rem; }
 img { max-width: 100%; height: auto; }
+main { overflow-wrap: break-word; }   /* dlouhé slovo v nadpisu se na mobilu zalomí */
 
 .site-header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding: 0.8rem 1.25rem; background: #3b2e22; }
 .site-header .brand { color: #fbf3e6; font: 1.25rem var(--serif); text-decoration: none; }
@@ -201,6 +202,7 @@ main.full { max-width: none; padding: 0; }
 .nav-group-3 { margin-left: auto; }
 .nav-group-3 a::before { content: '⌕ '; }
 @media (max-width: 760px) {
+  .site-header nav { flex: 0 0 100%; align-items: stretch; }   /* pod název webu, ne vedle něj (flex: 1 výš ruší width: 100%) */
   .nav-group { flex-direction: column; align-items: stretch; gap: 0; width: 100%; }
   .nav-group-2 { padding-left: 0; border-left: 0; border-top: 2px solid #6b5846; margin-top: 0.3rem; }
   .nav-group-3 { margin-left: 0; border-top: 2px solid #6b5846; margin-top: 0.3rem; }
