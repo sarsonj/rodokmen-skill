@@ -59,6 +59,8 @@ PRIPADY = [   # (název, údaje, muž?, obce na mapě)
     ("svatba jako údaj: svědci a nevěsta", ["1789 sňatek: ženich ze Střelné; nevěsta Marie z Bašnic; svědci Petr z Hovězí; oddal farář z Chlumu"],
      True, ["Střelná"]),
     ("poddaní panství", ["rodiče Jan a Marie; poddaní do Hořic", "sedlák ve Střelné"], True, ["Střelná"]),
+    ("„poddaný v …“ je bydliště", ["poddaný v Hořicích", "poddaná ve Střelné"], True, ["Hořice", "Střelná"]),
+    ("„poddaného v …“ je otec", ["syn Jana, poddaného v Hořicích"], True, []),
     ("matka: „matka Marie z …“", ["matka Marie z Bašnic"], True, []),
 ]
 for nazev, fakty, muz, cekam in PRIPADY:
