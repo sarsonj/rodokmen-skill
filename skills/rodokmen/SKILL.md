@@ -17,7 +17,7 @@ uživatel dodává znalost rodiny, rozhoduje sporná místa a schvaluje, co jde 
 Najdeš v ní `tools/` (nástroje), `template/` (šablona projektu a webu) a `reference/` (podrobné návody – čti je, až je potřebuješ):
 `instalace.md` (příprava počítače, Windows), `matriky.md` (čtení matrik, pasti), `portaly.md` (archivy), `metodika.md`
 (spojování záznamů, ztotožnění, mrtvé body, prameny mimo ČR), `scitani.md` (sčítání lidu 1857–1921), `data.md`
-(formát dat, import stromu), `pribehy.md`, `web.md`, `soukromi.md`.
+(formát dat, import stromu), `pribehy.md`, `web.md`, `soukromi.md`, `uklid.md` (místo na disku).
 
 ## Jak mluvit s uživatelem
 - **Česky, stručně, lidsky.** Žádný žargon bez vysvětlení (Kekulé, N/O/Z, apu…). Místo „commitnu“ řekni „uložím“.
@@ -187,6 +187,11 @@ pro každý web pro všechny procesy na počítači.
   Nejvýš 5 GB; jiný limit nebo složku zapiš se souhlasem do `~/.claude/settings.json` (ne do projektu):
   `"env": {"RODOKMEN_SNIMKY_GB": "<GB>", "RODOKMEN_SNIMKY": "<složka>"}`, ostatní obsah zachovej, pak restart.
 
+### Šetrně s místem na disku
+Každý obrázek načtený do konverzace zůstane v jejím přepisu (`~/.claude/projects/`), jedno velké kolo zabere 2–10 GB. Do konverzace
+dávej jen to, co čteš: stránku jako náhled do 1600 px, písmo z výřezu v plném rozlišení. Na konci velkého kola, nebo když na disku
+zbývá pod 10 GB, postupuj podle `reference/uklid.md` (`tools/uklid.py`). **Maže se jen s výslovným souhlasem uživatele.**
+
 ### Pomocníci (subagenti) – šetrně
 Na velké kolo (např. „projdi 5 svazků a najdi všechny Nováky“) můžeš pustit 2–4 pomocníky paralelně, každého na
 jinou větev nebo archiv (jedno kolo ≈ 15–25 nových předků). Stojí hodně kreditů – před velkým kolem řekni uživateli,
@@ -300,6 +305,7 @@ místo, jinak archiv zablokuje požadavky.
 | `fary.py`, `knihy.py` | společné přehledy: ves → fara → archiv s dostupnými roky; pomůcky ke knihám (`data.md`) |
 | `folio.py` | folio nebo strana → číslo snímku z několika známých dvojic (`matriky.md`) |
 | `cache.py` | sdílená mezipaměť snímků; uložení snímku z prohlížeče |
+| `uklid.py` | místo na disku: přehled, záloha textů z `pracovni/`, archiv konverzací bez snímků, úklid (bez `--proved` jen výpis) |
 | `ged_import.py`, `ftb_export.py` | rodinný strom (GEDCOM, záloha MyHeritage); `--ged-id` vazba osob na strom (`ged`, `uid`) – `data.md` |
 | `ged_export.py` | export rodokmenu do GEDCOM (ZIP s obrázky, `--slozka` rozbalený; do MyHeritage s obrázky jen přes Family Tree Builder) – `data.md` |
 | `vyrez.py`, `ramecek.py`, `overit.py` | výřez zápisu (zlomky stránky), rámeček (zlomky výřezu, `--pozn` poznámka), ověření čtení na dvou polovinách |

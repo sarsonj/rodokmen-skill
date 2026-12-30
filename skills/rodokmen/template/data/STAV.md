@@ -32,6 +32,7 @@ pak konec `research_log.md` a sekci „Rozpracováno“.
 4. Nejistá čtení označím (?) – nic nedomýšlím.
 5. Ke každému novému zápisu: výřez (`tools/vyrez.py`), rámeček (`tools/ramecek.py`) a přepis s překladem.
 6. Po změně dat spustím `python3 -I tools/kontrola.py`.
+7. Po velkém kole zálohuju texty a navrhnu úklid (`python3 -I tools/uklid.py stav`; skill, `reference/uklid.md`). Mažu jen se souhlasem.
 
 ## Rozpracováno (aktualizovat průběžně)
 - (zatím nic)
