@@ -4,6 +4,8 @@ Malé rozšíření prohlížeče (Comet, Chrome, Edge), které **samo ukládá 
 SOA Praha (`https://ebadatelna.soapraha.cz/d/<kniha>/<snímek>`). Nemusíš pak posílat Claudovi snímky obrazovky:
 Claude si uložené snímky přečte najednou a může najít souvislosti, které by ti při listování ušly.
 
+Změny po verzích: [CHANGELOG.md](CHANGELOG.md). Při každém zvýšení verze tam přidej řádek.
+
 ## Co dělá
 - Při listování na eBadatelně uloží každý nově zobrazený snímek **v plném rozlišení** (původní obrázek, ne snímek obrazovky)
   jako `<kniha>_<snímek>.jpg` a vedle něj malý soubor `.json` (adresa, číslo knihy a snímku, název knihy, čas, rozměry).
