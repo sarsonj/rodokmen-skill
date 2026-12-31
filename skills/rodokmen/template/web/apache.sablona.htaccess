@@ -1,0 +1,21 @@
+# Šablona – web/apache.htaccess z ní vyrábí tools/export_web.py (otisk odpovědi z data/web.json), do dist/.htaccess
+# ho zkopíruje `npm run pripravit-apache`. Ručně neupravovat. Pro běžný hosting s Apache (FTP/SFTP, NAS Web Station).
+# Lehké přihlášení: přihlašovací stránka uloží do cookie "rodokmen" otisk (SHA-256) odpovědi na rodinnou otázku
+# a Apache ho tady porovná. Samotná odpověď není ani tady, ani v prohlížeči.
+# Záměrně bez <IfModule>: když hosting nemá mod_rewrite nebo .htaccess nepovoluje přepisy, skončí web chybou 500
+# místo toho, aby byl otevřený všem. Že brána funguje, ověří `npm run overit -- --url https://…`.
+Options -Indexes
+AddDefaultCharset utf-8
+ErrorDocument 401 /prihlaseni.html
+ErrorDocument 404 /404.html
+
+RewriteEngine On
+# přihlašovací stránka je dostupná vždy
+RewriteRule ^prihlaseni\.html$ - [L,E=RODOKMEN_PRIHLASENI:1]
+{{BRANA}}
+
+<IfModule mod_headers.c>
+  Header always set X-Robots-Tag "noindex, nofollow"
+  Header always set Cache-Control "no-store" env=RODOKMEN_PRIHLASENI
+  Header always set Cache-Control "no-store" env=REDIRECT_RODOKMEN_PRIHLASENI
+</IfModule>

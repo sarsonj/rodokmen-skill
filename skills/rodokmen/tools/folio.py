@@ -11,7 +11,8 @@ snímek=folio a nástroj dopočítá snímek lineárně mezi nejbližšími zná
 (vlepené listy, chybějící snímky, oddíly vsí), tak nevadí, dokud máš dvojici před i za hledaným místem.
 Mimo známé body prodlužuje nejbližší úsek a upozorní. Výsledek je odhad: na snímku vždy ověř číslo listu.
 Dvojice z různých oddílů s vlastním číslováním nemíchej – pro každý oddíl spusť nástroj zvlášť.
-Bez sítě, nic nezapisuje.
+Dvojice zapiš i ke knize do společných pomůcek (`knihy.py zapis <klíč>` s "folia") – příště je odhad hned:
+`knihy.py folio <klíč> <folio>`. Bez sítě, nic nezapisuje.
 """
 import re, sys
 

@@ -14,7 +14,7 @@ Archivy blokují IP adresu po sérii rychlých dotazů (MZA, ZA Opava…). Nást
                                                                       403/429/503) – zastaví i skripty a nástroje
 
 Pravidla (pro každý web zvlášť, společně pro všechny procesy i projekty na počítači – mají jednu IP adresu):
-  - dotazy (stránky, hledání, API) nejvýš 1 za 2 s (ZA Opava a digi.nacr.cz 1 za 4 s, Porta fontium 1 za 10 s i snímky),
+  - dotazy (stránky, hledání, API) nejvýš 1 za 2 s (ZA Opava a digi.nacr.cz 1 za 4 s, Porta fontium a Slovakiana 1 za 10 s i snímky),
     obrázky a dlaždice nejvýš 10 za s;
     omezuje se frekvence, ne souběh (vlákna stahování dlaždic nevadí),
   - po odpovědi 429/503 (u dotazu i 403), po stránce „zablokováno“ nebo po 3 nepovedených spojeních za sebou
@@ -28,7 +28,7 @@ Pravidla (pro každý web zvlášť, společně pro všechny procesy i projekty 
   - SOA Praha (soapraha.cz, eBadatelna) nástroj od 2. 11. 2026 zakazuje (robots.txt): skripty nic, jen prohlížeč.
   - ZA Opava (archives.cz) od 11/2026 skripty nepouští (robots.txt, obrázky 403/404): skripty nic, jen prohlížeč.
 localhost, vlastní web (Netlify, Cloudflare), GitHub a npm se nebrzdí. V prohlížeči (Playwright, Claude in Chrome) brzda neplatí –
-tam aspoň 5–10 s mezi stránkami, žádné souběžné dotazy ani smyčky přes celé svazky (SKILL.md, Šetrně k archivům).
+tam aspoň 10 s mezi stránkami, žádné souběžné dotazy ani smyčky přes celé svazky (SKILL.md, Šetrně k archivům).
 Stav je v ~/.cache/rodokmen_slusne/ (Windows %LOCALAPPDATA%\\rodokmen_slusne), jen malé soubory JSON.
 """
 import http.client, io, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time
@@ -36,12 +36,15 @@ from urllib.parse import urlsplit
 
 DOTAZ, OBRAZEK = 2.0, 0.1            # výchozí rozestup v sekundách
 LIMITY = {                           # konec názvu webu: (dotaz, obrázek)
+    "kramerius.cbvk.cz": (10.0, 10.0),   # krajské Krameriusy (JVK, SVK Plzeň): po ~15 dotazech za 20 min 403 na hodinu (#189)
+    "kramerius.svkpk.cz": (10.0, 10.0),
     "archives.cz": (4.0, 0.3),       # ZA Opava (digi.archives.cz, images.archives.cz) – blokuje na 30 min, obrázky po ~6 snímcích 403
     "nominatim.openstreetmap.org": (1.1, 1.1),   # pravidla Nominatimu: nejvýš 1 dotaz za s
     "mza.cz": (4.0, 4.0),            # MZA Brno – skriptem jen hledání knih (ZAKAZ níže), blokuje i za rychlé dotazy na katalog
     "digi.nacr.cz": (4.0, 4.0),      # Národní archiv (policejní přihlášky) – po pár rychlých kartách přiškrcuje podle IP
     "aron.vychodoceskearchivy.cz": (2.0, 2.0),   # ARON: celý sken (2–4 MB) jedním požadavkem; dlaždice imgx.… dál 0,1 s
     "portafontium.eu": (10.0, 10.0), # SOA Plzeň – robots.txt „Crawl-delay: 10“ (snímek IIIF je jeden požadavek)
+    "slovakiana.sk": (10.0, 10.0),   # Slovakiana (SNA) – robots.txt „Crawl-delay: 10“, platí i pro API wcm.… a snímky content.…
 }
 ZAKAZ = {                            # konec názvu webu: (cesty povolené skriptům, hláška pro ostatní)
     suffix: (re.compile(r"/actapublica/matrika/hledani"),
@@ -205,7 +208,14 @@ def _uloz(path, data):
     tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f)
-    os.replace(tmp, path)   # atomicky – souběžné procesy nikdy nenačtou rozepsaný soubor
+    for pokus in range(40):   # atomicky – souběžné procesy nikdy nenačtou rozepsaný soubor
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:   # Windows: stav má právě otevřený proces, který ho čte bez zámku (pockej po čekání)
+            if pokus == 39:
+                raise
+            time.sleep(0.025)
 
 
 def _cas(t):
@@ -265,6 +275,12 @@ def pockej(url_nebo_host, obrazek=None):
         _uloz(path, st)
     if slot > ted:
         time.sleep(slot - ted)
+        # Během čekání mohl web zastavit jiný proces nebo vlákno. Čte se bez zámku (zápis je atomický): zámek by na Windows
+        # čekal i celou vteřinu, dotaz by odešel pozdě a sešel se s dalším, který odchází včas.
+        st = _nacti(path)
+        if st.get("stop", 0) > time.time():
+            _ohlas(skupina, st)
+            raise Zastaveno(KOD)
 
 
 def zastav(host, duvod):
@@ -608,7 +624,9 @@ def _curl(args):
     for u in urls:
         pockej(u)
     # vlastní -w: brzda ho spojí se svou značkou (curl použije jen poslední -w); -w @soubor a starý curl beze značky
-    znacka = "%{stderr}\n@@slusne %{http_code} %{url_effective}\n"
+    # \n jako zpětné lomítko + n: curl ho v -w sám převede na nový řádek a argument nemá skutečný konec řádku –
+    # ten by se přes curl.cmd/.bat (i podvržený curl v testu na Windows) nepředal a značka by se usekla
+    znacka = r"%{stderr}\n@@slusne %{http_code} %{url_effective}\n"
     w_poz = [i for i, a in enumerate(args) if a in ("-w", "--write-out") or a.startswith("--write-out=")]
     vlastni = None
     if w_poz:

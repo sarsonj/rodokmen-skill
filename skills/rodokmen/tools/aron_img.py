@@ -3,7 +3,7 @@
 
 Použití:
   aron_img.py <apu_id> <snimek> [uroven] [vystup.jpg] [x0,y0,x1,y1]
-      uroven: 0 = plné rozlišení, 1 = polovina (výchozí), 2 = čtvrtina
+      uroven: 0 = plné rozlišení (výchozí, na čtení), 1 = polovina, 2 = čtvrtina (jen na orientaci)
       x0,y0,x1,y1: jen výřez (zlomky 0..1 celé stránky)
       Stahuje celý sken jedním požadavkem (jako tlačítko „stáhnout“ v ARONu) a výřez i zmenšení dělá z disku;
       sken se uloží do sdílené mezipaměti (tools/cache.py), další výřezy téže stránky už na archiv nejdou.
@@ -11,10 +11,13 @@ Použití:
   aron_img.py <apu_id> info          -> název svazku a počet snímků
   aron_img.py <apu_id> link <n>      -> trvalý odkaz na snímek n v prohlížeči ARON (pole "odkaz" v zaznamy.json)
   aron_img.py <apu_id> svazek        -> zapíše svazek do data/svazky.json (klíč = prvních 8 znaků apu_id)
+  aron_img.py odkazy [--opravit]     -> najde v data/ odkazy z dřívějšího `link`, které otevřou knihu na jiném snímku
+                                        (id souboru PUBLISHED u svazku s dlaždicemi); s --opravit je přepíše na id,
+                                        které dnes dává `link` (TILE)
 
 Popis svazků se ukládá do pracovni/.cache_aron/<apu_id>.json (ve složce projektu).
 """
-import glob, json, math, os, shutil, ssl, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import glob, json, math, os, re, shutil, ssl, subprocess, sys, tempfile, time, urllib.error, urllib.request
 import concurrent.futures as cf
 import xml.etree.ElementTree as ET
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import slusne  # noqa: E402 – brzda proti zablokování archivem (společný limit dotazů, tools/slusne.py)
@@ -70,6 +73,12 @@ def tiles_by_order(vol):
             if f["type"] == "TILE":
                 out[f["order"]] = f["referencedFile"]
     return out
+
+
+def uroven_dlazdic(uroven, zadana, crop):
+    """Úroveň pro stahování dlaždic (záloha, když nejde celý sken). Celá stránka v plném rozlišení by byla asi
+    čtyřikrát víc pomalých požadavků než poloviční, proto bez výslovně zadané úrovně a bez výřezu jde o poloviční."""
+    return uroven if zadana or crop else max(uroven, 1)
 
 
 def fetch_image(dzi_url, level_offset=1, out="page.jpg", crop=None):
@@ -184,7 +193,84 @@ def chyba_archivu(e):
     sys.exit(f"ARON neodpovídá ({duvod}) – zkus to později.")
 
 
+ODKAZ = re.compile(r"aron\.vychodoceskearchivy\.cz/apu/([0-9a-f-]{36})/dao/([0-9a-f-]{36})/file/([0-9a-f-]{36})")
+PRIORITA = ("TILE", "PUBLISHED", "THUMBNAIL")   # který soubor snímku otevře prohlížeč ARON jako ten správný
+
+
+def soubor_snimku(dao, n):
+    """Soubor, jehož id patří do odkazu na snímek n: TILE, jinak PUBLISHED, jinak THUMBNAIL (None, když snímek není)."""
+    return next((f for typ in PRIORITA for f in dao.get("files", []) if f.get("type") == typ and f.get("order") == n), None)
+
+
+def oprav_odkazy(opravit):
+    """Odkazy na snímek v data/*.json a data/*.md, jejichž id souboru není to, které dnes dává `link` (u svazků
+    s dlaždicemi TILE), otevřou knihu na jiném snímku. Nahradí id v těchto odkazech; zbytek souborů zůstane beze změny.
+    Odkaz, který dnes dává `link` (i PUBLISHED nebo THUMBNAIL u svazků bez dlaždic), je správný."""
+    soubory = sorted(glob.glob(os.path.join(ROOT, "data", "*.json")) + glob.glob(os.path.join(ROOT, "data", "*.md")))
+    texty = {}
+    for p in soubory:
+        with open(p, encoding="utf-8", newline="") as f:   # newline="": konce řádků zůstanou, jak jsou
+            texty[p] = f.read()
+    nahrady, nezname, dobre = {}, [], 0
+    for apu, dao_id, file_id in sorted({m.groups() for t in texty.values() for m in ODKAZ.finditer(t)}):
+        adresa = f"…/apu/{apu}/dao/{dao_id}/file/{file_id}"
+        try:
+            vol = volume(apu)
+        except urllib.error.HTTPError as e:
+            nezname.append(f"{adresa} (svazek: HTTP {e.code})")
+            continue
+        except SIT + (ValueError,) as e:
+            nezname.append(f"{adresa} (svazek nejde načíst: {getattr(e, 'reason', e)})")
+            continue
+        dao = next((d for d in vol.get("digitalObjects", []) if d["id"] == dao_id), {})
+        f = next((f for f in dao.get("files", []) if f["id"] == file_id), None)
+        spravny = f and soubor_snimku(dao, f["order"])
+        if not f:
+            nezname.append(adresa)
+        elif f["type"] == spravny["type"]:
+            dobre += 1
+        else:
+            nahrady[(apu, dao_id, file_id)] = spravny["id"]
+    zmenene = {}
+    for p, t in texty.items():
+        kolik = []
+
+        def nahrad(m):
+            novy = nahrady.get(m.groups())
+            if not novy:
+                return m.group(0)
+            kolik.append(1)
+            return m.group(0)[:-len(m.group(3))] + novy   # jen id souboru uvnitř odkazu, ne stejný řetězec jinde v textu
+        nove = ODKAZ.sub(nahrad, t)
+        if nove != t:
+            zmenene[p] = (nove, len(kolik))
+    print(f"odkazy na snímky ARON: {dobre + len(nahrady) + len(nezname)} různých, správně {dobre}, "
+          f"na jiný snímek {len(nahrady)}" + (f", nenalezeno nebo nejde ověřit {len(nezname)}" if nezname else ""))
+    for p, (_, kolik) in zmenene.items():
+        print(f"  {os.path.relpath(p, ROOT)}: {kolik}× {'opraveno' if opravit else 'k opravě'}")
+    for o in nezname:
+        print("  nenalezeno:", o)
+    if opravit:
+        for p, (nove, _) in zmenene.items():
+            if os.path.islink(p):
+                print(f"  přeskočeno (symbolický odkaz): {os.path.relpath(p, ROOT)}")
+                continue
+            tmp = f"{p}.{os.getpid()}.tmp"   # zápis do dočasného souboru a přejmenování: přerušení nezničí původní soubor
+            with open(tmp, "w", encoding="utf-8", newline="") as f:
+                f.write(nove)
+            os.replace(tmp, p)
+        if zmenene:
+            print("Hotovo. Web: cd web && npm run data && npm run build")
+    elif nahrady:
+        print("Opravíš je: python3 -I tools/aron_img.py odkazy --opravit")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["odkazy"]:
+        if sys.argv[2:] not in ([], ["--opravit"]):
+            sys.exit("Použití: aron_img.py odkazy [--opravit]")
+        oprav_odkazy(sys.argv[2:] == ["--opravit"])
+        sys.exit(0)
     if len(sys.argv) < 3 or sys.argv[1] in ("-h", "--help"):
         sys.exit(__doc__)
     apu = sys.argv[1]
@@ -217,13 +303,16 @@ if __name__ == "__main__":
     if sys.argv[2] == "link":
         n = int(sys.argv[3])
         dao = (vol.get("digitalObjects") or [{}])[0]
-        pub = [f for f in dao.get("files", []) if f["type"] == "PUBLISHED" and f["order"] == n]
-        if not pub:
+        # Prohlížeč ARON otevírá snímek podle ID souboru TILE, jinak PUBLISHED, jinak THUMBNAIL (stažení JPG
+        # bere PUBLISHED); s ID souboru PUBLISHED by odkaz u svazků s dlaždicemi otevřel jiný snímek.
+        soubor = soubor_snimku(dao, n)
+        if soubor is None:
             bez_snimku(vol, tiles, n)
-        print(f"https://aron.vychodoceskearchivy.cz/apu/{apu}/dao/{dao['id']}/file/{pub[0]['id']}")
+        print(f"https://aron.vychodoceskearchivy.cz/apu/{apu}/dao/{dao['id']}/file/{soubor['id']}")
         sys.exit(0)
     n = int(sys.argv[2])
-    lo = int(sys.argv[3]) if len(sys.argv) > 3 else 1
+    lo_zadano = len(sys.argv) > 3
+    lo = int(sys.argv[3]) if lo_zadano else 0
     out = sys.argv[4] if len(sys.argv) > 4 else f"{apu[:8]}_{n:04d}.jpg"
     crop = tuple(float(v) for v in sys.argv[5].split(",")) if len(sys.argv) > 5 else None
     if n not in tiles:
@@ -237,8 +326,12 @@ if __name__ == "__main__":
             vysledek = None
         if not vysledek:
             print("Celý sken nejde stáhnout – zkouším dlaždice (pomalejší).", file=sys.stderr)
+    lo_dlazdice = uroven_dlazdic(lo, lo_zadano, crop)
+    if not vysledek and lo_dlazdice != lo:
+        print("Dlaždice stahuji v polovičním rozlišení (plné by bylo asi 4× víc požadavků); "
+              "plné rozlišení: zadej úroveň 0 výslovně, nebo jen výřez.", file=sys.stderr)
     try:
-        path, dims = vysledek or fetch_image(tiles[n], lo, out, crop)
+        path, dims = vysledek or fetch_image(tiles[n], lo_dlazdice, out, crop)
     except SIT + (ET.ParseError,) as e:
         chyba_archivu(e)
     print(path, "full size", dims)

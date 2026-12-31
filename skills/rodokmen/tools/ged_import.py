@@ -6,6 +6,7 @@ Použití (z kořene projektu):
   python3 -I tools/ged_import.py dokumenty/strom.ged "Jméno Příjmení" -> předci této osoby s Kekulého čísly
                                                                         (1 = ona, 2 = otec, 3 = matka…), všechny
                                                                         události, poznámky a FRONTA ZÁPISŮ k vyhledání
+  Při shodných jménech zadej místo jména GEDCOM ID osoby z výpisu (např. @I42@).
   … "Jméno Příjmení" --osoby   -> totéž jako kostra pro data/osoby.py (stav "fam", ke kontrole a doplnění);
                                  u každé osoby i ged="@I…@" a uid (_UID) – vazba na tento strom pro pozdější
                                  sloučení s MyHeritage (ged_export.py)
@@ -285,8 +286,9 @@ def main():
         ev = events(ind, recs)
         facts = []
         for tag, d, p, extra in ev:
+            p = p.split(",")[0].strip()   # jen obec – okres a stát doplní mista.json; čárka odděluje partnera
             if tag == "MARR":
-                facts.append(" ".join(x for x in ("×", d, p, extra) if x))
+                facts.append(" ".join(x for x in ("×", d, p) if x) + (f", {extra}" if extra and p else f" {extra}" if extra else ""))
             elif d or p:   # příčinu úmrtí jen do výpisu, ne do kostry dat (zdravotní údaj)
                 facts.append(" ".join(x for x in (EVENTS[tag], d, p) if x) + (f" ({extra})" if extra and not as_py else ""))
         facts += [first(n, "OCCU") or n.get("val", "") for n in sub(ind, "OCCU")]
@@ -318,11 +320,11 @@ def main():
     if as_py:
         print("}")
         return
-    print("\nFRONTA ZÁPISŮ (nejmladší známá událost s místem; lhůty pro archiv: narození 100, sňatky 75, úmrtí 30 let):")
+    print("\nFRONTA ZÁPISŮ (nejmladší známá událost s místem; lhůty pro archiv: narození 100, sňatky a úmrtí 75 let):")
     now = datetime.date.today().year
     for k, n, what, d, p in queue:
         y = year(d)
-        limit = {"úmrtí": 30, "sňatek": 75}.get(what, 100)
+        limit = {"úmrtí": 75, "sňatek": 75}.get(what, 100)
         where = "" if not y else ("  → matriky online" if now - y > limit else "  → zatím jen matriční úřad (lhůta)")
         print(f"  {k:>4} {n}: {what} {d} {p}".rstrip() + where)
 

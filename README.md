@@ -11,9 +11,12 @@ Vznikl při skutečném hledání předků jedné rodiny.
 
 **Autor a správce:** Jindřich Šaršon ([sarsonj@gmail.com](mailto:sarsonj@gmail.com), [GitHub](https://github.com/sarsonj))
 
-**Aktuální verze: 0.11.1 (vydána 25. 11. 2026).** Skill se průběžně vyvíjí – opravuji chyby a doplňuji postupy pro další archivy
-podle toho, na co narazíte vy. Jak aktualizovat, najdete v části [Instalace](#instalace), přehled změn
+**Aktuální verze: 0.13.1 (vydána 22. 12. 2026).** Skill se průběžně vyvíjí – opravuji chyby a doplňuji postupy pro další archivy
+podle toho, na co narazíte vy. Jak aktualizovat, najdete v části [Aktualizace](#aktualizace), přehled změn
 po verzích v [CHANGELOG.md](CHANGELOG.md).
+
+**Nově i v Codexu (zkušebně).** Skill vzniká pro Claude Code, od verze 0.13.1 ho ale nainstalujete i do Codexu, viz
+[Instalace](#instalace). Kde se dál píše o Claudovi, platí to i pro Codex, pokud není uvedeno jinak.
 
 > **Než začnete**
 >
@@ -51,56 +54,55 @@ s přepisem a překladem, „Co hledáme“ a deník hledání. **[Podívejte se
   dlouhá práce – počítejte s několika večery a s tím, že spotřebuje dost kreditů. Nejlevnější tarif **Pro bude
   nejspíš málo** (stačí na vyzkoušení), na celý rodokmen počítejte aspoň s nejnižším tarifem **Max**.
   Po dokončení můžete předplatné zase snížit nebo zrušit, web i data vám zůstanou.
+  Zkušebně jde místo něj použít i **Codex** s vlastním předplatným.
 - **Počítač s macOS nebo Windows** (obojí vyzkoušeno; Windows 11 s Pythonem z python.org a Git Bashem).
   Linux by měl fungovat, ale vyzkoušený není.
 - Programy **Python 3, Node.js, ImageMagick a git**. Nemusíte je instalovat předem – Claude zkontroluje, co chybí,
   a pomůže s instalací (na Macu přes [Homebrew](https://brew.sh), na Windows přes winget).
-- Pro střední a jižní Čechy a Moravu (SOA Praha, SOA Třeboň, MZA Brno, ZA Opava) **prohlížeč pro Clauda** –
+- Pro střední a jižní Čechy a Moravu (SOA Praha, SOA Třeboň, MZA Brno) **prohlížeč pro Clauda** –
   doplněk Playwright.
   Tyto archivy stahovací nástroje nepouštějí, Claude proto čte matriky přímo v jejich prohlížeči. Instalace
   v Claude Code: `/plugin install playwright@claude-plugins-official`, pak restart. Bez něj můžete Claudovi
-  posílat snímky obrazovky sami.
+  posílat snímky obrazovky sami. Pro Prahu (AHMP) a severní Moravu a Slezsko (ZA Opava) je potřeba rozšíření
+  Claude in Chrome.
 - Volitelně účet na [Cloudflare](https://www.cloudflare.com) (zdarma, založíte ho při zveřejnění), pokud chcete web zveřejnit pro rodinu.
 
 ## S jakými modely to vzniklo
 AI se vyvíjí rychle a za pár měsíců může skill dávat lepší, nebo jen jiné výsledky. Proto je tu uvedeno, s čím byl
 vyzkoušený.
 
-- **Stav k 25. 11. 2026 (verze 0.11.1):** Claude Code s hlavním modelem **Claude Opus 5.5**. Pomocníci, kteří hledají
-  a čtou matriky jako první, běží na **Claude Sonnet 5.5**. Každý jejich nález pak hlavní model ověřuje na snímku.
-- Vyzkoušeno na několika skutečných rodokmenech (největší má 243 předků v 11 generacích a 192 matričních zápisů).
-  Výsledek se porovnával s větví, kterou jsme léta dělali ručně.
+- **Stav k 22. 12. 2026 (verze 0.13.1):** v Claude Code používejte jako hlavní model **Claude Opus 5.6**, staré písmo
+  čte výrazně lépe než předchozí Opus 5.5. Pomocníci, kteří hledají a čtou matriky jako první, běží na
+  **Claude Sonnet 5.6**. Každý jejich nález pak hlavní model ověřuje na snímku.
+- **V Codexu** (zkušebně) doporučuji na čtení matrik model **GPT-6.3-Astra**.
+- Skill vznikal s modely Opus 5.5 a Sonnet 5.5 a je vyzkoušený na několika skutečných rodokmenech (největší má
+  243 předků v 11 generacích a 192 matričních zápisů). Výsledek se porovnával s větví, kterou jsme léta dělali ručně.
 
 S jiným nebo slabším modelem počítejte s víc chybami ve čtení starého písma.
 
 ## Instalace
-
-### Varianta A – jako plugin (doporučeno)
-V Claude Code napište:
+V Claude Code nebo v Codexu napište:
 ```
-/plugin marketplace add sarsonj/rodokmen-skill
-/plugin install rodokmen@rodokmen-skill
+Nainstaluj mi plugin rodokmen z https://github.com/sarsonj/rodokmen-skill
 ```
-Pak Claude Code restartujte (do běžící relace se nový plugin nenačte).
-**Aktualizace.** Claude Code u pluginů od jiných autorů než Anthropic nové verze sám nehlídá. Máte dvě možnosti:
-- **Automaticky (doporučuji):** jednou v `/plugin` na kartě **Marketplaces** vyberte `rodokmen-skill` a zapněte
-  automatické aktualizace (Enable auto-update). Nová verze se pak stáhne při spuštění Claude Code.
-- **Ručně:** v terminálu (nebo v Claude Code s `!` na začátku)
-  ```
-  claude plugin marketplace update rodokmen-skill
-  claude plugin update rodokmen@rodokmen-skill
-  ```
-  O nových verzích se dozvíte přes **Watch → Custom → Releases** na GitHubu.
+AI se postará o zbytek a poradí, kdyby něco chybělo. Pak aplikaci restartujte.
 
-Po aktualizaci Claude Code restartujte. Rozpracovaný projekt pak Claude při další práci sám nabídne aktualizovat
-na novou verzi (vaše data i vlastní úpravy webu a nástrojů zůstanou, změny šablony se do nich sloučí).
+Skill vzniká a zkouší se hlavně v Claude Code, podpora Codexu je zkušební. Codex standardně blokuje internet, proto se vás
+zeptá, jestli ho pro složku rodokmenu povolit. Hlídač sítě v něm nefunguje.
 
-### Varianta B – ručně
-Stáhněte repozitář (zelené tlačítko **Code → Download ZIP** na GitHubu, nebo `git clone`) a zkopírujte složku
-`skills/rodokmen` do `~/.claude/skills/` (na Windows `C:\Users\<jméno>\.claude\skills\`). Výsledek:
-`~/.claude/skills/rodokmen/SKILL.md`.
+Radši to uděláte sami? V terminálu stačí (potřebujete git):
+```
+claude plugin install rodokmen --marketplace sarsonj/rodokmen-skill
+```
+V Codexu `codex plugin marketplace add sarsonj/rodokmen-skill` a pak `codex plugin add rodokmen@rodokmen-skill`.
 
-Pak Claude Code restartujte.
+### Aktualizace
+Napište **„Aktualizuj plugin rodokmen“** a pak aplikaci restartujte. Rozpracovaný projekt vám AI při další
+práci sám nabídne aktualizovat na novou verzi (vaše data i vlastní úpravy webu a nástrojů zůstanou, změny šablony se
+do nich sloučí).
+
+Aby se nové verze v Claude Code stahovaly samy, zapněte jednou v `/plugin` na kartě **Marketplaces** u `rodokmen-skill`
+**Enable auto-update**.
 
 ## První spuštění
 1. Spusťte Claude Code (klidně v domovské složce) a napište třeba:
@@ -126,7 +128,7 @@ s vymyšlenou rodinou a spustí náhled.
 | 4. Web | díváte se a říkáte, co upravit | staví web a ukazuje náhled |
 | 5. Zveřejnění | založíte účet na Cloudflare (nebo Netlify), schválíte obsah | nasadí web s přihlášením rodinnou otázkou |
 
-Matriky jsou online jen do určitého data: narození starší než 100 let, sňatky 75 a úmrtí 30 let.
+Matriky jsou online jen do určitého data: narození starší než 100 let, sňatky a úmrtí starší než 75 let.
 O mladší údaje se žádá na matričním úřadě. Claude vám řekne, kdy to je potřeba.
 
 ## Co je v repozitáři
@@ -142,8 +144,9 @@ skills/rodokmen/
 
 ## Co umí a co ne
 - **Hotové nástroje** (bez prohlížeče) mají: východní Čechy (SOA Zámrsk, ARON), západní Čechy (SOA Plzeň,
-  Porta fontium) a Prahu (AHMP a policejní přihlášky 1850–1914). Pro severní Čechy (SOA Litoměřice) stahuje
-  snímky nástrojem, knihu ale najde přes prohlížeč. Pro Rakousko je postup přes Matriculu.
+  Porta fontium) a z Prahy policejní přihlášky 1850–1914. Pražské matriky (AHMP) jdou jen přes prohlížeč.
+  Pro severní Čechy (SOA Litoměřice) stahuje snímky nástrojem, knihu ale najde přes prohlížeč. Pro Rakousko je
+  postup přes Matriculu.
 - **Jen přes prohlížeč:** střední Čechy (SOA Praha, eBadatelna – i urbáře a gruntovní knihy), jižní Čechy
   (SOA Třeboň) a Morava (MZA Brno) – tyto archivy od listopadu 2026 stahovací nástroje odmítají, Claude proto
   zápis přiblíží v jejich prohlížeči a uloží snímek obrazovky. Opava taky přes prohlížeč. Funguje to, ale je to
@@ -156,6 +159,10 @@ skills/rodokmen/
 - Claude čte staré písmo dobře, ale ne bezchybně. Proto ke každému zápisu ukládá výřez s vyznačeným místem,
   aby se to dalo zkontrolovat, a nejistá místa označuje otazníkem.
 - Placené služby (MyHeritage, Ancestry) Claude hromadně neprochází – vede to k zablokování účtu.
+
+## Nastavení
+Nic nastavovat nemusíte. Když chcete něco změnit, třeba velikost mezipaměti snímků, řekněte to Claudovi; přehled je
+v [docs/nastaveni.md](docs/nastaveni.md).
 
 ## Soukromí
 Projekt obsahuje osobní údaje vaší rodiny. Zůstává na vašem počítači. Web je chráněný rodinnou otázkou
@@ -190,7 +197,8 @@ tady v repozitáři.
   při práci potřebuje, a Claude Code se vás na ně zeptá.
   Jediná výjimka je volitelný **hlídač sítě**. Claude se na něj zeptá při zakládání projektu a bez vašeho souhlasu
   se nezapne. Je to malý skript v projektu (`tools/hlidac_site.py`, hook v `.claude/settings.json` projektu). Před
-  každým příkazem zkontroluje, jestli nejde na web archivu mimo brzdu, a takový příkaz zamítne. Sám nic nestahuje
+  každým příkazem i čtením stránky přes WebFetch zkontroluje, jestli nejde na web archivu mimo brzdu, a takový příkaz
+  zamítne. Sám nic nestahuje
   ani nikam neposílá. Vypnete ho příkazem `novy_projekt.py <projekt> --bez-hlidace`.
 - **Brzda proti zablokování archivem.** Archivy blokují IP adresu po sérii rychlých dotazů. Nástroje proto mají
   společný limit pro každý web (`tools/slusne.py`) a po varování archivu se na 30 minut zastaví. Projekt má
@@ -198,11 +206,13 @@ tady v repozitáři.
 - **Kam skripty sahají:** zapisují do složky projektu rodokmenu (stažené snímky, mezivýsledky, web).
   Výjimkou jsou dočasné soubory systému, stav brzdy (pár malých souborů v `~/.cache/rodokmen_slusne`, na Windows
   v `%LOCALAPPDATA%`), mezipaměť stažených snímků (`~/.cache/rodokmen_snimky`, nejvýš 5 GB, lze kdykoli smazat),
+  složka `~/.rodokmen_sdilene` (co Claude zjistil o farách a knihách a vaše souhlasy s podmínkami portálů; tu nemažte),
   npm při instalaci webu a přihlášení nástroje pro nasazení (Cloudflare, Netlify, CapRover), pokud web zveřejňujete. Mimo
   projekt nic nemažou ani nepřepisují – kromě nejdéle nepoužitých snímků ve vlastní mezipaměti nad limitem.
 - **Na které servery chodí:** archivní portály (ARON SOA Zámrsk, SOA Třeboň, SOA Plzeň – Porta fontium, SOA Praha –
-  eBadatelna, AHMP, Národní archiv, SOA Litoměřice, Matricula), noviny (ANNO, Kramerius), OpenStreetMap (mapa
-  a souřadnice obcí) a při instalaci webu registr npm.
+  eBadatelna, AHMP, Národní archiv, SOA Litoměřice, Matricula, zayt.org), hřbitovy a oběti perzekuce
+  (cintoriny.sk, Raum der Namen v Mauthausenu, a po vašem souhlasu s podmínkami portálu holocaust.cz a Arolsen Archives),
+  Encyklopedie dějin města Brna, noviny (ANNO, Kramerius), OpenStreetMap (mapa a souřadnice obcí) a při instalaci webu registr npm.
   Na Cloudflare (nebo Netlify) jen tehdy, když web sami zveřejníte. Nikam jinam nic neposílají, ani vaše data, ani poznámky.
 - **Doporučení:** nechte v Claude Code zapnuté schvalování příkazů, aspoň dokud si nezvyknete, co Claude dělá.
   Obecně instalujte skilly a pluginy jen od lidí, kterým věříte. Skill nikdo předem nekontroluje a Claude se

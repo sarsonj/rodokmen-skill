@@ -43,8 +43,8 @@
   const JE_FS = /(^|\.)familysearch\.org$/.test(location.hostname);
   const fsCisla = new Map();
   let fsText = '', fsStav = '';   // co dělá stahování tlačítkem webu (fs_stahni.js)
-  // Kniha: číslo skupiny snímků z drobečkové cesty („#101590872“). Když stranu otevřeš přes sbírku, číslo na stránce není,
-  // ale adresa a titulek mají značku knihy „wc=QDLL-Z99:…“, u všech stran stejnou (0.25.2; dřív měla každá strana svou složku).
+  // Kniha: číslo skupiny snímků z drobečkové cesty („#100000000“). Když stranu otevřeš přes sbírku, číslo na stránce není,
+  // ale adresa a titulek mají značku knihy „wc=ABCD-123:…“, u všech stran stejnou (0.25.2; dřív měla každá strana svou složku).
   const FS_KNIHY = {};   // vlastní doplnění: značka knihy z adresy → číslo skupiny snímků
   function fsKniha() {
     const dgs = [...document.querySelectorAll('ol, nav, [class*="readcrumb"]')].map(e => ((e.textContent || '').match(/#\s*(\d{6,12})/) || [])[1]).find(Boolean);

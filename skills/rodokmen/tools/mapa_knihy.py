@@ -66,7 +66,7 @@ def stahni(archiv, kniha, n, vyrez, ostre, out):
     """Výřez snímku n nástrojem archivu (přes jeho brzdu). Vrací True, když obrázek vznikl."""
     v = ",".join(f"{x:g}" for x in vyrez)
     if archiv == "aron":
-        cmd = ["aron_img.py", kniha, str(n), "1" if ostre else "2", out, v]
+        cmd = ["aron_img.py", kniha, str(n), "0" if ostre else "2", out, v]
     elif archiv == "pf":
         cmd = ["portafontium.py", "snimek", kniha, str(n), out, v] + ([] if ostre else ["nahled"])
     elif archiv == "ahmp":

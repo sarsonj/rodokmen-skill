@@ -7,8 +7,10 @@ src/data/site.json
 src/generated/
 public/img/
 public/zdroje/
+.ramecky_zdroju.json*
 public/prihlaseni.html
 nginx.conf
+apache.htaccess
 netlify/edge-functions/
 cloudflare/worker.js
 wrangler.jsonc

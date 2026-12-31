@@ -36,7 +36,8 @@ srv = ThreadingHTTPServer(("127.0.0.1", 0), GH)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 tmp = tempfile.mkdtemp(prefix="verze_")
 cache = os.path.join(tmp, "cache")
-ENV = dict(os.environ, RODOKMEN_VERZE_URL=f"http://127.0.0.1:{srv.server_address[1]}/latest", RODOKMEN_CACHE=cache)
+ENV = dict(os.environ, RODOKMEN_VERZE_URL=f"http://127.0.0.1:{srv.server_address[1]}/latest", RODOKMEN_CACHE=cache,
+           CODEX_HOME=os.path.join(tmp, "codex_home"))   # ne skutečný ~/.codex
 
 
 def falesny_skill(verze, plugin=False):
@@ -165,6 +166,42 @@ try:
     out = z_projektu()
     check("kopie v projektu: najde ručně nakopírovaný ~/.claude/skills/rodokmen", "0.8.2" in out and "NOVA_VERZE_SKILLU" in out
           and "claude plugin" not in out, out)
+
+    # 10b) Codex: kopie v projektu najde plugin i ruční kopii v ~/.codex a poradí příkazy pro Codex
+    shutil.rmtree(cfg)
+    ch = ENV["CODEX_HOME"]
+    rucni = os.path.join(ch, "skills", "rodokmen")
+    os.makedirs(rucni)
+    open(os.path.join(rucni, "VERZE"), "w").write("0.8.1\n")
+    out = z_projektu()
+    check("Codex: ruční kopie → poradí instalaci pluginu", "Skill (nainstalovaný): 0.8.1" in out and "codex plugin add" in out and "claude plugin" not in out, out)
+    for v in ("0.8.0", "0.8.2"):
+        d = os.path.join(ch, "plugins", "cache", "rodokmen-skill", "rodokmen", v, "skills", "rodokmen")
+        os.makedirs(d)
+        open(os.path.join(d, "VERZE"), "w").write(v + "\n")
+    out = z_projektu()
+    check("Codex: plugin → nejvyšší verze a příkaz k aktualizaci", "Skill (nainstalovaný): 0.8.2" in out and "codex plugin marketplace upgrade" in out, out)
+
+    # 10c) novy_projekt.py --codex: síť a společné složky jen na vyžádání, existující soubor nepřepíše
+    sp = os.path.join(tmp, "spolecne")
+    env2 = dict(ENV, SLUSNE_STAV=os.path.join(sp, "a"), RODOKMEN_SNIMKY=os.path.join(sp, "b"), RODOKMEN_SDILENE=os.path.join(sp, "c"))
+    cx = os.path.join(tmp, "codex_projekt")
+
+    def zaloz(*volby):
+        r = subprocess.run([sys.executable, "-I", "-X", "utf8", os.path.join(SKILL, "tools", "novy_projekt.py"), cx, *volby],
+                           capture_output=True, text=True, encoding="utf-8", env=env2)
+        return r.returncode, r.stdout + r.stderr
+    toml = os.path.join(cx, ".codex", "config.toml")
+    kod, out = zaloz()
+    check("bez --codex: AGENTS.md ano, .codex/ ne", kod == 0 and "CLAUDE.md" in open(os.path.join(cx, "AGENTS.md"), encoding="utf-8").read()
+          and not os.path.exists(toml), out)
+    kod, out = zaloz("--codex")
+    text = open(toml, encoding="utf-8").read() if os.path.exists(toml) else ""
+    check("--codex: povolí síť a tři společné složky", kod == 0 and "network_access = true" in text
+          and all(json.dumps(os.path.join(sp, x))[1:-1] in text for x in "abc") and os.path.isdir(os.path.join(sp, "a")), out + text)
+    open(toml, "w").write("vlastní = 1\n")
+    kod, out = zaloz("--codex")
+    check("--codex: vlastní nastavení nepřepíše a řekne, co doplnit", open(toml).read() == "vlastní = 1\n" and "writable_roots" in out, out)
 
     # 11) novy_projekt.py: starší skill projekt neaktualizuje
     proj = os.path.join(tmp, "skutecny")

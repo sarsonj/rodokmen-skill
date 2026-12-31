@@ -1,5 +1,8 @@
 # pracovní soubory a stažené stránky (nejdou na web ani do historie)
 pracovni/
+dokumenty/originaly/
+.playwright-mcp/
+.codex/
 __pycache__/
 .DS_Store
 Thumbs.db
@@ -16,6 +19,7 @@ web/public/img/
 web/public/zdroje/
 web/public/prihlaseni.html
 web/nginx.conf
+web/apache.htaccess
 web/netlify/edge-functions/
 web/cloudflare/worker.js
 web/wrangler.jsonc
