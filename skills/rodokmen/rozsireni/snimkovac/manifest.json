@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Snímkovač",
-  "version": "0.26.1",
+  "version": "0.27.0",
   "description": "Pasivně ukládá snímky matrik, které sám zobrazíš (eBadatelna SOA Praha; jiné weby jen po tvém povolení). Nic nestahuje navíc, nic neposílá na internet.",
   "permissions": [
     "downloads",
@@ -28,6 +28,24 @@
         "nahledy.js",
         "zip_pocitadlo.js",
         "ebad_fronta.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.mza.cz/*",
+        "https://digi.ceskearchivy.cz/*",
+        "https://katalog.ahmp.cz/*",
+        "https://digi.ahmp.cz/*",
+        "https://digi.soalitomerice.cz/*",
+        "https://digi.archives.cz/*",
+        "https://vademecum.nacr.cz/*",
+        "https://*.noela.findbuch.net/*",
+        "https://*.familysearch.org/*",
+        "https://data.matricula-online.eu/*"
+      ],
+      "js": [
+        "hlidac.js"
       ],
       "run_at": "document_idle"
     }

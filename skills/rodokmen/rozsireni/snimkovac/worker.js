@@ -209,6 +209,14 @@ chrome.runtime.onMessage.addListener((zprava, odesilatel, odpoved) => {
     })().then(odpoved, e => odpoved({ nova: false, chyba: String(e) }));
     return true;
   }
+  // Upozornění „tady se neukládá“ (hlidac.js): je tenhle web zapnutý, má povolení a není Snímkovač vypnutý?
+  if (zprava && zprava.typ === 'hlidac') {
+    (async () => {
+      const host = new URL(odesilatel.url).hostname, d = await chrome.storage.local.get(['weby', 'zap']);
+      return { web: !!(d.weby && d.weby[host]), zap: d.zap !== false, povoleni: await chrome.permissions.contains({ origins: [`https://${host}/*`] }) };
+    })().then(odpoved, () => odpoved(null));
+    return true;
+  }
   if (zprava && zprava.typ === 'pocitadlo') {
     (async () => {
       if (!(await odesilatelPovolen(odesilatel))) return null;

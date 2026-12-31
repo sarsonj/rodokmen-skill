@@ -18,7 +18,7 @@ u „pošli mi snímek obrazovky“.
 3. Soubory se ukládají do `Stažené/rodokmen-snimky/<kniha>/<id>_<snímek>.jpg` + `.json` (rozšíření smí ukládat jen do
    složky Stažené; importér ji najde i přesunutou, např. `D:\Downloads`).
 
-## Co umí na kterém archivu (stav 0.26.1, 30. 12. 2026)
+## Co umí na kterém archivu (stav 0.27.0, 31. 12. 2026)
 | Archiv | Prohlížeč | Jak ukládá |
 |---|---|---|
 | eBadatelna SOA Praha | jeden obrázek | celý snímek hned po zobrazení |
@@ -34,6 +34,8 @@ u „pošli mi snímek obrazovky“.
 
 Jiný archiv: v okénku **Pokročilé → Pro ladění → Analyzovat stránku** uloží popis prohlížeče a robots.txt do
 `rodokmen-snimky/_analyza/` – podle něj jde rozšíření rozšířit.
+
+Od 0.27 se na těchto webech (mimo eBadatelnu) ukáže u otevřeného snímku červený štítek, když v tom prohlížeči ukládání není zapnuté.
 
 ## Jak s ním pracovat
 - **Dej uživateli přímý odkaz** na snímek (trvalý odkaz z `portaly.md`) a řekni, co hledáš a jaký **cíl** zvolit v panelu

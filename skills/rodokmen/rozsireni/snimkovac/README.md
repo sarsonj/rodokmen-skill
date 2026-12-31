@@ -27,8 +27,15 @@ Claude si uložené snímky přečte najednou a může najít souvislosti, kter�
 - **Jediná výjimka je FamilySearch** (od 0.24.0, volba v panelu): na straně, kterou sis otevřel, jednou klikne na vlastní tlačítko webu „Stáhnout“.
 
 ## Jiné weby (zapíná se ručně, jen na tvé potvrzení)
-Na jiném webu rozšíření nic nedělá, dokud ho tam sám nezapneš: otevři stránku, klikni na ikonu, v okénku zaškrtni
-„Rozumím“ a klikni na **„Zapnout na tomto webu“**. Prohlížeč se pak jednou zeptá na oprávnění k tomu webu. Seznam webů a jejich stavu je v `weby.js`:
+**Upozornění, že se neukládá (od 0.27.0):** když ve známém archivu otevřeš snímek a web v tomhle prohlížeči není zapnutý (každý prohlížeč
+si to pamatuje zvlášť), ukáže se dole červený štítek „✗ Snímkovač tu není zapnutý, nic se neukládá“. Stejně se ozve, když je Snímkovač
+celý vypnutý nebo mu prohlížeč odebral povolení, a po zapnutí připomene F5. Křížek ho v té kartě zavře. V katalogu mlčí.
+- Hlídané weby jsou v `manifest.json` u `hlidac.js`: MZA, SOA Třeboň, AHMP, SOA Litoměřice, ZA Opava, Vademecum, NÖ Landesarchiv,
+  FamilySearch a Matricula. Nový web přidej i tam. Jinde upozornit neumí. Zkouška: `node tests/snimkovac/test_hlidac.mjs`.
+- Štítek jen upozorňuje. Nic neukládá ani nezapíná a povolení k ukládání tím web nedostane.
+
+Na jiném webu rozšíření nic neukládá, dokud ho tam sám nezapneš: otevři stránku, klikni na ikonu, v okénku zaškrtni
+„Rozumím“ a klikni na **„Ukládat na tomto webu“**. Prohlížeč se pak jednou zeptá na oprávnění k tomu webu. Seznam webů a jejich stavu je v `weby.js`:
 - **povoleno** – pravidla serveru pasivní ukládání nezakazují (sem se web přidává až po přečtení jeho `robots.txt` a podmínek
   užití; zatím je tu jen eBadatelna). Zapne se bez dalšího varování.
 - **zakázáno** – server nástroje výslovně zakazuje; před zapnutím výzva, že tím porušuješ jeho pravidla.
