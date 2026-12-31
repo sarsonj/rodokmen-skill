@@ -18,7 +18,7 @@ u „pošli mi snímek obrazovky“.
 3. Soubory se ukládají do `Stažené/rodokmen-snimky/<kniha>/<id>_<snímek>.jpg` + `.json` (rozšíření smí ukládat jen do
    složky Stažené; importér ji najde i přesunutou, např. `D:\Downloads`).
 
-## Co umí na kterém archivu (ověřeno 14. 11. 2026)
+## Co umí na kterém archivu (stav 0.26.1, 30. 12. 2026)
 | Archiv | Prohlížeč | Jak ukládá |
 |---|---|---|
 | eBadatelna SOA Praha | jeden obrázek | celý snímek hned po zobrazení |
@@ -26,6 +26,10 @@ u „pošli mi snímek obrazovky“.
 | MZA ARON (lánové rejstříky, rektifikační akta) | OpenSeadragon přibalený v aplikaci (DeepZoom přes iipsrv) | od 0.18: bere dlaždice a popis `.dzi` z odpovědí, které stránka sama stáhla; přiblížení a výřez z kreslení dlaždic |
 | SOA Třeboň | Zoomify ve vloženém rámu | vykreslený pohled s polohou na snímku, skládá stránku |
 | AHMP Praha Publica | Zoomify, dlaždice z cizího serveru | snímek viditelné části záložky (obraz nejde přečíst) |
+| AHMP nový katalog, SOA Litoměřice, ZA Opava | Zoomify, dlaždice z cizího serveru | od 0.20: snímek viditelné části záložky |
+| Národní archiv – Vademecum | Zoomify | od 0.19: vykreslený pohled s polohou na snímku; od 0.25.5 opraveno odsazení prohlížeče (vyzkoušeno na napodobené stránce) |
+| NÖ Landesarchiv (noela.findbuch.net) | plátno se skrytým obrázkem | od 0.26: celý snímek po načtení (vyzkoušeno na napodobené stránce) |
+| FamilySearch | vlastní prohlížeč | od 0.24: jednou klikne na tlačítko webu „Stáhnout“ u otevřené strany, jinak skládá pohled |
 | Matricula | OpenLayers, celý obrázek | celý snímek v plném rozlišení (na snímku vydržet ~1,5 s) |
 
 Jiný archiv: v okénku **Pokročilé → Pro ladění → Analyzovat stránku** uloží popis prohlížeče a robots.txt do

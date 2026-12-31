@@ -11,12 +11,20 @@ Claude si uložené snímky přečte najednou a může najít souvislosti, kter�
   Znovu otevřený snímek se neukládá podruhé.
 - Ikona rozšíření ukazuje počet uložených dnes; v okénku (klik na ikonu) je přepínač **Ukládat: ZAP / VYP**.
 
+- **Náhledy knihy z eBadatelny (od 0.25.0):** na záložce „Náhledy“ uloží z každé stránky, kterou si otevřeš, jeden přehled
+  s čísly snímků do `<kniha>/_nahledy/<číslo knihy>_nahledy_0153-0160.jpg` (a `.json`). Podle něj se pozná, kde v knize jsou křty,
+  oddaní a zemřelí. Skládá se jen z náhledů, které stránka už načetla; co se nenačetlo, v přehledu chybí a je v `.json` pod `chybi`.
+  Když se náhled načte později, přehled se sám doplní. Stav ukazuje štítek vlevo dole;
+  u stránky uložené dřív je zelený hned po otevření i s datem (od 0.25.1), na načtení nemusíš čekat. Listuješ vždy ty. Náhledy se nepočítají mezi
+  uložené snímky a `snimky_import.py` je nechává na místě.
+
 ## Co NEDĚLÁ (důležité – pravidla projektu)
 - **Nelistuje sám, nepředbíhá, nestahuje další snímky, nemá žádné smyčky.** Ukládá jen to, co jsi sám zobrazil.
 - Neptá se archivu na nic navíc: kreslí z obrázku, který už stránka načetla (server o ukládání nic nepozná).
 - Nic neposílá na internet. Vše jde jen na tvůj disk. Neukládá hesla ani cookies.
 - Sám od sebe běží **jen na `ebadatelna.soapraha.cz`**. SOA Praha od 2. 11. 2026 zakazuje roboty a skripty; pasivní uložení
   toho, co zobrazuješ sám, je jediná cesta, kterou tam projekt používá. Rozšíření nikdy nepřidávej žádné automatické procházení.
+- **Jediná výjimka je FamilySearch** (od 0.24.0, volba v panelu): na straně, kterou sis otevřel, jednou klikne na vlastní tlačítko webu „Stáhnout“.
 
 ## Jiné weby (zapíná se ručně, jen na tvé potvrzení)
 Na jiném webu rozšíření nic nedělá, dokud ho tam sám nezapneš: otevři stránku, klikni na ikonu, v okénku zaškrtni
@@ -83,11 +91,25 @@ sám načetl** při tvém prohlížení, do úložiště rozšíření. Nic nest
 - **Od 0.16.3:** při procházení polí se snímek skládá a ukládá **až po posledním poli** (dřív po každém poli, to brzdilo);
   jinak po 45 s klidu, při přepnutí snímku nebo odchodu. Na pole tedy nečekej na „Uloženo“, stačí počítadlo polí.
   **Stav pro Clauda skriptem:** `document.querySelector('[data-snimkovac-mapa]').dataset` → `snimek`, `pole` („3/6“),
-  `ulozeno` (čas), `uklada` („1“ = čeká na uložení), `skok`, `verze`.
+  `ulozeno` (čas), `uklada` („1“ = čeká na uložení), `plne` („1“ = celá strana v plném rozlišení), `plneProcent`, `skok`, `verze`.
   **MZA – snímek, na který stránka skočila sama** (chybný konec adresy `?image=…`, prohlížeč otevře snímek 1): Snímkovač ho
   sám neuloží a „drž pohled“ na něm nepřibližuje; panel ukáže ⚠ a `skok`. Oprav adresu (konec jména se v knihách liší).
   **„nenačteno N“** v patičce = server dlaždici nevrátil (síť, 403). Dlaždice, které prohlížeč archivu zrušil sám při rychlém
   listování („Image load aborted“), se už jako chyby nepočítají.
+- **Od 0.21.3** panel u archivů, které se fotí z obrazovky (AHMP, SOA Litoměřice), pozná stránku zmenšenou v prohlížeči (Ctrl a minus) a řekne „Stiskni Ctrl+0“. Dřív kalibrace nikdy nezezelenala.
+- **Od 0.21.7** (AHMP): nefotí dvakrát přes sebe (panel Snímkovače a ovládání archivu se už nedostanou do snímku) a fotku s víc než 30 % černé neuloží nikdy.
+- **Od 0.21.6** (AHMP): při rychlém přechodu na jinou stranu se už nevlepí kus předchozí strany. Dokud archiv neukáže vybranou stranu, Snímkovač nefotí.
+- **Od 0.21.5** (AHMP): po rychlém přiblížení se počká, až se strana dočte. Místa, která prohlížeč ještě nenačetl, jsou úplně černá; taková fotka se neuloží a zkusí se znovu po 1,5 s, nejvýš 4× na jeden pohled.
+- **Od 0.21.4** (AHMP): rozměr snímku se po přepnutí ověřuje podle náhledu (dřív se strany na šířku ukládaly podle rozměru obálky bez pravé poloviny), každý pohled se fotí jednou místo dvakrát (méně problikávání), celá černá fotka se neuloží a kousky se starým špatným rozměrem se zahodí.
+- **Od 0.21.2** se strana uloží i při rychlejším přepnutí: po 15 s klidu (dřív 45 s), a když se to nestihne, hned po otevření další
+  strany ve stejné kartě. Úplně poslední strana potřebuje 15 s klidu nebo „Uložit teď“.
+- **Od 0.21.1** drží tlačítka panelu stálou výšku (dřív je kratší text pod nimi posunul o řádek a kliknutí je minulo) a v SOA Třeboň
+  zůstane výřez z adresy `…/<kniha>/<snímek>/<x>/<y>/<zvětšení>/0` (dřív ho Snímkovač po 1,5 s vrátil na celou stranu).
+- **Od 0.21.0 – je uložená celá strana v plném rozlišení?** V `.json` je `plne: true`, když má aspoň 98 % strany škálu ≥ 0,75
+  (na MZA tedy plný stupeň 1); v `pokryti` jsou `plne_procent` a `nejmensi_skala`. Pole `skala` samo nestačí, je to jen
+  nejlepší kousek strany. Panel při cíli „Čtení“ napíše, kolik procent strany je v plném rozlišení; plné se dosáhne cílem
+  **Záznam** a tlačítkem „Další pole“ (jeden klik = jeden pohyb, nic se neprochází samo).
+  Kontrola souborů: `python3 -I tools/snimkovac_kontrola.py --dnes`. Slepené snímky dvou stran příznak nepozná.
 - **Po obnovení rozšíření (↻ v chrome://extensions) vždy F5 na stránce archivu** – starý skript se sám odpojí a panel zmizí.
   **Od 0.16.4:** „Držet pohled“ nepřenese výřez menší než 2 % stránky ani přiblížení přes 2× plné rozlišení a přechod na pole
   (Zoomify: AHMP, Třeboň) nepřiblíží víc než 2×; po focení záložky se panel a ovládání archivu ukážou vždy (i když focení selže).
@@ -128,10 +150,33 @@ další knihu. **Stahování spouštíš vždy ty kliknutím**.
 4. Klik na „Stáhnout“ u jiné knihy, zatímco se ještě stahuje, Snímkovač zadrží a napíše, na co čekáš (jinak by přišla chyba 500).
 5. Když stahování selže (500, přerušení, odhlášení), fronta **stojí**. Nic se neopakuje samo, pokračuješ tlačítkem **Pokračovat**.
 
+**Počítadlo ZIPů (od 0.22.0):** archiv dovolí 1 ZIP naráz a nejvýš **5 ZIPů za 24 hodin** (počítá se zpětně, ne do půlnoci; do 30. 12. 2026 jich bylo 10).
+Panel nahoře ukazuje „Zbývá X z 5 ZIPů · další místo: HH:MM“ a upozorní, když se ZIP ještě stahuje nebo je limit vyčerpaný. Počítadlo samo
+nic neblokuje (zadržení druhého kliknutí z bodu 4 platí dál). Čas se bere od konce stahování. Kliknutí, po kterém se do 10 minut nic
+stahovat nezačalo, se nepočítá; přerušené stahování ano. V „Stažené ZIPy za 24 h“ jde záznam odebrat křížkem nebo přidat ZIP stažený jinde.
+Každý prohlížeč počítá zvlášť. Počítadlo je v `chrome.storage.local`, zavření prohlížeče ho nesmaže.
+
 **Hranice:** do fronty přidáváš ty a na stažení klikáš ty. Rozšíření nic nestahuje samo, nečte přihlášení ani cookies
 a nevolá odkazy `…-downloadZip`. Běží jen v otevřených kartách: zavřená karta z fronty zmizí a zavřením prohlížeče
 se fronta smaže. SOA Praha od 13. 11. 2026 omezuje automatizované nástroje, proto rozšíření jen upozorní a samo neklikne.
 Claude frontu neovládá. ZIPy se ukládají do složky stahování prohlížeče; rozbalit je jde potom zvlášť.
+
+## AHMP a jiné focené weby: přiblížení (od 0.22.1)
+- Kalibrace se tu nedělá. Pole se počítá z té části prohlížeče, kterou je v okně opravdu vidět, a nikdy nevyjde pod zvolený cíl
+  (dřív mohlo vyjít na 73,7 %, jenže tmavě zelená je od 74,5 %).
+- „Držet pohled mezi snímky“ vrací přesně stejné přiblížení a počká, až archiv novou stranu opravdu ukáže.
+- Když se rozšíření obnoví (⟳) a stránka ne, panel nahradí červená hláška „Snímkovač se odpojil a teď NEUKLÁDÁ. Stiskni F5.“ (od 0.22.2).
+- Černé kousky uložené staršími verzemi se při otevření strany jednou smažou (víc než 5 % úplně černé). Pole pak stačí vyfotit znovu.
+
+## SOA Praha: uloženo, nebo neuloženo (od 0.23.0)
+- Vlevo dole je pořád vidět stav zobrazeného snímku: zeleně „✓ Snímek 23 je uložený“, červeně „✗ Snímek 23 NENÍ uložený“ s důvodem.
+- Snímek uložený dřív pozná hned, i s datem. Řídí se vlastním seznamem; když soubor z disku smažeš, pořád ho bere jako uložený.
+- Po obnovení rozšíření (⟳) ukáže „Snímkovač se odpojil a NEUKLÁDÁ – stiskni F5“.
+
+## SOA Třeboň: nenačtená místa (od 0.22.3)
+- Pohled, ve kterém kus strany ještě chybí, se neuloží. Panel napíše „Strana se ještě načítá, zatím neukládám“ a zkouší to sám asi 2 minuty.
+- Skutečný černý okraj skenu se ukládá normálně. Kontroluje se průhlednost plátna, ne barva.
+- Stranu s černým obdélníkem uloženou starší verzí spravíš takto: otevři ji, v okénku klikni na „Smazat rozpracovanou stránku“ a nech ji načíst znovu.
 
 ## Bez bubliny stahování
 Snímkovač ukládá na pozadí: na dobu ukládání vypne bublinu „stahování“ prohlížeče (oprávnění `downloads.ui`)
@@ -149,6 +194,41 @@ stáhneš něco jiného, bublina se pro to taky neukáže. Prohlížeč, který 
   neříkají. Badatelna AHMP dovoluje kopie vlastním zařízením pro osobní studijní potřebu. Proto je AHMP vedené jako
   neověřené: zapnutí chce zaškrtnout „Rozumím“. Snímky jen pro vlastní bádání.
 
+## Digitální badatelna: nový katalog AHMP, SOA Litoměřice, ZA Opava (od 0.20.0)
+- Nový Archivní katalog AHMP (digi.ahmp.cz/pragapublica, od 1. 12. 2026), SOA Litoměřice (digi.soalitomerice.cz)
+  a ZA Opava (digi.archives.cz) jsou stejný software: prohlížeč Zoomify, dlaždice z obrázkového serveru archivu.
+  Ukládá se jako u AHMP výše – snímek viditelné části záložky (aktivní záložka, klik na ikonu, když chybí povolení).
+- Snímek pozná Snímkovač podle svazku (myEntityUuid / entityDetail / vysledekDetail) a čísla snímku (výběr snímku
+  nebo `imageNumberSeparate` v samostatném prohlížeči `showZoomifySeparate`); kniha se jmenuje „AHMP / SOAL / ZA Opava
+  + signatura“. Při listování se adresa nemění – když číslo snímku chybí, rozliší snímky cesta obrázku.
+- **Pravidla:** všechny tři archivy zakazují nebo omezují automatizované prohlížení (AHMP výslovně i „AI nástroje“).
+  Prohlížej sám, ručním tempem a jen potřebné snímky. Litoměřice
+  po desítkách rychlých kroků zablokují aplikaci na 30 minut, Opava občas chce CAPTCHU (řeší uživatel).
+
+## FamilySearch (od 0.24.0)
+- Otevři stranu v prohlížeči snímků, klikni na ikonu, zaškrtni „Rozumím“ a zapni ukládání. Potom **obnov stránku (F5)**: rozměr strany
+  se dá zjistit jen při jejím načítání.
+- **Stažení tlačítkem webu** (výchozí, volba v panelu): když stranu otevřeš a asi 3 sekundy na ní zůstaneš, Snímkovač jednou klikne na
+  tlačítko „Stáhnout“, které má FamilySearch, a soubor pojmenuje a uloží mezi ostatní snímky. Dostaneš celou stranu, nic se neskládá.
+  Nelistuje, stejnou stranu nestáhne dvakrát (znovu až po „Zapomenout“ v Pokročilých), po dvou neúspěších přestane sám klikat. Když se web na něco ptá
+  (podmínky, přihlášení), nechá to na tobě. Prohlížeč se může jednou zeptat, jestli web smí stahovat víc souborů.
+- **Velký štítek dole uprostřed** (od 0.24.1): zeleně „✓ Strana 3 JE stažená“ i s datem, červeně „✗ Strana 3 NENÍ stažená“ s důvodem, modře
+  „zatím není stažená / stahuji“, žlutohnědě když je potřeba něco potvrdit. Stranu staženou dřív pozná hned po otevření. Řídí se vlastním
+  seznamem; když soubor z disku smažeš, pořád ji bere jako staženou (napraví „Zapomenout“).
+- **Složka podle knihy** (od 0.25.2): `FamilySearch 100000000`. Když stranu otevřeš přes sbírku a číslo knihy na stránce není, složka se
+  jmenuje podle značky knihy z adresy, např. `FamilySearch ABCD-123`. Dřív měla každá taková strana vlastní složku `FamilySearch 3_1_…`.
+- **Ruční stažení** (od 0.25.4): když na „Stáhnout“ klikneš sám, Snímkovač soubor pojmenuje a uloží mezi ostatní, i po dvou neúspěších.
+- **Po načtení nové verze rozšíření** je v otevřené kartě starý odpojený skript. Od 0.25.4 to hlásí červený štítek „Snímkovač se odpojil a NESTAHUJE“: stiskni F5.
+- Když se stažení nepovede, štítek od 0.25.4 rozliší, jestli web nic neposlal, nebo stranu poslal a soubor neuložil prohlížeč.
+- Když FamilySearch stažení u strany nedovoluje (tlačítko je šedé), Snímkovač ji neuloží ani nesloží.
+- **S vypnutou volbou** se strana skládá z toho, co vidíš. Pro dobře čitelný snímek ji přibliž a posouvej, dokud mapa nezezelená. Tlačítko „Další pole“ tu není
+  a pohled se nedrží, prohlížeč FamilySearch se zvenku ovládat nedá.
+- Dlaždice jsou z jiného serveru. Když je stránka nedovolí přečíst, Snímkovač fotí obrazovku (stejně jako u AHMP, chce povolení focení).
+- Otočenou stranu neukládá, panel to řekne.
+- Soubory: `rodokmen-snimky/FamilySearch <číslo skupiny snímků>/<číslo skupiny>_<strana>.jpg`, název knihy a adresa jsou v .json.
+- Pravidla webu: stahovat jen pro osobní nekomerční potřebu, ne hromadně, nezveřejňovat bez svolení. Listuj sám a stahuj
+  jen strany, které potřebuješ; kde FamilySearch stažení nenabízí, neukládej ani Snímkovačem.
+
 ## Matricula Online (rakouské a další matriky)
 - Prohlížeč Matriculy si stáhne **celý snímek najednou** (žádné dlaždice). Snímkovač ho po zobrazení uloží celý
   v plném rozlišení – nemusíš nic přibližovat ani používat mřížku.
@@ -156,11 +236,42 @@ stáhneš něco jiného, bublina se pro to taky neukáže. Prohlížeč, který 
   se zachytí až po obnovení nebo přechodu na další snímek.
 - Ukládá se do `rodokmen-snimky/Matricula <farnost> <signatura>/<farnost>_<signatura>_<snímek>.jpg` a `.json`
   (číslo snímku = `?pg=` v adrese, název stránky v knize, např. „03-Taufe_0187“, a původní adresa obrázku).
+- **Odznak vlevo dole (od 0.18.4)** trvale ukazuje stav právě otevřeného snímku: modrá „čekám na načtení“,
+  žlutá „ukládám…“, zelená „✓ Snímek N uložen“ / „už máš uložený“, červená „NEULOŽENO“ (když se snímek do 15 s
+  nezachytí nebo uložení selže – obnov stránku F5 nebo v Snímkovači „Uložit znovu“). Při listování se mění s `?pg=`.
 - **Pravidla:** snímky jsou pod licencí CC BY-NC-ND 2.0 – pro vlastní bádání v pořádku; zveřejnit jen nekomerčně,
   s uvedením zdroje (odkaz) a s informováním archivu. robots.txt zakazuje automatické procházení stránek snímků –
   listuj jen ručně, jako dosud.
 - Import: `tools/snimky_import.py` je zapíše do mezipaměti (`matricula/<diecéze>/<farnost>/<signatura>/snNNNN.jpg`)
   a do rejstříku jako archiv `matricula`, kniha `<diecéze>/<farnost>/<signatura>`.
+
+## Národní archiv – Vademecum (vademecum.nacr.cz, od verze 0.19.0)
+- Stejná platforma jako AHMP Praha Publica (Zoomify, odkaz `permalink?xid=…&scan=…`), ale dlaždice jdou ze stejného
+  serveru, takže se snímek **skládá z toho, co prohlížeč vykreslil** (jako v Třeboni), ne ze snímku obrazovky.
+  Vyzkoušeno 7. 12. 2026: Matriky židovských náboženských obcí, inv. č. 1665 – 4 snímky (5320 × 3547 px), bez chyb.
+- Složka knihy: „NA inv. č. … (název fondu)“ nebo „NA č. pom. 1316 (JOSEFSKÝ KATASTR 1785 - 1875)“, soubor
+  `<značka>_<název>_<snímek>.jpg` (do 0.25.4 `<xid>_<snímek>.jpg`); číslo snímku je z výběru stran prohlížeče.
+- **Oprava 0.25.5 (30. 12. 2026):** když prohlížeč snímků nezačíná v levém horním rohu okna (nad ním je lišta archivu),
+  Snímkovač počítal výřez posunutý, narazil na prázdné místo a pořád hlásil „Strana se ještě načítá, zatím neukládám“.
+  Teď počítá od rohu prohlížeče. Dál: do `.json` se nezapisují dočasné kódy z adresy (`_sourcePage`, `__fp`); po výběru
+  jiného čísla se starý obraz neuloží pod nové; při návratu na uloženou stranu panel ukáže „Uloženo“ s datem.
+- **Stálý odkaz:** při listování je v adrese `PaginatorMedia.action`, kde stálý odkaz není. Snímkovač ho zná, jen když jsi
+  knihu v tomto prohlížeči aspoň jednou otevřel přes `permalink?xid=…` (pak si ho pamatuje). Jinak má `.json`
+  `adresa_trvala: false` a adresa nemusí později fungovat; snímek určí kniha, číslo a cesta obrázku v poli `obraz`.
+- Zkouška bez archivu: `node tests/snimkovac/test_vademecum.mjs` (napodobená stránka na tomto počítači).
+  (Do verze 0.18.4 se všechny snímky ukládaly pod jedním jménem „vademecum permalink“ a přepisovaly se.)
+- **Pravidla:** robots.txt zakazuje všem robotům celý web; podmínky užití nenalezeny → web je „neověřený“, zapíná se
+  jen tvým potvrzením. Listuj ručně, ukládá se jen to, co sám zobrazíš.
+
+## NÖ Landesarchiv (noela.findbuch.net, od verze 0.26.0)
+- Archiv načte celý snímek najednou do skrytého obrázku. Snímkovač ho uloží celý, nemusíš přibližovat ani posouvat.
+- Zapnutí: ikona → zaškrtnout souhlas → **Ukládat na tomto webu** → **F5**. Vlevo dole je trvalý odznak: „Čekám, až archiv načte
+  snímek…“ (běžně 6–15 s), „✓ Snímek N uložen“, nebo červeně „✗ Snímek NENÍ uložený“.
+- Ukládá se do `rodokmen-snimky/NÖLA KG_Stockerau_032-042/KG_Stockerau_032-042_<snímek>.jpg` a `.json`.
+- **Číslo snímku** je z adresy obrázku (`count`) a srovnává se s názvem v seznamu („…_00001“). Když se srovnat nedá, odznak připíše
+  „číslo porovnej se seznamem“ a `.json` má `cislo_podle_nahledu: false`.
+- **Pravidla:** robots.txt zakazuje robotům hledání i snímky → listuj ručně a jen potřebné snímky. Zkouška bez archivu:
+  `node tests/snimkovac/test_noela.mjs`.
 
 ## SOA Třeboň (prohlížeč Zoomify ve vloženém rámu)
 Po zapnutí na `digi.ceskearchivy.cz` funguje stejně jako u MZA (minimapa, prahy, samo se ukládá, doskládává se).

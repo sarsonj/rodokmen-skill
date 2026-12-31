@@ -34,12 +34,17 @@ async function dataUrlNaBlob(u) {
 // Uloží dlaždici, pokud ještě není. Vrací {nova: true/false}.
 async function ulozDlazdici(z) {
   const klic = [z.obraz, z.level, z.x, z.y];
+  // 0.21.4: dřívější kousky s jiným rozměrem snímku (AHMP HOS O24: 4614 × 6700 místo 7952 × 5304) leží jinde – zahodit
+  const drive = await tx('obrazy', 'readonly', s => s.get(z.obraz));
+  const jiny = drive && drive.popis && z.popis && drive.popis.sirka && (drive.popis.sirka !== z.popis.sirka || drive.popis.vyska !== z.popis.vyska);
+  if (jiny) await smazDlazdice(z.obraz);
   const je = await tx('dlazdice', 'readonly', s => s.getKey(klic));
   if (je !== undefined && !z.prepsat) return { nova: false };
   const blob = await dataUrlNaBlob(z.data);
   await tx('dlazdice', 'readwrite', s => s.put({ obraz: z.obraz, level: z.level, x: z.x, y: z.y, skala: z.skala, rect: z.rect, blob }));
-  await tx('obrazy', 'readwrite', s => s.put({ obraz: z.obraz, popis: z.popis, posledni: new Date().toISOString() }));
-  return { nova: je === undefined };
+  await tx('obrazy', 'readwrite', s => s.put({ obraz: z.obraz, popis: z.popis, posledni: new Date().toISOString(),
+    ulozeno: je !== undefined && !jiny && drive ? drive.ulozeno : undefined }));
+  return { nova: je === undefined || !!jiny, smazano: !!jiny };
 }
 
 // Smaže všechny uložené dlaždice jednoho snímku (např. záběry s chybou). Vrací počet.
@@ -49,13 +54,48 @@ async function smazDlazdice(obraz) {
   return klice.length;
 }
 
+// 0.22.1 (AP Z34 sn. 504): černé kousky uložené staršími verzemi překrývaly i nově vyfocenou stranu a mapa je měla za
+// hotové. U focených stran AHMP se proto každý kousek jednou zkontroluje a kousek s víc než 5 % úplně černé se smaže.
+async function procistiCerne(obraz) {
+  if (!/^[^|]*ahmp\.cz\|/.test(obraz || '')) return;
+  const vse = (await tx('dlazdice', 'readonly', s => s.index('obraz').getAll(obraz))) || [];
+  for (const d of vse) {
+    if (d.zkontrolovano) continue;
+    const bmp = await createImageBitmap(d.blob), g = new OffscreenCanvas(64, 64).getContext('2d');
+    g.drawImage(bmp, 0, 0, 64, 64);
+    bmp.close();
+    const b = g.getImageData(0, 0, 64, 64).data;
+    let n = 0;
+    for (let i = 0; i < b.length; i += 4) if (Math.max(b[i], b[i + 1], b[i + 2]) < 4) n++;
+    if (n / 4096 > 0.05) await tx('dlazdice', 'readwrite', s => s.delete([d.obraz, d.level, d.x, d.y]));
+    else await tx('dlazdice', 'readwrite', s => s.put({ ...d, zkontrolovano: true }));
+  }
+}
+
 async function seznamDlazdic(obraz) {
+  await procistiCerne(obraz);
   const vse = await tx('dlazdice', 'readonly', s => s.index('obraz').getAll(obraz));
   return (vse || []).map(d => ({ skala: d.skala, rect: d.rect }));
 }
 
+// 0.25.5: kdy se poskládaný snímek naposledy uložil na disk (nový kousek údaj zruší – strana se má uložit znovu)
+async function kdyUlozeno(obraz) {
+  const o = await tx('obrazy', 'readonly', s => s.get(obraz));
+  return (o && o.ulozeno) || null;
+}
+
+// Kdy se který snímek naposledy začal skládat (jen v paměti workeru): „rest“ z minulé stránky se neskládá podruhé,
+// když zpráva při odchodu ze stránky přece jen dorazila.
+const _slozeno = new Map();
+
 // Poskládá snímek (nebo výřez – zlomky [x0,y0,x1,y1]) v nejlepší uložené škále a stáhne ho s .json.
 async function slozSnimek(z, stahni, bezpecne) {
+  if (z.rest) {
+    const o = await tx('obrazy', 'readonly', s => s.get(z.obraz));
+    if (o && (_slozeno.get(z.obraz) || 0) >= Date.parse(o.posledni)) return { ok: true, uz: true };
+  }
+  const zacatek = Date.now();
+  if (!z.vyrez) _slozeno.set(z.obraz, zacatek);
   const vse = (await tx('dlazdice', 'readonly', s => s.index('obraz').getAll(z.obraz))) || [];
   if (!vse.length) return { ok: false, chyba: 'pro tento snímek zatím nejsou uložené žádné dlaždice' };
   const p = z.popis;
@@ -83,12 +123,18 @@ async function slozSnimek(z, stahni, bezpecne) {
   const zaklad = `${bezpecne(String(p.matrikaId))}_${bezpecne(String(p.snimek))}`
     + (z.vyrez ? '_vyrez_' + z.vyrez.map(v => v.toFixed(3)).join('_') : '');
   const meta = {
-    druh: 'osd', host: p.host, matrikaId: p.matrikaId, snimek: p.snimek, obraz: p.obraz, kniha: p.kniha, adresa: p.adresa,
+    druh: 'osd', host: p.host, matrikaId: p.matrikaId, snimek: p.snimek, obraz: p.obraz, kniha: p.kniha, nazev: p.nazev || undefined, adresa: p.adresa,
+    adresa_trvala: p.adresa_trvala,
     cas: new Date().toISOString(), sirka: W, vyska: H, skala: Math.round(skala * 1000) / 1000,
-    plne_rozliseni: [p.sirka, p.vyska], vyrez: z.vyrez || null, pokryti: z.pokryti, dlazdic: zasah.length,
+    plne_rozliseni: [p.sirka, p.vyska], vyrez: z.vyrez || null, pokryti: z.pokryti,
+    plne: !z.vyrez && !!(z.pokryti && z.pokryti.plne), dlazdic: zasah.length,
     uzivatel_zobrazil: true, poznamka: 'poskládáno z dlaždic, které prohlížeč sám načetl; místa bez dlaždic jsou bílá'
   };
   await stahni(dataUrl, `${slozka}/${zaklad}.jpg`);
   await stahni('data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(meta, null, 2)), `${slozka}/${zaklad}.json`);
+  if (!z.vyrez) {   // jen když mezitím nepřibyl další kousek
+    const o = await tx('obrazy', 'readonly', s => s.get(z.obraz));
+    if (o && Date.parse(o.posledni) <= zacatek) await tx('obrazy', 'readwrite', s => s.put({ ...o, ulozeno: meta.cas }));
+  }
   return { ok: true, soubor: `${slozka}/${zaklad}.jpg`, sirka: W, vyska: H };
 }

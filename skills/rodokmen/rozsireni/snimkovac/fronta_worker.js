@@ -1,4 +1,4 @@
-// Snímkovač – fronta ZIPů z eBadatelny SOA Praha (varianta B: jen upozorní, stahování spouští uživatel).
+// Snímkovač – fronta ZIPů z eBadatelny SOA Praha.
 // Pomůcka pro ruční práci: knihu do fronty přidá uživatel klikem, stahování spouští VŽDY uživatel klikem na
 // „Stáhnout knihu jako ZIP“. Rozšíření jen hlídá konec stahování, připraví další kartu, zvýrazní tlačítko a ozve se.
 // Nic nestahuje samo, nečte cookies, nevolá odkazy …-downloadZip, při chybě se fronta zastaví a nic neopakuje.
@@ -88,6 +88,7 @@ chrome.runtime.onMessage.addListener((z, od, odpoved) => {
       if (!p) { p = { id: z.id, nazev: z.nazev || '', tabId, stav: 'ceka', cas: Date.now() }; f.polozky.push(p); }
       p.stav = 'stahuje'; p.cas = Date.now(); p.dlId = null; p.mb = 0;
       await frontaUloz(f);
+      await zipKlik(z.id, z.nazev).catch(() => {});   // počítadlo ZIPů za 24 h (ZIP_MAX)
       return f;
     }
   })().then(odpoved, e => odpoved({ chyba: String(e) }));

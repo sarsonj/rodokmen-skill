@@ -24,12 +24,84 @@
     return false;
   }
   let intervalPocitadla = null;
-  function odpoj() { clearInterval(intervalPocitadla); clearTimeout(casovacUlozeni); if (box) box.remove(); }
+  function odpoj() { clearInterval(intervalPocitadla); clearTimeout(casovacUlozeni); if (box) { box.remove(); ukazOdpojeno(); } }
+  // 0.22.2 (AP Z34 25. 12.): panel po obnovení rozšíření jen tiše zmizel a devět dalších stran se neuložilo → říct to
+  function ukazOdpojeno() {
+    if (document.querySelector('[data-snimkovac-odpojeno]')) return;
+    const d = document.createElement('div');
+    d.setAttribute('data-snimkovac-odpojeno', '1');
+    d.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483646;max-width:260px;padding:10px 12px;border-radius:10px;'
+      + 'background:#cf222e;color:#fff;font:600 13px/1.4 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3)';
+    d.textContent = 'Snímkovač se odpojil a teď NEUKLÁDÁ. Stiskni F5.';
+    document.body.appendChild(d);
+  }
 
 
   // --- totožnost snímku ---------------------------------------------------------------------------------------
+  // FamilySearch (0.24.0): každá strana má vlastní adresu /ark:/61903/<označení>. Číslo strany je v políčku prohlížeče;
+  // dokud do něj uživatel píše, platí číslo, které u téže strany bylo předtím (jinak by se strana uložila pod cizím číslem).
+  const JE_FS = /(^|\.)familysearch\.org$/.test(location.hostname);
+  const fsCisla = new Map();
+  let fsText = '', fsStav = '';   // co dělá stahování tlačítkem webu (fs_stahni.js)
+  // Kniha: číslo skupiny snímků z drobečkové cesty („#101590872“). Když stranu otevřeš přes sbírku, číslo na stránce není,
+  // ale adresa a titulek mají značku knihy „wc=QDLL-Z99:…“, u všech stran stejnou (0.25.2; dřív měla každá strana svou složku).
+  const FS_KNIHY = {};   // vlastní doplnění: značka knihy z adresy → číslo skupiny snímků
+  function fsKniha() {
+    const dgs = [...document.querySelectorAll('ol, nav, [class*="readcrumb"]')].map(e => ((e.textContent || '').match(/#\s*(\d{6,12})/) || [])[1]).find(Boolean);
+    if (dgs) return dgs;
+    const wc = (`${location.search} ${document.title || ''}`.match(/[?&]wc=([A-Z0-9]+-[A-Z0-9]+)(?=[^A-Z0-9-]|$)/i) || [])[1];
+    return wc ? FS_KNIHY[wc.toUpperCase()] || wc.toUpperCase() : '';
+  }
+  window.__snimkovacFsKniha = fsKniha;   // totéž používá fs_stahni.js
+  function popisFs(u) {
+    const ark = (decodeURIComponent(u.pathname).match(/\/ark:\/61903\/([^/]+)/) || [])[1] || '';
+    const pole = document.querySelector('input[type=number]');
+    if (pole && /^\d+$/.test(pole.value) && !(pole === document.activeElement && fsCisla.has(ark))) fsCisla.set(ark, parseInt(pole.value, 10));
+    const snimek = fsCisla.get(ark) || null;
+    const id = fsKniha() || ark.replace(/[^\w-]+/g, '_') || 'familysearch';
+    return { host: location.hostname, matrikaId: id, snimek: snimek || ark.replace(/[^\w-]+/g, '_'), obraz: ark, kniha: `FamilySearch ${id}`,
+             nazev: (document.title || '').split('|')[0].trim().slice(0, 150), adresa: location.origin + u.pathname + (u.searchParams.get('cat') ? '?cat=' + u.searchParams.get('cat') : ''),
+             klic: `${location.hostname}|${ark || u.pathname}` };
+  }
+
+  // Národní archiv – Vademecum (Zoomify, výběr stran select rowTxt). Stálý odkaz permalink?xid=…&scan=… je v adrese jen při
+  // příchodu přes něj; při listování je tam PaginatorMedia.action?rowTxt=…&_sourcePage=…&__fp=… – poslední dvě hodnoty jsou
+  // dočasné kódy formuláře a nesmí se uložit (0.25.5). Kniha se proto pozná podle názvu, xid se k ní pamatuje v prohlížeči.
+  const bezDiakritiky = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\W+/g, '_').replace(/^_+|_+$/g, '');
+  let naPrvniObraz = '';
+  function popisVademeca(u) {
+    const cislo = t => /^\d+$/.test((t || '').trim()) ? parseInt(t, 10) : null;
+    const pole = document.querySelector('[name=rowTxt], #rowTxt');
+    const volby = pole && pole.options ? [...pole.options] : [];
+    // Po výběru jiného čísla je do načtení nové stránky vidět ještě starý obraz → platí číslo, se kterým stránka přišla.
+    // Kdyby web vyměnil obraz bez načtení stránky, platí vybrané číslo.
+    const zdroj = (info && info.zdroj) || '';
+    if (zdroj && !naPrvniObraz) naPrvniObraz = zdroj;
+    const volba = (zdroj === naPrvniObraz && volby.find(o => o.defaultSelected)) || (volby.length ? volby[pole.selectedIndex] : null);
+    const snimek = (volba && (cislo(volba.text) ?? cislo(volba.value))) ?? cislo(pole && !pole.options ? pole.value : '')
+      ?? cislo(u.searchParams.get('scan'));
+    // „JOSEFSKÝ KATASTR 1785 - 1875 • sign. pomůcky 001362/00 • č. pom. 1316“ → „NA č. pom. 1316 (JOSEFSKÝ KATASTR 1785 - 1875)“
+    const nazev = [...document.querySelectorAll('a')].map(a => (a.textContent || '').replace(/\s+/g, ' ').trim()).find(t => /•/.test(t) && t.length < 300) || '';
+    const casti = nazev.split('•').map(t => t.trim()).filter(Boolean);
+    const znacka = casti[casti.length - 1] || '';
+    const klicXid = `snimkovac_xid_${nazev}|${volby.length}`;
+    let xid = (u.searchParams.get('xid') || '').replace(/[^\w-]/g, '');
+    try {
+      if (xid && nazev) localStorage.setItem(klicXid, xid);
+      else if (nazev) xid = localStorage.getItem(klicXid) || '';
+    } catch (x) { /* úložiště zakázané */ }
+    // samotné „inv. č. 1665“ mají i jiné fondy → do označení patří i začátek názvu
+    const id = nazev ? `${bezDiakritiky(znacka).slice(0, 25)}_${bezDiakritiky(casti[0]).slice(0, 28)}` : xid || 'na';
+    const obraz = zdroj.split('/zoomify/').pop().replace(/^\/+/, '');
+    return { host: location.hostname, matrikaId: id, snimek, obraz, nazev: nazev.slice(0, 200),
+             kniha: nazev ? `NA ${znacka} (${casti[0].slice(0, 50)})` : `NA ${xid.slice(0, 8)}`,
+             adresa: xid ? `${location.origin}/vademecum/permalink?xid=${xid}&scan=${snimek || ''}` : location.origin + location.pathname + (snimek ? `?rowTxt=${snimek}` : ''),
+             adresa_trvala: !!xid, klic: `${location.hostname}|${id}|${snimek ?? (obraz || '?')}` };
+  }
+
   function popisStranky() {
     const u = new URL(location.href);
+    if (JE_FS) return popisFs(u);
     if (location.hostname === 'digi.ceskearchivy.cz') {   // SOA Třeboň: prohlížeč v rámu view.php
       const id = (document.querySelector('input[name=id]') || {}).value || u.searchParams.get('id') || '';
       const dp = document.getElementById('dirpage');
@@ -44,14 +116,54 @@
                adresa: `https://digi.ceskearchivy.cz/${id}/${snimek ? snimek + 1 : ''}`,
                klic: `${location.hostname}|${id}|${snimek}` };
     }
-    if (location.hostname === 'katalog.ahmp.cz' || location.hostname === 'digi.ahmp.cz') {   // AHMP Praha Publica (Zoomify)
+    // „Digitální badatelna“ (0.20.0, 10. 12. 2026): nový katalog AHMP (digi.ahmp.cz/pragapublica), SOA Litoměřice
+    // (digi.soalitomerice.cz/digitalnibadatelna) a ZA Opava (digi.archives.cz/da) – stejný software. Svazek = entita
+    // (myEntityUuid, /entityDetail/<id>, /vysledekDetail/<id> nebo atribut entityuuid), snímek = imageNumberSeparate
+    // nebo vybraná volba select.getScanSelect („N%20uuid“). Adresa svazku se při listování nemění, proto bez čísla
+    // snímku rozliší snímky cesta obrázku Zoomify (Z.imagePath z háčku).
+    const BADATELNY = { 'digi.ahmp.cz': 'AHMP', 'digi.soalitomerice.cz': 'SOAL', 'digi.archives.cz': 'ZA Opava' };
+    if (BADATELNY[location.hostname]) {
+      const pre = BADATELNY[location.hostname];
+      const atr = document.querySelector('[entityuuid]');
+      const ent = u.searchParams.get('myEntityUuid') || (location.pathname.match(/\/(?:entityDetail|vysledekDetail)\/([\w-]+)/) || [])[1]
+        || (atr && atr.getAttribute('entityuuid')) || '';
+      const vyber = document.querySelector('select.getScanSelect');
+      const volba = vyber && vyber.options[vyber.selectedIndex];
+      const zVolby = volba ? decodeURIComponent(volba.value || '').split(/\s+/) : [];
+      const obrUuid = u.searchParams.get('myImageUuid') || zVolby[1] || '';
+      const snimek = parseInt(u.searchParams.get('imageNumberSeparate') || zVolby[0] || (volba && (volba.text.match(/\d+/) || [])[0]) || '', 10) || null;
+      const cesta = ((info && info.zdroj) || '').split('/').filter(Boolean).pop() || '';
+      // popisek a hodnota: „Signatura“ v buňce / dt, hodnota v sousedním prvku; záloha z textu stránky (dva řádky)
+      const pole = t => {
+        const e = [...document.querySelectorAll('th, td, dt, label, span, div, strong, b')]
+          .find(x => x.children.length === 0 && (x.textContent || '').trim().replace(/:$/, '') === t);
+        const n = e && (e.nextElementSibling || (e.parentElement && e.parentElement.nextElementSibling));
+        const v = n ? (n.textContent || '').trim() : '';
+        return (v && v.length < 80 ? v : '') || ((document.body.innerText || '').match(new RegExp(t + ':?\\s*\\n?\\s*([^\\n]{1,60})')) || [])[1] || '';
+      };
+      // AHMP v záhlaví prohlížeče: „NAD 156 Sbírka matrik • č. pom. • sign.STŘ N9“ (ověřeno 10. 12. 2026)
+      const zZahlavi = ((document.body.innerText || '').match(/sign\.\s*:?\s*([^\n•]{1,30})/i) || [])[1] || '';
+      const sig = (pole('Signatura') || zZahlavi).trim();
+      const nazev = pole('Název').trim();
+      const kniha = sig ? `${pre} ${sig}${nazev ? ' (' + nazev.slice(0, 50) + ')' : ''}` : `${pre} ${ent.slice(0, 8) || document.title.slice(0, 40)}`;
+      const id = ent || sig.replace(/[^\w.-]+/g, '_') || pre.toLowerCase();
+      const ktery = snimek || obrUuid || cesta || location.pathname + location.search;
+      const zaklad = { 'digi.ahmp.cz': '/pragapublica', 'digi.soalitomerice.cz': '/digitalnibadatelna', 'digi.archives.cz': '/da' }[location.hostname];
+      return { host: location.hostname, matrikaId: id, snimek, obraz: obrUuid || cesta, kniha,
+               adresa: ent && obrUuid && snimek
+                 ? `${location.origin}${zaklad}/showZoomifySeparate?imageNumberSeparate=${snimek}&myEntityUuid=${ent}&myImageUuid=${obrUuid}`
+                 : location.href,
+               klic: `${location.hostname}|${id}|${ktery}` };
+    }
+    if (location.hostname === 'vademecum.nacr.cz') return popisVademeca(u);
+    if (location.hostname === 'katalog.ahmp.cz') {   // AHMP Praha Publica (starý katalog do 30. 11. 2026; Zoomify, permalink?xid=…&scan=…, pole rowTxt)
       const xid = u.searchParams.get('xid') || '';
-      const pole = document.querySelector('input[name=rowTxt], #rowTxt');
-      const snimek = pole && /^\d+$/.test(pole.value.trim()) ? parseInt(pole.value, 10) : (parseInt(u.searchParams.get('scan'), 10) || null);
-      const odkaz = [...document.querySelectorAll('a')].map(a => (a.textContent || '').trim()).find(t => /•/.test(t) && t.length < 60);
+      const pole = document.querySelector('[name=rowTxt], #rowTxt');
+      const snimek = pole && /^\d+$/.test(String(pole.value).trim()) ? parseInt(pole.value, 10) : (parseInt(u.searchParams.get('scan'), 10) || null);
+      const odkaz = [...document.querySelectorAll('a')].map(a => (a.textContent || '').trim()).find(t => /•/.test(t) && t.length < 140);
       const kniha = odkaz ? 'AHMP ' + odkaz.replace(/\s*•\s*/, ' ') : `AHMP ${xid.slice(0, 8)}`;
-      // po kliknutí na náhled je stránka Zoomify.action bez xid – kniha se pak pozná podle názvu („HOS N11 • 1825-1846“)
-      const id = xid || (odkaz ? odkaz.replace(/\s*•\s*/, '_').replace(/[^\w.-]+/g, '_') : 'ahmp');
+      // po kliknutí na náhled je stránka bez xid – kniha se pak pozná podle názvu („HOS N11 • 1825-1846“)
+      const id = xid || (odkaz ? odkaz.split('•').pop().trim().replace(/[^\w.-]+/g, '_') : 'ahmp');
       return { host: location.hostname, matrikaId: id, snimek, obraz: '', kniha,
                adresa: xid ? `https://${location.hostname}/pragapublica/permalink?xid=${xid}&scan=${snimek || ''}` : location.href,
                klic: `${location.hostname}|${id}|${snimek}` };
@@ -106,7 +218,7 @@
   // --- panel s minimapou -------------------------------------------------------------------------------------
   // Panel je ve stínovém DOM (Shadow DOM), aby mu styly archivu neměnily vzhled. Hlavní volba je CÍL (přehled / čtení /
   // záznam): nastaví přiblížení (práh + 1 %) a auto mřížku. Mřížka je druhá, volitelná volba (rozbalovací seznam).
-  let box, koren, platno, chybaZachytu = '', stavZachytu = '', fotim = false, fotimPovoleni = false;
+  let box, koren, platno, chybaZachytu = '', stavZachytu = '', fotim = false, fotiSe = false, fotimPovoleni = false;
   const UROVNE = [
     { id: 'prehled', nazev: 'Přehled', prah: () => prahy.min, barva: '#ef8f00' },
     { id: 'cteni', nazev: 'Čtení', prah: () => prahy.ideal, barva: '#7cb342' },
@@ -162,11 +274,13 @@
     input[type=number] { width: 38px; box-sizing: border-box; padding: 2px 4px; border: 1px solid #d0d7de; border-radius: 4px; font: inherit; color: #1f2328; }
     select { flex: 1; min-width: 0; padding: 2px; border: 1px solid #d0d7de; border-radius: 4px; font: inherit; color: #1f2328; background: #fff; }
     input[type=checkbox] { margin: 0; }
-    .info { font-size: 11px; color: #1f2328; display: grid; gap: 2px; }
+    /* 0.21.1: místo na 5 řádků je vyhrazené pořád – panel stojí na dolním okraji, takže kratší text posunul tlačítka
+       o řádek a kliknutí na zapamatované místo je minulo (Třeboň 25. 12. 2026) */
+    .info { font-size: 11px; color: #1f2328; display: grid; gap: 2px; min-height: 80px; align-content: start; }
     .info .slabe { color: #57606a; }
     .varovani { background: #fff8c5; border: 1px solid #d4a72c; border-radius: 4px; padding: 3px 5px; color: #4d2d00; }
     .varovani[hidden] { display: none; }
-    .pata { font-size: 10px; color: #8c959f; border-top: 1px solid #eaeef2; padding-top: 4px; }
+    .pata { font-size: 10px; color: #8c959f; border-top: 1px solid #eaeef2; padding-top: 4px; min-height: 1.35em; }
   `;
 
   function vytvorMapu() {
@@ -284,6 +398,13 @@
       kresli();
     };
     zaskrt.onchange = () => { drzet = zaskrt.checked; ulozNast('drzet', drzet); };
+    if (JE_FS) {   // pohled se tu držet nedá; místo toho volba, jestli stranu stáhnout tlačítkem webu
+      const novy = zaskrt.cloneNode(), radek = zaskrt.parentElement;
+      radek.title = 'Po otevření strany jednou klikne na tlačítko Stáhnout, které má FamilySearch. Vypnuto = skládat z toho, co vidíš.';
+      radek.replaceChildren(novy, ' Stáhnout stranu tlačítkem webu');
+      chrome.storage.local.get('fsTlacitko').then(d => { novy.checked = d.fsTlacitko !== false; });
+      novy.onchange = () => chrome.storage.local.set({ fsTlacitko: novy.checked });
+    }
     // klik na pole mapy = jedno přiblížení na to pole (stejně, jako by ho uživatel přiblížil ručně)
     platno.addEventListener('click', e => {
       if (!mrizka) return;
@@ -307,6 +428,10 @@
   // Hustota obrazu prohlížeče = skutečné body obrazu na bod stránky (škálování Windows, displej s vyšší hustotou).
   // Detail = přiblížení × hustota; cíle (přehled / čtení / záznam) jsou v detailu, takže fungují stejně na každém PC.
   let hustota = 1;
+  // Focení obrazovky (AHMP, SOA Litoměřice): stránka zmenšená v prohlížeči (Ctrl a minus) nedovolí dosáhnout prahu ani při
+  // plném přiblížení → říct to rovnou, místo nekonečné kalibrace (0.21.3).
+  let focenim = false;
+  const zmenseno = prah => focenim && hustota < 0.99 && hustota * 100 < prah - 0.5;
   // Dlaždicové prohlížeče se stupni (OpenSeadragon, MZA): dlaždice jsou jen ve stupních 1, 1/2, 1/4 … plného rozlišení
   // a prohlížeč bere stupeň až do 1/minPixelRatio (obvykle 2×) ostřejší, než kolik je vidět. Potřebný detail na obrazovce
   // je proto menší: stupeň, který splní cíl, × minPixelRatio (+10 % rezerva).
@@ -324,13 +449,14 @@
   let kalibrace = {};   // { prehled: {ok, ne}, cteni: {...}, zapis: {...} }
   let casZoomu = 0, posledniProcent = null;
   function potrebnyDetail() {
+    if (focenim) return cilUrovne();   // 0.22.1: u focení je detail přímo daný přiblížením, nic se neodhaduje ani neučí
     const k = kalibrace[uroven];
     if (k && k.zamceno && k.ok) return Math.ceil(k.ok * 1.02);       // zjištěno a zamčeno pro tento web (+2 % rezerva)
     const odhad = odhadDetailu();
     if (k && k.ne >= odhad) return Math.ceil(k.ne * 1.1);             // odhad nestačil – zkusit o kus víc
     return odhad;
   }
-  const kalibrovano = () => { const k = kalibrace[uroven]; return !!(k && k.zamceno && k.ok); };
+  const kalibrovano = () => { if (focenim) return true; const k = kalibrace[uroven]; return !!(k && k.zamceno && k.ok); };
   // kalibrační režim: auto mřížka a zvolená úroveň ještě nezkalibrovaná → mřížka se neukazuje, jen se přibližuje
   const kalibrujeSe = () => mrizka === 'auto' && !kalibrovano();
   // Učí se z NEJLEPŠÍ kvality, která pro ustálený pohled přišla (prohlížeč nejdřív načte rozmazané dlaždice a ostré
@@ -338,7 +464,7 @@
   let nejlepsi = 0, detailPohledu = null, casUceni = null;
   function uc(skala) {
     const d = detail();
-    if (!d || Date.now() - casZoomu < 500) return;   // ještě se přibližuje
+    if (focenim || !d || Date.now() - casZoomu < 500) return;   // ještě se přibližuje
     nejlepsi = Math.max(nejlepsi, skala);
     detailPohledu = d;
     clearTimeout(casUceni);
@@ -354,7 +480,7 @@
       const k = kalibrace[u.id] || (kalibrace[u.id] = {});
       if (k.zamceno) continue;                               // zkalibrováno – drží až do „Znovu kalibrovat“
       if (s * 100 >= u.prah() - 0.5) { k.ok = d; k.zamceno = true; delete k.ne; zmena = true; }
-      else if (!(k.ne >= d)) { k.ne = d; zmena = true; }
+      else if (!zmenseno(u.prah()) && !(k.ne >= d)) { k.ne = d; zmena = true; }
     }
     if (zmena) { ulozNast('kal', kalibrace); kresli(); }
   }
@@ -372,7 +498,7 @@
   let zamekMrizky = null;
   function autoMrizka() {
     if (!info || !oknoPohledu) return null;
-    const klic = `${obrazKlic}|${uroven}|${cilRucne[uroven] || ''}|${info.sirka}x${info.vyska}`;
+    const klic = `${obrazKlic}|${uroven}|${cilRucne[uroven] || ''}|${info.sirka}x${info.vyska}${focenim ? '|f' : ''}`;
     if (!zamekMrizky) try { zamekMrizky = JSON.parse(sessionStorage.getItem('snimkovac_mrizka') || 'null'); } catch (x) { /* nic */ }
     if (zamekMrizky && zamekMrizky.klic === klic) return zamekMrizky.a;
     const a = spocitejMrizku();
@@ -385,8 +511,14 @@
   function spocitejMrizku() {
     const t = potrebnyDetail() / 100 / hustota;   // přiblížení prohlížeče, při kterém má obraz cílový detail
     const cw = oknoPohledu.W / t, ch = oknoPohledu.H / t;   // pole v bodech snímku při cílovém přiblížení
-    const ns = Math.max(1, Math.ceil(info.sirka / cw - TOLERANCE));
-    const nr = Math.max(1, Math.ceil(info.vyska / ch - TOLERANCE));
+    // 0.22.1: u focení se pole nesmí zvětšit pod práh (AP Z34: mřížka vyšla na 73,7 %, tmavě zelená je od 74,5 %)
+    const tol = focenim ? 0 : TOLERANCE;
+    let ns = Math.max(1, Math.ceil(info.sirka / cw - tol)), nr = Math.max(1, Math.ceil(info.vyska / ch - tol));
+    if (focenim) {
+      const nejmin = Math.min(t, urovenInfo().prah() / 100 / hustota);
+      if (oknoPohledu.W * ns / (info.sirka * (1 + MIN_PREKRYV)) < nejmin) ns++;
+      if (oknoPohledu.H * nr / (info.vyska * (1 + MIN_PREKRYV)) < nejmin) nr++;
+    }
     // nejmenší přiblížení, při kterém ns × nr polí pokryje snímek s malým překryvem
     const z = Math.min(t, oknoPohledu.W * ns / (info.sirka * (1 + MIN_PREKRYV)), oknoPohledu.H * nr / (info.vyska * (1 + MIN_PREKRYV)));
     return { ns, nr, w: oknoPohledu.W / z, h: oknoPohledu.H / z, z };
@@ -443,6 +575,23 @@
     }
     const pr = x => Math.round(100 * x / m.length);
     return { m, sloupcu, radku, min: pr(nadMin), ideal: pr(nadIdeal), zapis: pr(nadZapis) };
+  }
+
+  // 0.21.0: je CELÁ strana uložená v plném rozlišení? Nezávisí na zvoleném cíli ani na nastavených prazích: aspoň 98 %
+  // plochy ve škále ≥ 0,75 (MZA má jen stupně 1, 1/2, 1/4 → tedy 1). Samotná „skala“ v .json nestačí: je to škála
+  // nejlepší dlaždice, takže 1 má i strana, kde je ostrý jen kousek.
+  const PLNE_SKALA = 0.745, PLNE_PLOCHA = 98;
+  function plnost(p) {
+    let n = 0, nejhorsi = 1;
+    for (const v of p.m) { if (v >= PLNE_SKALA) n++; if (v < nejhorsi) nejhorsi = v; }
+    const procent = Math.floor(100 * n / p.m.length);
+    return { plne: procent >= PLNE_PLOCHA, procent, nejhorsi: Math.round(nejhorsi * 1000) / 1000 };
+  }
+  // pokrytí do .json – jedna podoba pro automatické i ruční uložení
+  function pokrytiDoJson() {
+    const p = pokryti(40), c = plnost(p);
+    return { prehled_procent: p.min, ideal_procent: p.ideal, zapis_procent: p.zapis, prahy,
+             plne: c.plne, plne_procent: c.procent, nejmensi_skala: c.nejhorsi };
   }
 
   // Pro každé pole mřížky: je celé (aspoň 95 % buněk mapy) ve zvolené úrovni?
@@ -518,23 +667,32 @@
       + (kalibrovano() ? ' ✓' : '');
     $('[data-kalinfo]').textContent = 'Zjištěno na tomto webu: ' + UROVNE.map(u => { const k = kalibrace[u.id]; return `${u.nazev.toLowerCase()} ${k && k.zamceno ? k.ok + ' %' : '?'}`; }).join(', ');
     $('[data-kalznovu]').textContent = `Znovu kalibrovat ${urovenInfo().nazev.toLowerCase()}`;
-    const pl = $('[data-pole]');
-    const kal = kalibrujeSe();
-    pl.className = kal ? 'kalibrace' : mrizka && poli && hotovo === poli ? 'hotovo' : '';
-    pl.textContent = kal ? `Kalibrace (${urovenInfo().nazev.toLowerCase()}): přibližuj kdekoli na stránce, dokud místo `
+    const pl = $('[data-pole]'), cela = plnost(p);
+    const kal = kalibrujeSe(), maly = zmenseno(urovenInfo().prah());
+    pl.className = maly || kal ? 'kalibrace' : mrizka && poli && hotovo === poli ? 'hotovo' : '';
+    pl.textContent = maly ? `⚠ Stránka je v prohlížeči zmenšená. Snímek teď může mít nejvýš ${Math.round(hustota * 100)} % detailu, `
+        + `pro ${urovenInfo().nazev.toLowerCase()} je potřeba ${urovenInfo().prah()} %. Stiskni Ctrl+0 a pak znovu přibliž.`
+      : kal ? `Kalibrace (${urovenInfo().nazev.toLowerCase()}): přibližuj kdekoli na stránce, dokud místo `
         + `${uroven === 'zapis' ? 'tmavě ' : ''}nezezelená. Pak se mřížka ukáže sama.`
-      : !mrizka ? '' : hotovo === poli ? '✓ Stránka hotová – můžeš na další'
-      : `Zbývá ${poli - hotovo} z ${poli} polí (${urovenInfo().nazev.toLowerCase()})`;
-    $('[data-souhrn]').textContent = kal ? 'kalibrace' : mrizka && poli ? `${hotovo}/${poli}` : '';
-    $('[data-dalsi]').style.display = kal ? 'none' : '';
+      : !mrizka ? '' : hotovo === poli ? (cela.plne ? '✓ Celá strana v plném rozlišení'
+        : `✓ Hotovo pro ${urovenInfo().nazev.toLowerCase()}, v plném rozlišení ${cela.procent} % strany`)
+      : `Zbývá ${poli - hotovo} z ${poli} polí (${urovenInfo().nazev.toLowerCase()})` + (info.rucne ? ' – přibliž a posouvej sám' : '');
+    $('[data-souhrn]').textContent = maly ? '⚠ Ctrl+0' : kal ? 'kalibrace' : mrizka && poli ? `${hotovo}/${poli}` : '';
+    $('[data-dalsi]').style.display = kal || info.rucne ? 'none' : '';   // FamilySearch: přibližuje jen uživatel
     $('[data-dalsi]').style.visibility = mrizka && hotovo === poli ? 'hidden' : '';
     const skok = skoky.get(obrazKlic);
     $('[data-ulozeni]').textContent = skok ? `⚠ Sám neukládám: ${skok}. Zkontroluj adresu snímku (uložit jde tlačítkem Uložit teď).`
       : (novych ? (mrizka && poli && hotovo < poli ? 'Uložím, až budou hotová všechna pole' : 'Ukládám…') : ulozenoV ? `Uloženo ${ulozenoV}` : 'Zatím nic k uložení') + (stavZachytu ? ` · ${stavZachytu}` : '');
+    // 0.24.1: mapa a procenta patří jen ke skládání; u stahování tlačítkem by „0 %“ mátlo
+    if (JE_FS) for (const e of koren.querySelectorAll('.telo canvas, .legenda, .urovne, .akce, [data-pohled], [data-souhrn], .kalibrace')) e.style.display = fsStav && fsStav !== 'skladej' ? 'none' : '';
+    if (JE_FS && fsText) {
+      $('[data-ulozeni]').textContent = fsText;
+      if (fsStav !== 'skladej') $('[data-pole]').textContent = '';
+    }
     // stav čitelný skriptem (Claude v prohlížeči): document.querySelector('[data-snimkovac-mapa]').dataset
     try {
       Object.assign(box.dataset, { snimek: String(snimekOtevreny ?? ''), pole: mrizka && poli ? `${hotovo}/${poli}` : '',
-        ulozeno: ulozenoV, uklada: novych ? '1' : '', skok: skok || '', verze: chrome.runtime.getManifest().version });
+        ulozeno: ulozenoV, uklada: novych ? '1' : '', plne: cela.plne ? '1' : '0', plneProcent: String(cela.procent), skok: skok || '', verze: chrome.runtime.getManifest().version });
     } catch (x) { /* rozšíření mezitím obnoveno – stav se nezapíše, panel se odpojí sám */ }
     $('[data-varovani]').hidden = !chybaZachytu;
     $('[data-varovani-text]').textContent = chybaZachytu;
@@ -546,7 +704,7 @@
         + `snímek se doskládá. Když jich přibývá a snímky zůstávají bílé, přestaň – archiv nejspíš blokuje.`
         + (dnes.zpravy && dnes.zpravy.length ? `\nPoslední: ${dnes.zpravy[dnes.zpravy.length - 1]}` : '') : '') : '';
     const st = $('.hlava .stav');
-    st.className = 'stav ' + (chybaZachytu ? 'chyba' : novych ? 'prace' : ulozenoV ? 'ok' : '');
+    st.className = 'stav ' + (JE_FS && fsText ? { hotovo: 'ok', prace: 'prace', ceka: 'prace', ty: 'prace' }[fsStav] || 'chyba' : chybaZachytu ? 'chyba' : novych ? 'prace' : ulozenoV ? 'ok' : '');
   }
 
   // --- spojení s háčkem a workerem ----------------------------------------------------------------------------
@@ -562,11 +720,11 @@
     if (!novych || !posledniPopis || !info) return Promise.resolve();
     // snímek, na který stránka skočila sama (MZA, chybná adresa), se neukládá – jen na „Uložit teď“
     if (rucne !== true && skoky.has(posledniPopis.klic)) { novych = 0; kresli(); return Promise.resolve(); }
-    const p = pokryti(40);
     const zprava = { typ: 'osd-sloz', obraz: obrazKlic, popis: posledniPopis, vyrez: null,
-                     pokryti: { prehled_procent: p.min, ideal_procent: p.ideal, zapis_procent: p.zapis, prahy } };
+                     pokryti: pokrytiDoJson() };
     novych = 0;
     return chrome.runtime.sendMessage(zprava).then(r => {
+      if (r && r.ok) zapomenResty(zprava.obraz);
       if (r && r.ok) ulozenoV = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
       kresli();
       return r;
@@ -576,7 +734,26 @@
   // Poskládání celého snímku v plném rozlišení trvá několik sekund. Při procházení polí (Další pole) se proto
   // neskládá po každém poli, ale až když jsou všechna pole hotová (pak hned) – nebo po delším klidu, při přepnutí
   // snímku a při odchodu ze stránky. Bez mřížky jako dřív po 8 s klidu.
-  const KLID_POLE_MS = 45000, HOTOVO_MS = 1500;
+  // 0.21.2: klid 15 s (dřív 45 s) – strana prohlédnutá jen vcelku se při čtení stihne uložit
+  const KLID_POLE_MS = 15000, HOTOVO_MS = 1500;
+  // 0.21.2: resty – strana, která se před přepnutím nestihla uložit (AHMP načítá celou stránku znovu a zpráva při odchodu
+  // se může ztratit), se uloží hned po otevření další strany ve stejné kartě. Obraz je už ve worker úložišti, nic se nestahuje.
+  const KLIC_REST = 'snimkovac_rest';
+  function zapisRest() {
+    if (skoky.has(obrazKlic)) return;
+    try { sessionStorage.setItem(KLIC_REST, JSON.stringify({ obraz: obrazKlic, popis: posledniPopis, pokryti: pokrytiDoJson() })); } catch (x) { /* nic */ }
+  }
+  function nactiRest() { try { return JSON.parse(sessionStorage.getItem(KLIC_REST) || 'null'); } catch (x) { return null; } }
+  function zapomenResty(obraz) {
+    const z = nactiRest();
+    if (z && z.obraz === obraz) try { sessionStorage.removeItem(KLIC_REST); } catch (x) { /* nic */ }
+  }
+  function ulozRest() {
+    const z = nactiRest();
+    if (!z || !z.obraz || !z.popis || z.obraz === obrazKlic) return;
+    zapomenResty(z.obraz);
+    chrome.runtime.sendMessage({ typ: 'osd-sloz', obraz: z.obraz, popis: z.popis, vyrez: null, pokryti: z.pokryti, rest: true }).catch(() => {});
+  }
   function naplanujUlozeni() {
     clearTimeout(casovacUlozeni);
     let ms = KLID_MS;
@@ -606,18 +783,18 @@
 
   // Držení přiblížení mezi snímky: pamatuje poslední přiblížený pohled; po přepnutí snímku (tvým klikem v archivu)
   // ho jednou nastaví i na novém snímku – jen když jsi mezitím sám nepřiblížil jinam.
-  let drzet = true, drzenyPohled = null, drzenyKlic = null, casDrz = 0;
+  let drzet = true, presneTed = null, drzenyPresne = null, drzenyPohled = null, drzenyKlic = null, casDrz = 0;
   // pamatuje se i v úložišti: některé archivy (Třeboň) při přepnutí snímku načtou rám znovu
   const KLIC_DRZ = 'drzpohled_' + location.hostname;
   const nactenDrz = chrome.storage.local.get(KLIC_DRZ).then(d => {
     const z = d[KLIC_DRZ];
-    if (z && Date.now() - z.cas < 30 * 60e3 && !drzenyPohled) { drzenyPohled = z.v; drzenyKlic = z.klic; }
+    if (z && Date.now() - z.cas < 30 * 60e3 && !drzenyPohled) { drzenyPohled = z.v; drzenyKlic = z.klic; drzenyPresne = z.presne || null; }
   });
   function zapamatujPohled(v) {
-    drzenyPohled = v; drzenyKlic = obrazKlic;
-    const klic = obrazKlic;
+    drzenyPohled = v; drzenyKlic = obrazKlic; drzenyPresne = presneTed;
+    const klic = obrazKlic, presne = presneTed;
     clearTimeout(casDrz);
-    casDrz = setTimeout(() => chrome.storage.local.set({ [KLIC_DRZ]: { v, klic, cas: Date.now() } }), 400);
+    casDrz = setTimeout(() => chrome.storage.local.set({ [KLIC_DRZ]: { v, klic, presne, cas: Date.now() } }), 400);
   }
   const jePriblizeny = v => v && (v[2] - v[0] < 0.92 || v[3] - v[1] < 0.92);
   // pohled k držení jen rozumný: aspoň 2 % stránky a ne přes 2× plné rozlišení (jinak by „drž“ přenesl extrémní přiblížení)
@@ -625,19 +802,50 @@
   // Po otevření snímku: s „drž“ poslední známý pohled, jinak (když archiv otevře snímek přiblížený, např. AHMP vpravo
   // dole) celá stránka. Jen když uživatel mezitím sám nic neposunul ani nepřiblížil. Do té doby se pohled nepamatuje,
   // aby si rozšíření nezapamatovalo výchozí pohled archivu.
-  let casInterakce = 0, cekaNaObnovu = false;
+  // 0.21.1: SOA Třeboň – adresa …/<kniha>/<snímek>/<x>/<y>/<zvětšení %>/<otočení> si o výřez výslovně říká, tak ho neměnit
+  // (dřív ho „celá stránka“ nebo „drž“ po 1,5 s zrušily). Bere se adresa, se kterou se stránka načetla: portál ji pak při
+  // každém pohybu sám přepisuje. Platí jen pro první snímek po načtení.
+  let vyrezZAdresy = null;
+  function adresaMaVyrez() {
+    if (vyrezZAdresy !== null) return false;
+    vyrezZAdresy = false;
+    if (location.hostname !== 'digi.ceskearchivy.cz') return false;
+    try {
+      const nav = window.top.performance.getEntriesByType('navigation')[0];
+      if (!nav || window.top.performance.now() > 60000) return false;   // rám načtený znovu až při listování
+      vyrezZAdresy = /^\/\d+\/\d+\/\d+\/\d+\/\d+(\/|$)/.test(new URL(nav.name).pathname);
+    } catch (x) { /* jiný původ */ }
+    return vyrezZAdresy;
+  }
+  let casInterakce = 0, cekaNaObnovu = false, obnovujeKlic = null;
   for (const ud of ['wheel', 'pointerdown', 'keydown']) window.addEventListener(ud, () => { casInterakce = Date.now(); }, true);
+  let vynechano = false;
+  const cilObnovy = () => info && info.rucne ? null : drzet && drzenyPohled && rozumnyPohled(drzenyPohled) ? drzenyPohled : (jePriblizeny(pohled) ? [0, 0, 1, 1] : null);
   function obnovPriblizeni(klic) {
+    if (adresaMaVyrez()) { cekaNaObnovu = false; return; }
     const start = Date.now();
     cekaNaObnovu = true;
-    setTimeout(() => {
-      cekaNaObnovu = false;
-      if (obrazKlic !== klic || casInterakce > start) return;   // mezitím jiný snímek nebo uživatel sám pohnul
+    // 0.22.1: archiv může starou stranu ukazovat ještě několik sekund a novou pak otevře oddálenou → obnovit až na nové
+    let sediOd = 0;
+    const zkus = () => {
+      const jinak = obrazKlic !== klic || casInterakce > start;
+      if (!jinak && (focenim || /(^|\.)ahmp\.cz$/.test(location.hostname)) && Date.now() - start < 25000) {
+        if (!obrazSedi((info && info.zdroj) || '')) { sediOd = 0; return setTimeout(zkus, 300); }
+        if (!sediOd) sediOd = Date.now();
+        if (Date.now() - sediOd < 700) return setTimeout(zkus, 300);
+      }
+      if (obrazKlic === klic || !obnovujeKlic || obnovujeKlic === klic) cekaNaObnovu = false;
+      const chybi = vynechano; vynechano = false;
+      const dofotit = () => { if (chybi) window.postMessage({ [TAG + '-pokyn']: 'stav' }, location.origin); };
+      if (obrazKlic !== klic || casInterakce > start) return dofotit();   // mezitím jiný snímek nebo uživatel sám pohnul
       const skok = skokStranky();   // snímek, který nikdo nechtěl: nepřibližovat (stálo by to denní limit)
-      if (skok) { skoky.set(klic, skok); kresli(); return; }
-      const cil = drzet && drzenyPohled && rozumnyPohled(drzenyPohled) ? drzenyPohled : (jePriblizeny(pohled) ? [0, 0, 1, 1] : null);
-      if (cil) window.postMessage({ [TAG + '-pokyn']: 'prejdi', vyrez: cil }, location.origin);
-    }, 1500);
+      if (skok) { skoky.set(klic, skok); kresli(); return dofotit(); }
+      const cil = cilObnovy();
+      if (!cil) return dofotit();
+      window.postMessage({ [TAG + '-pokyn']: 'prejdi', vyrez: cil, presne: cil === drzenyPohled ? drzenyPresne : null }, location.origin);
+    };
+    obnovujeKlic = klic;
+    setTimeout(zkus, 1500);
   }
 
   async function nactiUlozene() {
@@ -649,20 +857,50 @@
     const d = popisStranky();
     obrazKlic = d.klic;
     snimekOtevreny = d.snimek;
+    if (predchozi !== obrazKlic) cekaNaObnovu = true;   // výchozí pohled nové strany si nepamatovat jako „držený“
     casOtevreni = Date.now();
+    ulozRest();
     let r = null;
     try { r = await chrome.runtime.sendMessage({ typ: 'osd-seznam', obraz: obrazKlic }); } catch (x) { /* worker se restartuje */ }
     dlazdice = (r && r.dlazdice) || [];
+    // Vademecum načítá při listování celou stránku znovu → u návratu ukázat, že je strana uložená z dřívějška
+    if (r && r.ulozeno && location.hostname === 'vademecum.nacr.cz') ulozenoV = new Date(r.ulozeno).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
     kresli();
     if (predchozi !== obrazKlic) obnovPriblizeni(obrazKlic);
+    else if (obnovujeKlic !== obrazKlic) cekaNaObnovu = false;
   }
 
   const doDataUrl = b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); });
+
+  // 0.21.6 (AHMP AP Z34 sn. 508 a 510): po výběru jiné strany se číslo změní hned, ale prohlížeč archivu ještě chvíli
+  // ukazuje předchozí stranu – její kus se uložil pod nové číslo a v jednom snímku byly dvě strany. Obrázek (cesta
+  // Zoomify) se proto váže k číslu strany a fotka strany, která k číslu nepatří, se zahodí.
+  const obrazPatri = new Map();   // cesta obrázku → klíč strany
+  let sledZdroj = '', zdrojOd = 0, sledKlic = '', klicOd = 0;
+  function sleduj(zdroj) {
+    const k = popisStranky().klic, ted = Date.now();
+    if (k !== sledKlic) { sledKlic = k; klicOd = ted; }
+    if (zdroj && zdroj !== sledZdroj) { sledZdroj = zdroj; zdrojOd = ted; }
+    return k;
+  }
+  setInterval(() => { if (aktivni && !odpojeno) sleduj(''); }, 250);
+  function obrazSedi(zdroj) {
+    const k = sleduj(zdroj);
+    if (!zdroj) return true;
+    const patri = obrazPatri.get(zdroj);
+    if (patri) return patri === k;
+    const stari = Date.now() - klicOd;
+    if (stari < 1000) return false;                              // číslo strany se právě změnilo
+    if (zdrojOd < klicOd - 700 && stari < 20000) return false;   // obrázek je starší než číslo → ještě předchozí strana
+    obrazPatri.set(zdroj, k);
+    return true;
+  }
 
   window.addEventListener('message', async e => {
     if (e.source !== window || !e.data || !e.data[TAG]) return;
     if (!zivy()) return;
     const typ = e.data[TAG];
+    if (typ === 'fs-stav') { fsText = e.data.text || ''; fsStav = e.data.stav || ''; if (box) kresli(); return; }
     if (typ === 'pripojeno' || typ === 'otevreno') {
       aktivni = true;
       const s = await chrome.storage.local.get(['prahy']);
@@ -672,7 +910,8 @@
     if (typ === 'stav') {
       aktivni = true;
       if (obrazKlic !== popisStranky().klic) await nactiUlozene();
-      info = e.data.info; procent = e.data.procent; pohled = e.data.pohled; hustota = e.data.hustota || 1;
+      if (e.data.info) sleduj(e.data.info.zdroj);
+      info = e.data.info; procent = e.data.procent; pohled = e.data.pohled; hustota = e.data.hustota || 1; focenim = !!e.data.focenim; presneTed = e.data.presne || null;
       // až po ustálení (číslo snímku v poli stránky se po přepnutí chvíli nemění)
       if (obrazKlic && !skoky.has(obrazKlic) && Date.now() - casOtevreni > 1500) { const s = skokStranky(); if (s) skoky.set(obrazKlic, s); }
       if (procent !== posledniProcent) { if (detailPohledu) vyhodnotUceni(); posledniProcent = procent; casZoomu = Date.now(); }
@@ -700,11 +939,26 @@
       sber.zpravy.push(new Date().toLocaleTimeString('cs-CZ') + ' ' + e.data.zprava);
       posliPocitadlo();
     }
+    // 0.22.3 (SOA Třeboň): pohled, ve kterém ještě chybí kus strany, se neuloží; háček to zkouší sám znovu
+    if (typ === 'nenacteno') {
+      chybaZachytu = e.data.hotovo ? '' : e.data.konec ? 'Kus strany se nenačetl, neukládám. Posuň obraz nebo stiskni F5.'
+        : 'Strana se ještě načítá, zatím neukládám. Nech ji otevřenou.';
+      kresli(); return;
+    }
     if (typ === 'ladeni') { chybaZachytu = e.data.duvod; kresli(); return; }
     if (typ === 'zachyt-obrazovku') {   // plátno nejde přečíst: rozšíření vyfotí viditelnou část záložky
       aktivni = true;
-      fotim = true;
-      if (box) box.style.visibility = 'hidden';   // minimapa ani ovládání prohlížeče nesmí být na snímku
+      // 0.21.4: pohled se za chvíli sám přesune (Držet pohled) → tenhle nefotit, jen by to bliklo
+      if (cekaNaObnovu && cilObnovy()) { vynechano = true; return; }
+      const zn = () => window.postMessage({ [TAG + '-pokyn']: 'znovu' }, location.origin);
+      // 0.21.7 (N21 sn. 79): dvě fotky přes sebe – první po dokončení ukázala panel a ovládání archivu, druhá je vyfotila
+      if (fotiSe) { zn(); return; }
+      const zdrojFota = (e.data.info && e.data.info.zdroj) || '';
+      if (!obrazSedi(zdrojFota)) { stavZachytu = 'čekám, až archiv ukáže vybranou stranu'; zn(); kresli(); return; }
+      const klicFota = popisStranky().klic;
+      fotim = true; fotiSe = true;
+      const [fx, fy, fw, fh] = e.data.klient, br = box && box.getBoundingClientRect();
+      if (br && br.right > fx && br.left < fx + fw && br.bottom > fy && br.top < fy + fh) box.style.visibility = 'hidden';   // minimapa ani ovládání prohlížeče nesmí být na snímku
       const skryj = document.createElement('style');
       skryj.textContent = '[data-snimkovac-skryt]{visibility:hidden!important}';
       document.documentElement.appendChild(skryj);
@@ -713,7 +967,7 @@
       // panel a ovládání archivu se ukážou vždy – i když rozšíření mezitím odpadne nebo focení nedoběhne (nejvýš 10 s)
       try {
         r = await Promise.race([
-          chrome.runtime.sendMessage({ typ: 'zachyt-obrazovku', klient: e.data.klient, okno: e.data.okno, rect: e.data.rect, hustota: e.data.hustota }),
+          chrome.runtime.sendMessage({ typ: 'zachyt-obrazovku', klient: e.data.klient, okno: e.data.okno, rect: e.data.rect, hustota: e.data.hustota, pokus: e.data.pokus }),
           new Promise(ok => setTimeout(() => ok({ chyba: 'Focení nedoběhlo do 10 s – zkus Fotit teď' }), 10000))
         ]);
       } catch (x) { /* nic */ }
@@ -721,29 +975,39 @@
         skryj.remove();
         for (const el of document.querySelectorAll('[data-snimkovac-skryt]')) el.removeAttribute('data-snimkovac-skryt');
         if (box) box.style.visibility = '';
+        fotiSe = false;
       }
       if (!r || !r.dataUrl) {
         chybaZachytu = (r && r.chyba) || 'Nepovedlo se vyfotit – zkus to znovu';
         fotimPovoleni = !!(r && r.povoleni);
+        if (!fotimPovoleni) zn();
         kresli();
         return;
+      }
+      if (popisStranky().klic !== klicFota) { stavZachytu = 'strana se během focení přepnula – nevlepuji'; kresli(); return; }
+      // 0.20.3: pohled se mezi výpočtem a focením změnil (přibližování, nový snímek) → výřez by ležel jinde, nevlepovat
+      if (e.data.pohledKlic && pohled && pohled.map(x => x.toFixed(4)).join('/') !== e.data.pohledKlic) {
+        stavZachytu = 'pohled se během focení změnil – vyfotím znovu po ustálení'; zn(); kresli(); return;
       }
       chybaZachytu = ''; fotimPovoleni = false;
       stavZachytu = 'vyfoceno ' + new Date().toLocaleTimeString('cs-CZ') + ` (${Math.round(r.skala * 100)} %)`;
       const blob = await (await fetch(r.dataUrl)).blob();   // data: URL – žádná síť
       window.postMessage({ [TAG]: 'dlazdice', info: e.data.info, level: Math.round(r.skala * 1000), x: Math.round(e.data.rect[0]),
-                           y: Math.round(e.data.rect[1]), skala: r.skala, rect: e.data.rect, blob, prepsat: !!e.data.prepsat }, location.origin);
+                           y: Math.round(e.data.rect[1]), skala: r.skala, rect: e.data.rect, blob, prepsat: !!e.data.prepsat, klicFota }, location.origin);
       return;
     }
     if (typ === 'dlazdice') {
       aktivni = true;
       if (typeof e.data.skala === 'number') uc(e.data.skala);
       const d = popisStranky();
+      if (e.data.klicFota && e.data.klicFota !== d.klic) return;   // mezitím se otevřela jiná strana
+      // FamilySearch: adresa se změní dřív než obraz → dlaždice předchozí strany neukládat pod novou
+      if (JE_FS && !e.data.klicFota && !obrazSedi((e.data.info && e.data.info.zdroj) || '')) { window.postMessage({ [TAG + '-pokyn']: 'znovu' }, location.origin); return; }
       if (d.klic !== obrazKlic) await nactiUlozene();
       if (e.data.info) info = e.data.info;
       if (!info) return;
       const zpr = {
-        typ: 'osd-dlazdice', obraz: obrazKlic, popis: { ...d, sirka: info.sirka, vyska: info.vyska },
+        typ: 'osd-dlazdice', obraz: d.klic, popis: { ...d, sirka: info.sirka, vyska: info.vyska },
         level: e.data.level, x: e.data.x, y: e.data.y, skala: e.data.skala, rect: e.data.rect, prepsat: !!e.data.prepsat,
         data: await doDataUrl(e.data.blob)
       };
@@ -755,11 +1019,13 @@
         try { r = await chrome.runtime.sendMessage(zpr); }
         catch (x) { await new Promise(ok => setTimeout(ok, 1000)); }
       }
+      if (r && r.smazano) dlazdice = [];
       if (r && r.nova) {
         dlazdice.push({ skala: e.data.skala, rect: e.data.rect });
         novych++;
         posledniPopis = { ...d, sirka: info.sirka, vyska: info.vyska };
         naplanujUlozeni();
+        zapisRest();
         kresli();
       }
     }
@@ -796,10 +1062,9 @@
     if (z.typ === 'osd-uloz') {
       clearTimeout(casovacUlozeni);
       novych = 0;
-      const p = pokryti(40);
       chrome.runtime.sendMessage({ typ: 'osd-sloz', obraz: obrazKlic, popis: { ...popisStranky(), sirka: info.sirka, vyska: info.vyska },
                                    vyrez: z.vyrez ? pohled.map(v => Math.max(0, Math.min(1, v))) : null,
-                                   pokryti: { prehled_procent: p.min, ideal_procent: p.ideal, zapis_procent: p.zapis, prahy } }, odpoved);
+                                   pokryti: pokrytiDoJson() }, odpoved);
       return true;
     }
   });

@@ -11,11 +11,13 @@ Tenhle skript:
 Na síť nesahá, nic se nestahuje.
 
 Použití (z kořene projektu):
-  python3 -I tools/snimky_import.py [složka] [--nechat] [--nahled]
+  python3 -I tools/snimky_import.py [složka] [--nechat] [--nahled] [--jen-mezipamet]
       složka   výchozí <složka Stažené>/rodokmen-snimky (na Windows i přesunutá, např. D:/Downloads)
       --nahled jen vypíše, co by se stalo (nic neuloží)
+      --jen-mezipamet  vezme i už převzaté snímky z _importovano/ a uloží je jen do mezipaměti, bez řádků
+               rejstříku a bez přesouvání (obnova mezipaměti po přeinstalaci počítače, rejstřík je v gitu)
 """
-import glob, json, os, subprocess, sys
+import glob, json, os, re, subprocess, sys
 
 for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, "reconfigure"):
@@ -65,30 +67,41 @@ def nacti_sidecar(jpg):
 
 
 def uloz_do_cache(jpg, meta):
-    """Uloží jeden snímek do mezipaměti. Vrací 'ulozeno' | 'uz-bylo' | chybový text."""
+    """Uloží jeden snímek do mezipaměti. Vrací 'ulozeno' | 'uz-bylo' | chybový text.
+    Složku knihy z archivu (ne obecný web) označí .trvale: tyto snímky nástroje samy znovu stáhnout nesmějí."""
+    r, klic = _uloz_do_cache(jpg, meta)
+    if klic and r in ("ulozeno", "uz-bylo") and hasattr(cache, "oznac_trvale"):
+        cache.oznac_trvale(os.path.dirname(cache.cesta(klic)), "snímky z archivu uložené Snímkovačem (tools/snimky_import.py)")
+    return r
+
+
+def _uloz_do_cache(jpg, meta):
+    """(výsledek, klíč v mezipaměti nebo None u obecného webu)"""
     with open(jpg, "rb") as f:
         data = f.read()
     if not cache.cely(data):
-        return "soubor není celý obrázek"
+        return "soubor není celý obrázek", None
     if meta["druh"] == "osd":   # poskládáno z dlaždic (MZA aj.) – novější uložení je úplnější, přepíše starší
-        p = f"osd/{meta.get('host', 'web')}/{meta['matrikaId']}/sn{int(meta['snimek']):04d}.jpg" if str(meta["snimek"]).isdigit()             else f"osd/{meta.get('host', 'web')}/{meta['matrikaId']}/{cache.hashlib.sha1(str(meta['snimek']).encode()).hexdigest()[:16]}.jpg"
-        return "ulozeno" if cache.uloz(p, data) else "do mezipaměti nejde zapisovat"
+        xid = re.sub(r'[<>:"/\\|?*]', "_", str(meta["matrikaId"]))   # SOA Litoměřice má v id „:“, Windows ho v názvu neumí
+        p = f"osd/{meta.get('host', 'web')}/{xid}/sn{int(meta['snimek']):04d}.jpg" if str(meta["snimek"]).isdigit() \
+            else f"osd/{meta.get('host', 'web')}/{xid}/{cache.hashlib.sha1(str(meta['snimek']).encode()).hexdigest()[:16]}.jpg"
+        return ("ulozeno" if cache.uloz(p, data) else "do mezipaměti nejde zapisovat"), p
     if meta["druh"] == "matricula":   # Matricula Online: celý snímek, klíč farnost/signatura/číslo snímku
         p = f"matricula/{meta.get('dieceze', 'x')}/{meta.get('farnost', 'x')}/{meta.get('signatura', meta['matrikaId'])}/sn{int(meta['snimek']):04d}.jpg"
         if os.path.exists(cache.cesta(p)) and cache.cely_soubor(cache.cesta(p)):
-            return "uz-bylo"
-        return "ulozeno" if cache.uloz(p, data) else "do mezipaměti nejde zapisovat"
+            return "uz-bylo", p
+        return ("ulozeno" if cache.uloz(p, data) else "do mezipaměti nejde zapisovat"), p
     if meta["druh"] == "web":   # obecný web: mezipaměť podle adresy obrázku (jako u brzdy slusne.py)
         url = meta.get("obrazek") or ""
         if not url.startswith("http"):
-            return "v .json chybí adresa obrázku"
+            return "v .json chybí adresa obrázku", None
         if cache.najdi_url(url):
-            return "uz-bylo"
-        return "ulozeno" if cache.uloz_url(url, data) else "do mezipaměti nejde zapisovat"
+            return "uz-bylo", None
+        return ("ulozeno" if cache.uloz_url(url, data) else "do mezipaměti nejde zapisovat"), None
     klic = cache.klic_ebadatelna(meta["druh"], meta["matrikaId"], meta["snimek"])
     if os.path.exists(cache.cesta(klic)) and cache.cely_soubor(cache.cesta(klic)):
-        return "uz-bylo"
-    return "ulozeno" if cache.uloz(klic, data) else "do mezipaměti nejde zapisovat"
+        return "uz-bylo", klic
+    return ("ulozeno" if cache.uloz(klic, data) else "do mezipaměti nejde zapisovat"), klic
 
 
 def useky(cisla):
@@ -107,7 +120,8 @@ def useky(cisla):
 def main(a):
     if "-h" in a or "--help" in a:
         sys.exit(__doc__)
-    nechat = "--nechat" in a
+    jen_mezipamet = "--jen-mezipamet" in a
+    nechat = "--nechat" in a or jen_mezipamet
     nahled = "--nahled" in a
     poz = [x for x in a if not x.startswith("--")]
     slozka = os.path.abspath(poz[0]) if poz else VYCHOZI
@@ -118,7 +132,8 @@ def main(a):
     pocty = {"ulozeno": 0, "uz-bylo": 0, "chyba": 0}
     zpracovane = []
     for jpg in sorted(glob.glob(os.path.join(slozka, "**", "*.jpg"), recursive=True)):
-        if any(c.startswith("_") for c in os.path.relpath(jpg, slozka).split(os.sep)[:-1]):
+        if any(c.startswith("_") and not (jen_mezipamet and c == "_importovano")
+               for c in os.path.relpath(jpg, slozka).split(os.sep)[:-1]):
             continue   # podsložky na podtržítko (_importovano, _chybne …) se přeskakují
         meta = nacti_sidecar(jpg)
         if not meta or not all(k in meta for k in ("druh", "matrikaId", "snimek")):
@@ -157,6 +172,8 @@ def main(a):
         zpracovane.append(jpg)
 
     for (xid, druh), k in sorted(knihy.items()):
+        if jen_mezipamet:   # rejstřík už řádky má z dřívějšího importu
+            continue
         if druh == "web":   # jeden řádek na obrázek: archiv „jiny“, kniha = web, snímek = otisk adresy obrázku
             for h in sorted(set(k["snimky"])):
                 co = f"uloženo Snímkovačem z webu (zatím nepřečteno){': ' + k['kniha'] if k['kniha'] else ''}"

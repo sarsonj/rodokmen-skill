@@ -11,8 +11,23 @@
 
   function vp() { return Z && Z.Viewport; }
 
+  // Rozměr snímku. 0.21.4 (AHMP HOS O24 25. 12.): po přepnutí snímku zůstal rozměr prvního (obálka na výšku) a dvojstrany
+  // se ukládaly bez pravé poloviny. Proto se ověří poměrem stran náhledu; když nesedí, zkusí se největší stupeň dlaždic.
+  function rozmer() {
+    if (!Z || !Z.imageW || !Z.imageH) return null;
+    const nahled = document.getElementById('navigatorImage');
+    const pomer = nahled && nahled.naturalWidth > 20 && nahled.naturalHeight > 20 ? nahled.naturalWidth / nahled.naturalHeight : null;
+    const sedi = (w, h) => !pomer || Math.abs(w / h / pomer - 1) < 0.04;
+    if (sedi(Z.imageW, Z.imageH)) return [Z.imageW, Z.imageH];
+    const nej = a => Array.isArray(a) && a.length ? Math.max(...a.filter(x => typeof x === 'number' && isFinite(x))) : 0;
+    const w = nej(zavolej(vp(), 'getTierWs')), h = nej(zavolej(vp(), 'getTierHs'));
+    return w > 0 && h > 0 && sedi(w, h) ? [w, h] : null;
+  }
+
   function info() {
-    return Z && Z.imageW ? { sirka: Z.imageW, vyska: Z.imageH, maxLevel: null, dlazdice: Z.tileW || null, presah: 0 } : null;
+    const r = rozmer();
+    return r ? { sirka: r[0], vyska: r[1], maxLevel: null, dlazdice: Z.tileW || null, presah: 0,
+             zdroj: String(Z.imagePath || '').slice(0, 300) } : null;
   }
 
   // Pohled: zvětšení (1 = plné rozlišení) a střed v bodech snímku; viditelná oblast prohlížeče v bodech rámu
@@ -39,19 +54,57 @@
   // Bod rámu → bod snímku (stejný vzorec jako v reference/portaly.md, SOA Třeboň)
   const naSnimek = (p, x, y) => ({ x: (x - p.W / 2) / p.z + p.cx, y: (y - p.H / 2) / p.z + p.cy });
 
+  // otisk pohledu (stejný jako v „stav“): osd.js podle něj pozná, že se pohled během focení změnil
+  function pohledKlic(p, i) {
+    const a = naSnimek(p, 0, 0), b = naSnimek(p, p.W, p.H);
+    return [a.x / i.sirka, a.y / i.vyska, b.x / i.sirka, b.y / i.vyska].map(x => x.toFixed(4)).join('/');
+  }
+  // 0.21.3 (AHMP 25. 12.): u focení obrazovky nemá obraz víc bodů, než kolik jich obrazovka ukáže. Stránka zmenšená
+  // v prohlížeči (Ctrl a minus, devicePixelRatio 0,5) dá i při přiblížení 100 % jen poloviční detail.
+  let focenim = false;
+  // 0.21.4: fotit každý pohled jen jednou (dřív za 1,5 s a znovu za 5 s – panel i ovládání archivu při tom problikly).
+  // Podruhé jen když po fotce ještě přišly dlaždice nebo se fotka nepovedla.
+  let fotoKlic = '', casFota = 0, casDlazdice = 0, pokusKlic = '', pokusu_foto = 0;
+  try {
+    new PerformanceObserver(l => { if (l.getEntries().some(e => /TileGroup\d+\//.test(e.name))) casDlazdice = Date.now(); })
+      .observe({ type: 'resource', buffered: false });
+  } catch (x) { /* starý prohlížeč – fotí se jednou */ }
   function stav() {
     const p = pohled(), i = info();
     if (!p || !i) return;
     const a = naSnimek(p, 0, 0), b = naSnimek(p, p.W, p.H);
     const pl = [...document.querySelectorAll('canvas')].find(c => /^viewportDisplay\d*$/.test(c.id));
     const rp = pl && pl.getBoundingClientRect();
-    const hustota = pl && rp && rp.width ? pl.width / rp.width : 1;
-    posli('stav', { info: i, procent: Math.round(p.z * 100), hustota, okno: [p.W, p.H], pohled: [a.x / i.sirka, a.y / i.vyska, b.x / i.sirka, b.y / i.vyska] });
+    let hustota = pl && rp && rp.width ? pl.width / rp.width : 1;
+    if (focenim) hustota = Math.min(hustota, window.devicePixelRatio || 1);
+    // 0.22.1: fotí se jen část prohlížeče viditelná v okně → mřížku počítat z ní, jinak pole vyjde pod cílovým detailem
+    let okno = [p.W, p.H];
+    const o = focenim && puvodPohledu(p);
+    if (o) {
+      const vw = Math.min(o.x + p.W, innerWidth) - Math.max(o.x, 0), vh = Math.min(o.y + p.H, innerHeight) - Math.max(o.y, 0);
+      if (vw > 50 && vh > 50) okno = [vw, vh];
+    }
+    posli('stav', { info: i, procent: Math.round(p.z * 100), hustota, focenim, okno, presne: { x: p.cx / i.sirka, y: p.cy / i.vyska, z: p.z }, pohled: [a.x / i.sirka, a.y / i.vyska, b.x / i.sirka, b.y / i.vyska] });
   }
+
+  // 0.22.3 (SOA Třeboň, Lašovice 1 sn. 38): kde prohlížeč dlaždici ještě nenačetl, je plátno průhledné a převod do JPG
+  // z toho udělal černý obdélník. Skutečný černý okraj skenu průhledný není. Stačí jeden čtverec 16 × 16 bodů bez obrazu
+  // (užší mezera na okraji vzniká zaokrouhlením a nevadí).
+  function chybiObraz(c) {
+    const S = 16, W = c.width, H = c.height, b = c.getContext('2d').getImageData(0, 0, W, H).data;
+    for (let y = 0; y + S <= H; y += S) for (let x = 0; x + S <= W; x += S) {
+      let prazdny = true;
+      for (let r = y; r < y + S && prazdny; r++) for (let s = x; s < x + S; s++) if (b[(r * W + s) * 4 + 3] > 0) { prazdny = false; break; }
+      if (prazdny) return true;
+    }
+    return false;
+  }
+  let cekaKlic = '', cekani = 0;
 
   // Vezme viditelnou část plátna prohlížeče a pošle ji jako „dlaždici“ s polohou na snímku
   function zachyt() {
     const p = pohled(), i = info();
+    if (p && !i && Z && Z.imageW) return ladeni('rozměr snímku nesedí s náhledem – obnov stránku (F5)');
     if (!p || !i) return;
     const platno = [...document.querySelectorAll('canvas')].find(c => /^viewportDisplay\d*$/.test(c.id));
     if (!platno || !platno.width) return ladeni('nenašel jsem plátno prohlížeče');
@@ -61,15 +114,19 @@
     const r = platno.getBoundingClientRect();
     if (!r.width || !r.height) return;
     const sx = platno.width / r.width, sy = platno.height / r.height;
-    // průnik plátna s viditelnou oblastí prohlížeče (0..W, 0..H v bodech rámu)
-    const x0 = Math.max(0, r.left), y0 = Math.max(0, r.top), x1 = Math.min(p.W, r.right), y1 = Math.min(p.H, r.bottom);
+    // 0.25.5 (Vademecum): prohlížeč nezačíná v rohu okna (nad ním a vedle něj je lišta archivu) → polohu plátna počítat od
+    // rohu prohlížeče; dřív se výřez posunul mimo stranu a nic se neuložilo. V rámu (Třeboň) prohlížeč začíná v rohu.
+    const o = window.top === window ? rohProhlizece(p) : { x: 0, y: 0 };
+    const pl = { left: r.left - o.x, top: r.top - o.y, right: r.right - o.x, bottom: r.bottom - o.y };
+    // průnik plátna s viditelnou oblastí prohlížeče (0..W, 0..H v bodech prohlížeče)
+    const x0 = Math.max(0, pl.left), y0 = Math.max(0, pl.top), x1 = Math.min(p.W, pl.right), y1 = Math.min(p.H, pl.bottom);
     if (x1 - x0 < 20 || y1 - y0 < 20) return;
     const a = naSnimek(p, x0, y0), b = naSnimek(p, x1, y1);
     // jen část, která leží na snímku
     const ix0 = Math.max(0, a.x), iy0 = Math.max(0, a.y), ix1 = Math.min(i.sirka, b.x), iy1 = Math.min(i.vyska, b.y);
     if (ix1 - ix0 < 10 || iy1 - iy0 < 10) return;
     const cssX = (ix0 - p.cx) * p.z + p.W / 2, cssY = (iy0 - p.cy) * p.z + p.H / 2;
-    const px = Math.round((cssX - r.left) * sx), py = Math.round((cssY - r.top) * sy);
+    const px = Math.round((cssX - pl.left) * sx), py = Math.round((cssY - pl.top) * sy);
     const pw = Math.round((ix1 - ix0) * p.z * sx), ph = Math.round((iy1 - iy0) * p.z * sy);
     const skala = Math.min(1, p.z * sx);   // bodů plátna na bod snímku (nad 1 jen zvětšené plné rozlišení)
     const klic = `${Math.round(ix0)}/${Math.round(iy0)}/${Math.round(ix1)}/${Math.round(iy1)}/${skala.toFixed(3)}`;
@@ -78,6 +135,12 @@
       c.width = Math.max(1, Math.round(pw * Math.min(1, 1 / (p.z * sx))));   // nad plné rozlišení nezvětšovat
       c.height = Math.max(1, Math.round(ph * Math.min(1, 1 / (p.z * sy))));
       c.getContext('2d').drawImage(platno, px, py, pw, ph, 0, 0, c.width, c.height);
+      if (chybiObraz(c)) {   // neukládat a zkoušet znovu, dokud je pohled stejný (nejvýš asi 2 minuty); nic se tím nestahuje
+        if (cekaKlic !== klic) { cekaKlic = klic; cekani = 0; }
+        if (++cekani <= 80) { clearTimeout(casovac1); casovac1 = setTimeout(zachyt, 1500); }
+        return posli('nenacteno', { konec: cekani > 80 });
+      }
+      if (cekaKlic) { cekaKlic = ''; posli('nenacteno', { hotovo: true }); }
       c.toBlob(blob => {
         if (!blob) return;
         posli('dlazdice', { info: i, level: Math.round(skala * 1000), x: Math.round(ix0), y: Math.round(iy0), skala,
@@ -87,6 +150,12 @@
     } catch (x) {   // plátno nejde přečíst (dlaždice z cizího serveru, např. AHMP) → snímek viditelné části záložky
       zachytObrazovku(p, i);
     }
+  }
+
+  // Totéž pro čtení plátna: přednost má prvek prohlížeče (střed plátna by se při posouvání obrazu mohl lišit)
+  function rohProhlizece(p) {
+    const e = Z.ViewerDisplay, r = e && e.getBoundingClientRect ? e.getBoundingClientRect() : null;
+    return r && r.width > 50 && r.height > 50 ? { x: r.left, y: r.top } : puvodPohledu(p) || { x: 0, y: 0 };
   }
 
   // Levý horní roh oblasti prohlížeče v bodech okna: prvek o velikosti pohledu, jinak střed plátna (Zoomify ho centruje)
@@ -121,6 +190,11 @@
   }
   function zachytObrazovku(p, i) {
     if (window.top !== window) return ladeni('prohlížeč je ve vloženém rámu – snímek obrazovky neumím');
+    if (!focenim) { focenim = true; stav(); }
+    if (fotoKlic === posledniPohled && casDlazdice <= casFota) return;           // tenhle pohled už je vyfocený
+    if (Date.now() - casDlazdice < 700 && Date.now() - casZmeny < 10000) {       // dlaždice se ještě načítají – počkat
+      clearTimeout(casovac1); casovac1 = setTimeout(zachyt, 700); return;
+    }
     const o = puvodPohledu(p);
     if (!o) return ladeni('nenašel jsem polohu prohlížeče na stránce');
     const vx0 = Math.max(o.x, 0), vy0 = Math.max(o.y, 0), vx1 = Math.min(o.x + p.W, innerWidth), vy1 = Math.min(o.y + p.H, innerHeight);
@@ -129,6 +203,9 @@
     if (ix1 - ix0 < 10 || iy1 - iy0 < 10) return ladeni('ve viditelné části není snímek');
     const klic = `${Math.round(ix0)}/${Math.round(iy0)}/${Math.round(ix1)}/${Math.round(iy1)}/${p.z.toFixed(3)}`;
     const kx = (ix0 - p.cx) * p.z + p.W / 2 + o.x, ky = (iy0 - p.cy) * p.z + p.H / 2 + o.y;
+    fotoKlic = posledniPohled; casFota = Date.now();
+    if (pokusKlic !== posledniPohled) { pokusKlic = posledniPohled; pokusu_foto = 0; }
+    pokusu_foto++;
     oznacPrekryvy([kx, ky, (ix1 - ix0) * p.z, (iy1 - iy0) * p.z]);
     // skutečná hustota obrazu: body plátna prohlížeče na bod stránky (Zoomify kreslí v bodech CSS, ne v bodech
     // obrazovky – při škálování Windows 150 % má snímek obrazovky víc bodů, než kolik obraz skutečně obsahuje)
@@ -137,7 +214,7 @@
     const hustota = pl && rp && rp.width ? pl.width / rp.width : 1;
     posli('zachyt-obrazovku', { info: i, rect: [ix0, iy0, ix1 - ix0, iy1 - iy0], hustota,
                                 klient: [kx, ky, (ix1 - ix0) * p.z, (iy1 - iy0) * p.z], okno: [innerWidth, innerHeight],
-                                prepsat: zachyceno.has(klic) });
+                                prepsat: zachyceno.has(klic), pohledKlic: pohledKlic(p, i), pokus: pokusu_foto });
     zachyceno.add(klic);
   }
 
@@ -145,9 +222,13 @@
   // (dlaždice se mohou dokreslit později)
   let casovac1 = null, casovac2 = null;
   function hlidej() {
-    const p = pohled();
+    if (window.Z && window.Z !== Z) {   // archiv při přepnutí snímku vytvořil prohlížeč znovu
+      if (!window.Z.Viewport || !window.Z.imageW) return;
+      Z = window.Z; posledniPohled = '';
+    }
+    const p = pohled(), i = info();
     if (!p) return;
-    const k = `${p.z.toFixed(4)}|${Math.round(p.cx)}|${Math.round(p.cy)}|${p.W}|${p.H}`;
+    const k = `${i ? i.sirka + 'x' + i.vyska + i.zdroj : ''}|${p.z.toFixed(4)}|${Math.round(p.cx)}|${Math.round(p.cy)}|${p.W}|${p.H}|${window.devicePixelRatio}`;
     if (k !== posledniPohled) {
       posledniPohled = k;
       casZmeny = Date.now();
@@ -175,16 +256,34 @@
   window.addEventListener('message', e => {
     if (e.source !== window || !e.data || e.data[TAG + '-pokyn'] === undefined || !Z) return;
     const pk = e.data[TAG + '-pokyn'];
-    if (pk === 'stav') { stav(); zachyceno = new Set(); setTimeout(zachyt, 300); }
+    // 0.21.5: nepovedená fotka (nedočtená strana) se opakuje sama po 1,5 s, nejvýš 4 pokusy na jeden pohled
+    if (pk === 'znovu') {
+      fotoKlic = '';
+      if (pokusu_foto < 4) { clearTimeout(casovac2); casovac2 = setTimeout(zachyt, 1500); }
+    }
+    if (pk === 'stav') { fotoKlic = ''; stav(); zachyceno = new Set(); setTimeout(zachyt, 300); }
     if (pk === 'prejdi' && Array.isArray(e.data.vyrez)) {
+      posledniPohled = ''; fotoKlic = '';   // vyfotit i když se pohled nezmění
       const p = pohled(), i = info();
       if (!p || !i) return;
+      // 0.22.1: „Držet pohled“ vrací přesně stejné přiblížení a střed (přepočet přes výřez ho na každé straně o kus zmenšil)
+      const pr = e.data.presne;
+      if (pr && [pr.x, pr.y, pr.z].every(isFinite) && pr.z > 0 && pr.z <= 2) { vp().zoomAndPanToView(pr.x * i.sirka, pr.y * i.vyska, pr.z); return; }
       const [x0, y0, x1, y1] = e.data.vyrez.map((v, n) => v * (n % 2 ? i.vyska : i.sirka));
       // pojistka (0.16.4, AHMP 21. 11.): příliš malý nebo nesmyslný výřez by Zoomify přiblížil daleko za plné rozlišení
       // a kolečko ho pak nevrátí – přiblížení nejvýš 2× plné rozlišení
       if (!(x1 - x0 > 20 && y1 - y0 > 20) || ![x0, y0, x1, y1].every(isFinite)) return;
-      const zoom = Math.min(2, p.W / (x1 - x0), p.H / (y1 - y0));
-      vp().zoomAndPanToView((x0 + x1) / 2, (y0 + y1) / 2, zoom);
+      // 0.20.2 (AHMP 10. 12.): fotí se jen část prohlížeče viditelná v okně. Když prohlížeč přesahuje okraj okna,
+      // pole vycentrované do celého prohlížeče by se dole nikdy nevyfotilo celé („Další pole“ se zasekl na 4/6).
+      // Proto pole přiblížit a vycentrovat do viditelné části prohlížeče.
+      const o = puvodPohledu(p) || { x: 0, y: 0 };
+      const vx0 = Math.max(o.x, 0), vy0 = Math.max(o.y, 0), vx1 = Math.min(o.x + p.W, innerWidth), vy1 = Math.min(o.y + p.H, innerHeight);
+      const vw = vx1 - vx0 > 50 ? vx1 - vx0 : p.W, vh = vy1 - vy0 > 50 ? vy1 - vy0 : p.H;
+      const zoom = Math.min(2, vw / (x1 - x0), vh / (y1 - y0));
+      // střed viditelné části v bodech prohlížeče, posun proti středu prohlížeče převedený na body snímku
+      const dx = (vw === p.W ? 0 : (vx0 + vx1) / 2 - o.x - p.W / 2) / zoom;
+      const dy = (vh === p.H ? 0 : (vy0 + vy1) / 2 - o.y - p.H / 2) / zoom;
+      vp().zoomAndPanToView((x0 + x1) / 2 - dx, (y0 + y1) / 2 - dy, zoom);
     }
   });
 })();

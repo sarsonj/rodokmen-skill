@@ -1,6 +1,6 @@
 // Snímkovač – service worker: dostane snímek od content scriptu a uloží ho do Stažené/rodokmen-snimky/.
 // Neodesílá nic na internet.
-importScripts('weby.js', 'dlazdice.js', 'fronta_worker.js');
+importScripts('weby.js', 'dlazdice.js', 'fronta_worker.js', 'zip_pocitadlo.js', 'zip_worker.js', 'fs_worker.js');
 const SLOZKA = 'rodokmen-snimky';
 
 function dnes() {
@@ -41,6 +41,7 @@ async function stahni(url, filename) {
   bezBubliny++;
   clearTimeout(casBubliny);
   await bublina(false);
+  fsVlastni.set(url, filename);
   try {
     const id = await new Promise((ok, chyba) => {
       chrome.downloads.download({ url, filename, conflictAction: 'overwrite', saveAs: false }, id => {
@@ -51,6 +52,7 @@ async function stahni(url, filename) {
     await hotovoStahovani(id);
     return id;
   } finally {
+    fsVlastni.delete(url);
     bezBubliny--;
     if (!bezBubliny) casBubliny = setTimeout(() => { if (!bezBubliny) bublina(true); }, 1500);
   }
@@ -69,10 +71,10 @@ async function registrujWeb(host) {
   const id = 'web_' + host;
   try { await chrome.scripting.unregisterContentScripts({ ids: [id, id + '_osd'] }); } catch (e) { /* nebylo */ }
   await chrome.scripting.registerContentScripts([
-    { id, matches: [`https://${host}/*`], js: ['content.js', 'osd.js'], runAt: 'document_idle', allFrames: true, persistAcrossSessions: true },
+    { id, matches: [`https://${host}/*`], js: ['content.js', 'osd.js', 'fs_stahni.js'], runAt: 'document_idle', allFrames: true, persistAcrossSessions: true },
     // háček pro dlaždicové prohlížeče musí být ve světě stránky a dřív než OpenSeadragon
     // háčky prohlížečů snímků (OpenSeadragon dřív než se načte, Zoomify si na prohlížeč počká) – i ve vložených rámech
-    { id: id + '_osd', matches: [`https://${host}/*`], js: ['osd_hook.js', 'zoomify_hook.js', 'matricula_hook.js'], runAt: 'document_start', world: 'MAIN',
+    { id: id + '_osd', matches: [`https://${host}/*`], js: ['osd_hook.js', 'zoomify_hook.js', 'matricula_hook.js', 'fs_hook.js'], runAt: 'document_start', world: 'MAIN',
       allFrames: true, persistAcrossSessions: true }
   ]);
 }
@@ -98,8 +100,8 @@ async function povolWeb(host, potvrzeno, tabId) {
   weby[host] = { od: new Date().toISOString(), potvrzeno: !!potvrzeno, stav: stavWebu(host) };
   await chrome.storage.local.set({ weby });
   if (tabId) {
-    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['osd_hook.js', 'zoomify_hook.js', 'matricula_hook.js'], world: 'MAIN' });
-    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['content.js', 'osd.js'] });
+    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['osd_hook.js', 'zoomify_hook.js', 'matricula_hook.js', 'fs_hook.js'], world: 'MAIN' });
+    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['content.js', 'osd.js', 'fs_stahni.js'] });
   }
   return { ok: true };
 }
@@ -164,7 +166,33 @@ async function uloz(zprava) {
   return { ulozeno: true };
 }
 
+// Přehled náhledů knihy (nahledy.js, 0.25.0): podsložka _nahledy, nepočítá se mezi uložené snímky. Chudší přehled
+// (méně načtených náhledů) nepřepíše plnější, i když se stránka otevře znovu.
+async function ulozNahledy({ dataUrl, meta: m }) {
+  const s = await nastav();
+  if (!s.zap) return { duvod: 'vypnuto' };
+  if (!/^\d+$/.test(m.matrikaId) || ![m.od, m.do].every(Number.isInteger)) return { duvod: 'neplatne' };
+  const nahledy = (await chrome.storage.local.get('nahledy')).nahledy || {};
+  const klic = `${m.matrikaId}_${m.od}-${m.do}`;
+  const mam = typeof nahledy[klic] === 'number' ? { pocet: nahledy[klic] } : nahledy[klic];   // 0.25.0 ukládala jen počet
+  if (mam && mam.pocet >= m.snimky.length) return mam;
+  const c = n => String(n).padStart(4, '0');
+  const zaklad = `${SLOZKA}/${bezpecne(m.kniha) || `kniha ${m.matrikaId}`}/_nahledy/${m.matrikaId}_nahledy_${c(m.od)}-${c(m.do)}`;
+  await stahni(dataUrl, `${zaklad}.jpg`);
+  await stahni('data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(m, null, 2)), `${zaklad}.json`);
+  nahledy[klic] = { pocet: m.snimky.length, kdy: m.cas, chybi: m.chybi };
+  await chrome.storage.local.set({ nahledy });
+  return nahledy[klic];
+}
+
 chrome.runtime.onMessage.addListener((zprava, odesilatel, odpoved) => {
+  if (zprava && zprava.typ === 'uloz-nahledy') {
+    fronta = fronta.then(() => {
+      if (new URL(odesilatel.url).hostname !== 'ebadatelna.soapraha.cz') return { duvod: 'web-neni-povolen' };
+      return ulozNahledy(zprava);
+    }).then(odpoved, e => odpoved({ chyba: String(e) }));
+    return true;
+  }
   if (zprava && zprava.typ === 'uloz') {
     fronta = fronta.then(async () => {
       if (!(await odesilatelPovolen(odesilatel))) return { ulozeno: false, duvod: 'web-neni-povolen' };
@@ -200,11 +228,18 @@ chrome.runtime.onMessage.addListener((zprava, odesilatel, odpoved) => {
       if (!(await nastav()).zap) return { chyba: 'Ukládání je vypnuté – zapni ho v okénku Snímkovače' };
       const tab = odesilatel.tab;
       if (!tab || !tab.active) return { chyba: 'Záložka není vpředu, nefotím' };
+      // 0.20.3 (SOA Litoměřice 10. 12.): captureVisibleTab fotí kartu, která je v okně vpředu TEĎ. Když se mezitím
+      // přepnula jiná karta (např. druhá karta se stejným archivem v jiném přiblížení), do snímku se vlepil cizí obraz.
+      const jeVpredu = async () => { const [a] = await chrome.tabs.query({ active: true, windowId: tab.windowId }); return a && a.id === tab.id; };
+      if (!(await jeVpredu())) return { chyba: 'Záložka není vpředu, nefotím' };
       let url;
       try { url = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' }); }
       catch (e) { return { chyba: 'Focení není povoleno – klikni na ikonu Snímkovače (Alt+S)', povoleni: true }; }
+      if (!(await jeVpredu())) return { chyba: 'Během focení se přepnula karta – nefotím' };
       const bmp = await createImageBitmap(await (await fetch(url)).blob());
       const k = bmp.width / zprava.okno[0];   // body snímku obrazovky na bod CSS (škálování Windows)
+      // snímek jiné velikosti, než má okno stránky (jiné okno, otevřený panel) → nevlepovat
+      if (Math.abs(bmp.height / zprava.okno[1] - k) > 0.03 * k) { bmp.close(); return { chyba: 'Snímek obrazovky nesedí na okno stránky – nefotím' }; }
       const [x, y, w, h] = zprava.klient;
       // výstup jen v hustotě, kterou obraz prohlížeče skutečně má (víc bodů by bylo jen roztažené)
       const d = Math.min(k, zprava.hustota > 0 ? zprava.hustota : k);
@@ -213,6 +248,17 @@ chrome.runtime.onMessage.addListener((zprava, odesilatel, odpoved) => {
       const c = new OffscreenCanvas(Math.max(1, ow), Math.max(1, oh));
       c.getContext('2d').drawImage(bmp, x * k, y * k, w * k, h * k, 0, 0, c.width, c.height);
       bmp.close();
+      // 0.21.4: prohlížeč občas vrátí celý černý snímek (AHMP HOS O23 sn. 122) – neukládat, zkusí se znovu
+      // 0.21.5 (AHMP HOS O17 sn. 168, O18 sn. 106): po rychlém přiblížení jsou místa, která prohlížeč ještě nenačetl, úplně
+      // černá. Tmavé pozadí skenu tak černé není (v 90 uložených snímcích nejvýš 1 % plochy). Nejvýš 4 pokusy, pak se
+      // částečně černý pohled uloží (strana může být opravdu černá); nad 30 % černé se neuloží nikdy (N21 sn. 128).
+      const zk = new OffscreenCanvas(32, 32), zg = zk.getContext('2d');
+      zg.drawImage(c, 0, 0, 32, 32);
+      const zd = zg.getImageData(0, 0, 32, 32).data;
+      let cernych = 0;
+      for (let n = 0; n < zd.length; n += 4) if (Math.max(zd[n], zd[n + 1], zd[n + 2]) < 4) cernych++;
+      const podil = cernych / 1024;
+      if (podil > 0.3 || (podil > 0.05 && !(zprava.pokus >= 4))) return { chyba: 'Strana se ještě načítá – chvilku počkej, vyfotím ji znovu', nenacteno: true };
       const blob = await c.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
       const dataUrl = await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(blob); });
       return { dataUrl, skala: Math.round(skala * 1000) / 1000 };
@@ -227,7 +273,7 @@ chrome.runtime.onMessage.addListener((zprava, odesilatel, odpoved) => {
     return true;
   }
   if (zprava && zprava.typ === 'osd-seznam') {
-    seznamDlazdic(zprava.obraz).then(d => odpoved({ dlazdice: d }), e => odpoved({ dlazdice: [], chyba: String(e) }));
+    Promise.all([seznamDlazdic(zprava.obraz), kdyUlozeno(zprava.obraz)]).then(([d, ulozeno]) => odpoved({ dlazdice: d, ulozeno }), e => odpoved({ dlazdice: [], chyba: String(e) }));
     return true;
   }
   if (zprava && zprava.typ === 'osd-sloz') {
@@ -244,7 +290,7 @@ chrome.runtime.onMessage.addListener((zprava, odesilatel, odpoved) => {
     return true;
   }
   if (zprava && zprava.typ === 'zapomen' && !odesilatel.tab) {   // jen z popupu
-    chrome.storage.local.set({ videno: {} }).then(() => odpoved({ ok: true }));
+    chrome.storage.local.set({ videno: {}, nahledy: {} }).then(() => odpoved({ ok: true }));
     return true;
   }
   if (zprava && zprava.typ === 'stav') {

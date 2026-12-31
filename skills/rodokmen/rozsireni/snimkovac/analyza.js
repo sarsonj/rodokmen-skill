@@ -152,8 +152,16 @@ async function snimkovacAnalyza() {
     robots.chyba = String(e).slice(0, 200);
   }
 
+  // tlačítka prohlížeče snímků (stažení, tisk, otáčení, přiblížení) a otevřená okna – jen ta, ostatní texty se nevypisují
+  const oTl = /download|st[aá]h|stažen|print|tisk|jpe?g|pdf|rotat|oto[cč]|zoom|přibl|oddál/i;
+  const tlacitka = [...document.querySelectorAll('button, [role=button], [role=menuitem], [role=radio], a[download]')].map(e => ({
+    prvek: e.tagName.toLowerCase(), popisek: e.getAttribute('aria-label') || '', titulek: e.getAttribute('title') || '', testid: e.getAttribute('data-testid') || '',
+    text: (e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40), nedostupne: !!e.disabled || e.getAttribute('aria-disabled') === 'true',
+    v_okne: !!e.closest('[role=dialog], dialog, [role=menu]') })).filter(t => oTl.test([t.popisek, t.titulek, t.testid, t.text].join(' '))).slice(0, 30);
+
   return {
-    snimkovac_analyza: 2, cas: new Date().toISOString(), adresa: bezHodnot(location.href), titulek: document.title, hlavni_ram: hlavni, zoomify,
+    tlacitka, snimkovac_analyza: 2, cas: new Date().toISOString(), adresa: bezHodnot(location.href), titulek: document.title, hlavni_ram: hlavni,
+    okno: { sirka: innerWidth, vyska: innerHeight, hustota: devicePixelRatio, obrazovka: [screen.width, screen.height] }, zoomify,
     prohlizec, obrazky, platna, pozadi_vzory: [...new Set(pozadi)].slice(0, 20), stazeno, vybery, pole, nadpisy,
     podminky, skripty: skripty.slice(0, 40), robots
   };

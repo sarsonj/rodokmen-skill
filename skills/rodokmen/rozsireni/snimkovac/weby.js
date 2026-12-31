@@ -22,8 +22,30 @@ const WEBY = [
   // „pro osobní studijní potřebu“ (po souhlasu). → neověřené. Plátno nejde přečíst, ukládá se snímek viditelné části záložky.
   { host: 'katalog.ahmp.cz', nazev: 'AHMP – Praha Publica (starý katalog)', stav: 'neznamo',
     pozn: 'robots.txt zakazuje všem robotům celý katalog; podmínky online katalogu o nástrojích mlčí. Badatelna AHMP dovoluje kopie vlastním zařízením pro osobní studijní potřebu. Rozšíření ukládá jen snímek toho, co vidíš na obrazovce.' },
-  { host: 'digi.ahmp.cz', nazev: 'AHMP – Praha Publica (nový katalog)', stav: 'neznamo',
-    pozn: 'robots.txt zakazuje všem robotům celý katalog; podmínky online katalogu o nástrojích mlčí. Rozšíření ukládá jen snímek toho, co vidíš na obrazovce.' },
+  // AHMP nový katalog (10. 12. 2026): úvodní stránka výslovně zakazuje automatizované prohlížení a vytěžování „pomocí botů,
+  // skriptů, crawlerů, AI nástrojů“. Prohlížet jen ručně.
+  { host: 'digi.ahmp.cz', nazev: 'AHMP – Archivní katalog (digi.ahmp.cz)', stav: 'neznamo',
+    pozn: 'Katalog zakazuje automatizované prohlížení a stahování (boty, skripty, AI nástroje). Prohlížej sám, ručním tempem a jen potřebné snímky; rozšíření nic nestahuje, ukládá jen to, co vidíš na obrazovce.' },
+  // SOA Litoměřice a ZA Opava – stejná „Digitální badatelna“ jako nový katalog AHMP (Zoomify, showZoomifySeparate,
+  // select.getScanSelect). robots.txt „Disallow: /“, úvodní stránky varují před automatizovaným prohlížením a vytěžováním.
+  { host: 'digi.soalitomerice.cz', nazev: 'SOA Litoměřice – Digitální badatelna', stav: 'neznamo',
+    pozn: 'robots.txt zakazuje všem robotům celý web a úvodní stránka varuje před automatizovaným prohlížením a masivním stahováním. Prohlížej sám, ručním tempem a jen potřebné snímky (aplikace po desítkách rychlých kroků na 30 minut zablokuje). Rozšíření ukládá jen to, co vidíš na obrazovce.' },
+  { host: 'digi.archives.cz', nazev: 'ZA Opava – Digitální badatelna', stav: 'neznamo',
+    pozn: 'robots.txt zakazuje všem robotům celý web a aplikace „není určena k automatizovanému prohlížení a vytěžování dat“. Prohlížej sám, ručním tempem; CAPTCHU řeší uživatel. Rozšíření ukládá jen to, co vidíš na obrazovce.' },
+  // Národní archiv – Vademecum (analýza stránky 7. 12. 2026): robots.txt zakazuje všem robotům
+  // celý web („Disallow: /“); podmínky užití analýza na stránce nenašla. Prohlížeč Zoomify (stejná platforma jako AHMP),
+  // dlaždice jdou ze stejného serveru, takže se snímek skládá z dlaždic, které prohlížeč sám načetl. → neověřené.
+  { host: 'vademecum.nacr.cz', nazev: 'Národní archiv – Vademecum', stav: 'neznamo',
+    pozn: 'robots.txt zakazuje všem robotům celý web; podmínky užití o nástrojích nic neříkají (nenalezeny). Rozšíření ukládá jen snímek, který sám zobrazíš, poskládaný z dlaždic, které prohlížeč archivu už načetl. Listuj ručně.' },
+  // NÖ Landesarchiv (30. 12. 2026): robots.txt zakazuje všem robotům /php/, tedy hledání i snímky. Stránka načítá celý snímek
+  // do skrytého obrázku a kreslí ho na plátno; ukládá ho content.js, nic navíc se nestahuje. → neověřené, chce potvrzení.
+  { host: 'noela.findbuch.net', nazev: 'NÖ Landesarchiv (Dolní Rakousy)', stav: 'neznamo',
+    pozn: 'robots.txt zakazuje robotům hledání i snímky. Prohlížej sám, ručním tempem a jen potřebné snímky. Archivní řád dovoluje nekomerční užití snímků zdarma, vždy s uvedením signatury. Rozšíření ukládá jen snímek, který sám otevřeš.' },
+  // FamilySearch (ověřeno 27. 12. 2026): robots.txt prohlížení snímků (/ark:/61903/3:…) nezakazuje. Podmínky užití (verze
+  // 1. 9. 2023) dovolují prohlížet, stahovat a tisknout pro osobní nekomerční potřebu; zakazují hromadné stahování
+  // a vytěžování jakýmkoli softwarem, obcházení omezení webu a zveřejňování bez svolení. → neověřené, chce potvrzení.
+  { host: 'familysearch.org', nazev: 'FamilySearch', stav: 'neznamo',
+    pozn: 'Podmínky dovolují stahovat snímky jen pro osobní nekomerční potřebu; zakazují hromadné stahování, obcházení omezení webu a zveřejnění bez svolení. Prohlížej sám a jen potřebné strany. Když FamilySearch u snímku stažení nedovoluje, neukládej ho ani tady.' },
   { host: 'data.matricula-online.eu', nazev: 'Matricula Online', stav: 'povoleno',
     pozn: 'Snímky jsou pod licencí CC BY-NC-ND 2.0: ukládat pro vlastní bádání lze; zveřejnit jen nekomerčně, s uvedením zdroje a s informováním archivu. robots.txt zakazuje automatické procházení stránek snímků – listuj jen ručně.' }
 ];
