@@ -129,6 +129,15 @@ try:
     check("dlaždice s výslovnou úrovní 0: plné rozlišení", aron_img.uroven_dlazdic(0, True, None) == 0)
     check("dlaždice jen pro výřez: plné rozlišení", aron_img.uroven_dlazdic(0, False, (0, 0, 1, 0.3)) == 0)
     check("dlaždice s nižší úrovní nikdy nezvýší rozlišení", aron_img.uroven_dlazdic(2, False, None) == 2)
+    # --- hláška po stažení: velikost uloženého souboru, ne jen celého skenu (souřadnice výřezu by mířily mimo obraz) ---
+    M = aron_img.magick()
+    obr = os.path.join(tmp, "x.jpg")
+    subprocess.run([M, "-size", "300x200", "xc:white", obr], check=True)
+    check("hláška: zmenšený snímek uvádí skutečný rozměr souboru i skenu",
+          "300 × 200" in aron_img.popis_velikosti(obr, (600, 400)) and "600 × 400" in aron_img.popis_velikosti(obr, (600, 400)),
+          aron_img.popis_velikosti(obr, (600, 400)))
+    check("hláška: plné rozlišení", aron_img.popis_velikosti(obr, (300, 200)) == "300 × 200 px (plné rozlišení)",
+          aron_img.popis_velikosti(obr, (300, 200)))
     kod, out, err = link(a, 1)   # CLI bez úrovně a bez výřezu se nezměnilo
     check("odkaz po změně výchozí úrovně funguje", kod == 0 and out.endswith("/file/tile-1"), out + err)
     kod = subprocess.run([sys.executable, "-I", os.path.join(tmp, "tools", "aron_img.py"), "--help"],
