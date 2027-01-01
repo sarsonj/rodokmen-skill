@@ -1,0 +1,50 @@
+/* Tmavý vzhled. Zapíná ho data-tema="tmavy" na <html> (skript v Base.astro: volba tlačítkem, jinak nastavení zařízení).
+   Světlý vzhled je celý v global.css a tenhle soubor ho nemění; tisk zůstává světlý.
+   Nový prvek s pevnou světlou barvou v global.css potřebuje tmavý protějšek tady. */
+@media screen {
+  :root[data-tema='tmavy'] {
+    color-scheme: dark;
+    --bg: #1b1814; --paper: #26211b; --ink: #ebe3d7; --muted: #b5a999; --line: #3f372d;
+    --accent: #e3ab6c; --accent-soft: #3a2f21; --doc: #8bcb97; --prob: #e6ba63; --unk: #aaa093;
+    --t-nadpis: #f3e6d2; --t-text2: #dccbb3; --t-plocha: #2f2922; --t-na-tlacitku: #231b12;
+    --pagefind-ui-primary: #e3ab6c; --pagefind-ui-text: #ebe3d7; --pagefind-ui-background: #26211b;
+    --pagefind-ui-border: #3f372d; --pagefind-ui-tag: #2f2922;
+  }
+  :root[data-tema='tmavy'] :is(h1, h2, h3, .stats strong, .fan-bar strong) { color: var(--t-nadpis); }
+  :root[data-tema='tmavy'] main a:not([class]):hover { color: #f3cf98; }
+  :root[data-tema='tmavy'] :is(.chip, .kind, th) { color: var(--t-text2); }
+  :root[data-tema='tmavy'] :is(.kind, th, .tr-orig, .tr-cs, .rec .scan, .pedigree .box.empty, .mbox.empty) { background: var(--t-plocha); }
+  :root[data-tema='tmavy'] :is(.pedigree .box.empty, .mbox.empty) { color: var(--unk); }
+  :root[data-tema='tmavy'] .note { background: #30291a; }
+  :root[data-tema='tmavy'] .st-doc { background: #22372a; color: var(--doc); }
+  :root[data-tema='tmavy'] :is(.st-prob, .st-mh) { background: #3d3118; color: var(--prob); }
+  :root[data-tema='tmavy'] .st-fam { background: #21313f; color: #a3c8ea; }
+  :root[data-tema='tmavy'] .st-unk { background: #332e27; color: var(--unk); }
+  :root[data-tema='tmavy'] .site-header { background: #2b231b; }
+  :root[data-tema='tmavy'] .btn { background: var(--accent); color: var(--t-na-tlacitku); }
+  :root[data-tema='tmavy'] .btn:hover { background: #f3cf98; color: var(--t-na-tlacitku); }
+  :root[data-tema='tmavy'] :is(.fan-tools button, .fan-bar button, .fan-search input) { background: var(--paper); color: var(--ink); border-color: #5d5244; }
+  :root[data-tema='tmavy'] .pedigree .box.has-more { box-shadow: 4px 0 0 -1px #7d6136, 8px 0 0 -2px #54432a; }
+  :root[data-tema='tmavy'] .card-link:hover { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+
+  /* Vějíř: barvy rodů s tmavým písmem jsou čitelné i na tmavém pozadí, tmavnou jen neznámí předci a dělicí čáry */
+  :root[data-tema='tmavy'] :is(.fan-stage, .fan-preview, .fan-inner) svg path[fill='#ECE8E0'] { fill: var(--t-plocha); }
+  :root[data-tema='tmavy'] :is(.fan-stage, .fan-preview, .fan-inner) svg path[stroke='#FBF8F2'] { stroke: var(--bg); }
+  :root[data-tema='tmavy'] :is(.fan-stage, .fan-preview, .fan-inner) svg text[fill='#8A8278'] { fill: var(--unk); }
+
+  /* Mapa: dlaždice jen ztlumit, okénka a ovládání ztmavit */
+  :root[data-tema='tmavy'] .leaflet-container { background: #2b2620; }
+  :root[data-tema='tmavy'] .leaflet-tile-pane { filter: brightness(0.8) saturate(0.85); }
+  :root[data-tema='tmavy'] :is(.leaflet-popup-content-wrapper, .leaflet-popup-tip, .leaflet-tooltip, .leaflet-bar a) { background: var(--paper); color: var(--ink); border-color: var(--line); }
+  :root[data-tema='tmavy'] .leaflet-container a { color: var(--accent); }
+  :root[data-tema='tmavy'] .leaflet-popup-content .y { color: var(--muted); }
+  :root[data-tema='tmavy'] .leaflet-container .leaflet-control-attribution { background: rgba(38, 33, 27, 0.85); color: var(--muted); }
+}
+
+/* přepínač v menu; je vidět jen se zapnutým JavaScriptem */
+.tema { font: inherit; font-size: 0.95rem; color: #e8dccb; background: none; border: 1px solid #8a7660; border-radius: 999px; padding: 0.1rem 0.7rem; cursor: pointer; white-space: nowrap; }
+.tema:hover { color: #fff; border-color: #efb45f; }
+.tema:focus-visible { outline: 2px solid #efb45f; outline-offset: 2px; }
+.tema-text { margin-left: 0.3em; }
+@media (min-width: 761px) and (max-width: 1140px) { .tema { padding: 0.1rem 0.4rem; } .tema-text { display: none; } }   /* jen ikona, ať se menu nezalomí */
+@media (max-width: 760px) { .tema { margin: 0.6rem 0; align-self: flex-start; } }

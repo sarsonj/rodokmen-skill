@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import '../styles/tmavy.css';
 import { config } from '../lib/data.js';
 const siteName = config.nazev || 'Rodokmen';
 const { title, description = config.popis || siteName, wide = false, wider = false, full = false } = Astro.props;
@@ -18,6 +19,20 @@ const current = (url) => ((url === '/' ? path === '/' : path.startsWith(url)) ? 
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="description" content={description} />
+    <script is:inline>
+      // tmavý vzhled: uložená volba, jinak nastavení zařízení; v hlavičce, aby stránka při načtení neblikla
+      (() => {
+        const zarizeni = matchMedia('(prefers-color-scheme: dark)');
+        let volba; try { volba = localStorage.getItem('tema'); } catch {}
+        const nastav = () => { document.documentElement.dataset.tema = volba || (zarizeni.matches ? 'tmavy' : 'svetly'); };
+        window.prepniTema = () => {
+          volba = document.documentElement.dataset.tema === 'tmavy' ? 'svetly' : 'tmavy';
+          try { localStorage.setItem('tema', volba); } catch {}
+          nastav();
+        };
+        nastav(); zarizeni.addEventListener('change', nastav);
+      })();
+    </script>
     <title>{title ? `${title} · ${siteName}` : siteName}</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%235B4A3A'/><path d='M16 8v16M9 14l7-6 7 6' stroke='%23FBF8F2' stroke-width='2.5' fill='none'/></svg>" />
   </head>
@@ -29,6 +44,7 @@ const current = (url) => ((url === '/' ? path === '/' : path.startsWith(url)) ? 
         {groups.map((g, i) => (
           <div class={`nav-group nav-group-${i + 1}`}>
             {g.map(([url, label]) => <a href={url} aria-current={current(url)}>{label}</a>)}
+            {i === groups.length - 1 && <button type="button" class="tema" hidden><span>◐</span><span class="tema-text">Tmavý</span></button>}
           </div>
         ))}
       </nav>
@@ -39,6 +55,19 @@ const current = (url) => ((url === '/' ? path === '/' : path.startsWith(url)) ? 
         const open = document.body.classList.toggle('nav-open');
         btn.setAttribute('aria-expanded', String(open));
       });
+      const tema = document.querySelector<HTMLButtonElement>('.tema');
+      if (tema) {
+        const popis = () => {
+          const tmavy = document.documentElement.dataset.tema === 'tmavy';
+          tema.children[0].textContent = tmavy ? '☀' : '◐';
+          tema.children[1].textContent = tmavy ? 'Světlý' : 'Tmavý';
+          tema.title = tmavy ? 'Přepnout na světlý vzhled' : 'Přepnout na tmavý vzhled';
+          tema.setAttribute('aria-label', tema.title);
+        };
+        tema.hidden = false; popis();
+        tema.addEventListener('click', () => { (window as any).prepniTema(); popis(); });
+        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', popis);
+      }
     </script>
     <main class={full ? 'full' : wider ? 'wider' : wide ? 'wide' : ''} data-pagefind-body>
       <slot />
