@@ -578,8 +578,10 @@ Nástroje pro ně hotové nejsou. Postupuj takto a výsledek zapiš do `STAV.md`
 
 ## Starší prameny (17.–18. století)
 - **Soupis poddaných podle víry 1651** – celé rodiny s věkem, po krajích; edice Národního archivu jako PDF
-  (nacr.cz, hledej „Soupis poddaných podle víry“ + kraj). Fulltext v PDF, příjmení často bez diakritiky / s jinou ortografií
-  (Šaršoun → „Šaroun“, dlouhé ſ jako f). Ves je v rámci panství; poznamenej si stránku edice.
+  (nacr.cz, hledej „Soupis poddaných podle víry“ + kraj). Text z `pdftotext -layout` má rozbitou češtinu (ø = ř, è = č,
+  š a ž neviditelné); než v něm hledáš, převeď ho: `t.encode("latin1", "replace").decode("cp1250", "replace")`.
+  Příjmení mívají jinou ortografii (dlouhé ſ jako f). Děti asi do 10 let většinou chybí a u některých panství jsou místo
+  jmen jen prohlášení vrchnosti. Ves je v rámci panství; poznamenej si stránku edice.
 - **Berní rula 1654** – jen hospodáři s půdou; edice a rejstříky v knihovnách (Kramerius/DNNT).
 - **Gruntovní (pozemkové) knihy** – převody domů z otce na syna; online jen část: SOA Plzeň téměř vše (`portafontium.py`, viz výše), SOA Praha část,
   **SOA Třeboň** pozemkové knihy velkostatků (jen v prohlížeči: stránka obce → „Pozemkové knihy“; kniha je vidět jen
