@@ -30,7 +30,11 @@ Zkušenost z jednoho projektu: 173 zápisů (9 pomocníků po 20, 2 na vazby, ov
    `<PROJEKT>`, `<SLOŽKA>` a `<KDO>`. **Nepřidávej vlastní závěry ani podezření.**
 4. Nálezy ověř na snímku a teprve pak oprav data. Našel-li něco jen jeden ze dvou, není to slabší nález.
    Shoda kontrolora s daty stav `prob` na `doc` nemění – modely jsou příbuzné a mohou chybovat stejně.
-5. Zapiš do deníku, co se opravilo, co obstálo a co zůstalo otevřené; uživateli to stručně shrň.
+   Ostatní ověřená čtení (povolání, přídomky, doplněná slova) zapiš rovnou do přepisu. Každou opravu promítni všude:
+   přepis, překlad, shrnutí, osoba, příběh.
+5. Každý nález skončí v datech, u uživatele k rozhodnutí, nebo v deníku jako zamítnutý či otevřený (a co by ho
+   rozhodlo). Nikdy jen v souhrnu konverzace nebo v `pracovni/`, ta se neukládá do gitu. Teprve pak je kontrola
+   hotová; zapiš do deníku, co se opravilo a co obstálo, a uživateli to stručně shrň.
 
 ## Zadání pro malou kontrolu
 > Jsi nezávislý kontrolor rodokmenu v `<PROJEKT>`. Hledáš chyby, ne potvrzení. Piš česky.
