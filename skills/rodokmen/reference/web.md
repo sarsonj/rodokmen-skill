@@ -161,6 +161,11 @@ Styly `web/src/styles/global.css` (barvy v `:root`), rozložení `web/src/layout
 Barvy rodů jsou v `tools/export_web.py` (`LINE_COLORS`) a `tools/fan_chart.py` (`BASE`). Upravuj jen na přání uživatele
 a po úpravě zkontroluj web na mobilu i počítači.
 
+**Tmavý vzhled** se řídí nastavením zařízení a návštěvník ho přepne tlačítkem v menu (volba zůstane v jeho prohlížeči).
+Barvy jsou v `web/src/styles/tmavy.css`, světlý vzhled nemění a tisk je vždy světlý. Když přidáš prvek s pevnou světlou
+barvou, doplň mu tam tmavou a podívej se na stránku v obou vzhledech. Kdo tmavý vzhled nechce, smaže v `Base.astro`
+skript v hlavičce, tlačítko `.tema` a import `tmavy.css`.
+
 ## Vějíř jako plakát
 `python3 -I tools/fan_chart.py vystupy/` → SVG a HTML (a PNG, je-li nainstalovaný Google Chrome, na Windows i Microsoft Edge) k tisku.
 
