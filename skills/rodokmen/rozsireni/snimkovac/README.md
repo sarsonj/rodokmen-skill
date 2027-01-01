@@ -105,6 +105,9 @@ sám načetl** při tvém prohlížení, do úložiště rozšíření. Nic nest
   sám neuloží a „drž pohled“ na něm nepřibližuje; panel ukáže ⚠ a `skok`. Oprav adresu (konec jména se v knihách liší).
   **„nenačteno N“** v patičce = server dlaždici nevrátil (síť, 403). Dlaždice, které prohlížeč archivu zrušil sám při rychlém
   listování („Image load aborted“), se už jako chyby nepočítají.
+- **Archiválie v eBadatelně (od 0.28.0)** – pozemkové knihy, kroniky, urbáře (adresa `/a/<číslo>/<snímek>`): ukládají se snímky i přehledy náhledů
+  do složky `archiválie <číslo>` (dřív `kniha <číslo>`, staré složky zůstávají). Matriky a archiválie se číslují zvlášť, proto číslo samo nestačí.
+  Název je v `.json`, když jsi u knihy aspoň jednou otevřel „Popis archiválie“ nebo „Náhledy“. Zkouška: `node tests/snimkovac/test_archivalie.mjs`.
 - **Od 0.21.3** panel u archivů, které se fotí z obrazovky (AHMP, SOA Litoměřice), pozná stránku zmenšenou v prohlížeči (Ctrl a minus) a řekne „Stiskni Ctrl+0“. Dřív kalibrace nikdy nezezelenala.
 - **Od 0.21.7** (AHMP): nefotí dvakrát přes sebe (panel Snímkovače a ovládání archivu se už nedostanou do snímku) a fotku s víc než 30 % černé neuloží nikdy.
 - **Od 0.21.6** (AHMP): při rychlém přechodu na jinou stranu se už nevlepí kus předchozí strany. Dokud archiv neukáže vybranou stranu, Snímkovač nefotí.

@@ -154,7 +154,7 @@ async function uloz(zprava) {
   const m = zprava.meta;
   const klic = `${m.druh}_${m.matrikaId}_${m.snimek}`;
   if (s.videno[klic] && !zprava.znovu) return { ulozeno: false, duvod: 'uz-ulozeno', kdy: s.videno[klic] };
-  const kniha = bezpecne(m.kniha) || (m.druh === 'web' ? bezpecne(m.matrikaId) : `kniha ${m.matrikaId}`);
+  const kniha = m.druh === 'a' ? `archiválie ${m.matrikaId}` : bezpecne(m.kniha) || (m.druh === 'web' ? bezpecne(m.matrikaId) : `kniha ${m.matrikaId}`);
   const zaklad = `${SLOZKA}/${kniha}/${m.matrikaId}_${m.snimek}`;
   await stahni(zprava.dataUrl, `${zaklad}.jpg`);
   await stahni('data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(m, null, 2)), `${zaklad}.json`);
@@ -173,11 +173,12 @@ async function ulozNahledy({ dataUrl, meta: m }) {
   if (!s.zap) return { duvod: 'vypnuto' };
   if (!/^\d+$/.test(m.matrikaId) || ![m.od, m.do].every(Number.isInteger)) return { duvod: 'neplatne' };
   const nahledy = (await chrome.storage.local.get('nahledy')).nahledy || {};
-  const klic = `${m.matrikaId}_${m.od}-${m.do}`;
+  const arch = m.druh_knihy === 'a';   // archiválie mají vlastní číslování, nesmí se potkat s matrikou stejného čísla
+  const klic = `${arch ? 'a' : ''}${m.matrikaId}_${m.od}-${m.do}`;
   const mam = typeof nahledy[klic] === 'number' ? { pocet: nahledy[klic] } : nahledy[klic];   // 0.25.0 ukládala jen počet
   if (mam && mam.pocet >= m.snimky.length) return mam;
   const c = n => String(n).padStart(4, '0');
-  const zaklad = `${SLOZKA}/${bezpecne(m.kniha) || `kniha ${m.matrikaId}`}/_nahledy/${m.matrikaId}_nahledy_${c(m.od)}-${c(m.do)}`;
+  const zaklad = `${SLOZKA}/${arch ? `archiválie ${m.matrikaId}` : bezpecne(m.kniha) || `kniha ${m.matrikaId}`}/_nahledy/${m.matrikaId}_nahledy_${c(m.od)}-${c(m.do)}`;
   await stahni(dataUrl, `${zaklad}.jpg`);
   await stahni('data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(m, null, 2)), `${zaklad}.json`);
   nahledy[klic] = { pocet: m.snimky.length, kdy: m.cas, chybi: m.chybi };

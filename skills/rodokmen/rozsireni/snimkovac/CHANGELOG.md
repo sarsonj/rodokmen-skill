@@ -3,6 +3,10 @@
 Nejnovější verze je nahoře. Číslo své verze najdeš dole v okénku rozšíření. Po každé aktualizaci klikni v `chrome://extensions`
 u Snímkovače na kulatou šipku a otevřené stránky archivů obnov (F5).
 
+## 0.28 – pozemkové knihy a kroniky v eBadatelně (1. 1. 2027)
+- **0.28.0** eBadatelna, sekce Archiválie (pozemkové knihy, kroniky, urbáře): ukládají se i přehledy ze záložky „Náhledy“.
+  Snímky jdou do složky „archiválie <číslo>“, aby se nepomíchaly s matrikou stejného čísla. Název knihy je v `.json`.
+
 ## 0.27 – upozornění, že se neukládá (31. 12. 2026)
 - **0.27.0** Když otevřeš snímek ve známém archivu a web v tomhle prohlížeči není zapnutý, ukáže se červený štítek s návodem.
   Ozve se i tehdy, když je Snímkovač celý vypnutý nebo mu prohlížeč odebral povolení, a po zapnutí připomene F5.

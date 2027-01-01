@@ -146,6 +146,19 @@
     return null;
   }
 
+  // Název archiválie (pozemková kniha, kronika…) je v nadpisu jen na jejích stránkách „Popis“ a „Náhledy“, u snímku /a/… ne.
+  // Proto si ho Snímkovač z nadpisu zapamatuje a ke snímkům ho připíše; když ho nezná, zůstane prázdný.
+  async function nazevArchivalie(id) {
+    try { return ((await chrome.storage.local.get('archivalie')).archivalie || {})[id] || ''; } catch (e) { return ''; }
+  }
+  async function zapamatujArchivalii() {
+    const id = (location.pathname.match(/\/(?:PreviewData)?ArchivaliePage\/(?:.*\/)?archivalieId\/(\d+)/) || [])[1];
+    const h = id && document.querySelector('h1'), nazev = ((h && h.innerText) || '').replace(/\s+/g, ' ').trim().slice(0, 150);
+    if (!nazev) return;
+    const vse = (await chrome.storage.local.get('archivalie')).archivalie || {};
+    if (vse[id] !== nazev) await chrome.storage.local.set({ archivalie: { ...vse, [id]: nazev } });
+  }
+
   // Název knihy z horní lišty („Benešov 49“); záloha nadpisy a titulek
   function nazevKnihyEbad() {
     const odkazy = [...document.querySelectorAll('a')]
@@ -187,6 +200,7 @@
     ukazOdznak(`✗ Snímek ${n} NENÍ uložený${stavStranky.ok ? '' : ` – ${stavStranky.text}`} – obnov stránku (F5)`, 'chyba');
   }
   if (JE_EBAD) {
+    zapamatujArchivalii().catch(() => {});
     chrome.storage.local.get(['zap', 'videno']).then(d => { zapnuto = d.zap !== false; videnoEbad = d.videno || {}; obnovOdznakEbad(); });
     chrome.storage.onChanged.addListener((z, kde) => {
       if (kde !== 'local' || !zivy()) return;
@@ -322,7 +336,7 @@
     if (/(^|\.)familysearch\.org$/.test(location.hostname)) return;   // snímky skládá osd.js; ostatní obrázky webu neukládat
     if (JE_NOELA) return ulozNoela(znovu);
     let im, a, kniha;
-    if (JE_EBAD && /\/PreviewDataMatrikaPage\//.test(location.pathname)) {   // záložka Náhledy: ukládá nahledy.js
+    if (JE_EBAD && /\/PreviewData(Matrika|Archivalie)Page\//.test(location.pathname)) {   // záložka Náhledy: ukládá nahledy.js
       stavStranky = { ok: true, text: '' };
       return;
     }
@@ -348,7 +362,7 @@
         return;
       }
       nesedi = { klic: '', pokusu: 0 };
-      kniha = nazevKnihyEbad();
+      kniha = a.druh === 'a' ? await nazevArchivalie(a.id) : nazevKnihyEbad();
     } else {
       im = nejvetsiObrazek();
       if (!im) return;

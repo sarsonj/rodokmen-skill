@@ -18,10 +18,10 @@ u „pošli mi snímek obrazovky“.
 3. Soubory se ukládají do `Stažené/rodokmen-snimky/<kniha>/<id>_<snímek>.jpg` + `.json` (rozšíření smí ukládat jen do
    složky Stažené; importér ji najde i přesunutou, např. `D:\Downloads`).
 
-## Co umí na kterém archivu (stav 0.27.0, 31. 12. 2026)
+## Co umí na kterém archivu (stav 0.28.0, 1. 1. 2027)
 | Archiv | Prohlížeč | Jak ukládá |
 |---|---|---|
-| eBadatelna SOA Praha | jeden obrázek | celý snímek hned po zobrazení |
+| eBadatelna SOA Praha | jeden obrázek | celý snímek hned po zobrazení a přehledy náhledů; archiválie (pozemkové knihy, kroniky, `/a/…`) od 0.28 do složky `archiválie <číslo>` |
 | MZA Acta Publica | OpenSeadragon (dlaždice) | skládá stránku z dlaždic, které prohlížeč sám načetl |
 | MZA ARON (lánové rejstříky, rektifikační akta) | OpenSeadragon přibalený v aplikaci (DeepZoom přes iipsrv) | od 0.18: bere dlaždice a popis `.dzi` z odpovědí, které stránka sama stáhla; přiblížení a výřez z kreslení dlaždic |
 | SOA Třeboň | Zoomify ve vloženém rámu | vykreslený pohled s polohou na snímku, skládá stránku |

@@ -9,9 +9,10 @@
   const TICHO = 2000;          // vše načtené: tak dlouho se stránka nesmí změnit, než se uloží
   const TICHO_NEUPLNE = 6000;  // některé náhledy chybí: počkat déle a uložit, co je
 
+  // Matrika, nebo archiválie (pozemkové knihy, kroniky…; od 0.28.0). Číslují se zvlášť: matrika 1234 a archiválie 1234 jsou různé knihy.
   function idKnihy() {
-    const m = location.pathname.match(/\/PreviewDataMatrikaPage\/(?:.*\/)?matrikaId\/(\d+)/);
-    return m ? m[1] : null;
+    const m = location.pathname.match(/\/PreviewData(Matrika|Archivalie)Page\/(?:.*\/)?(matrika|archivalie)Id\/(\d+)/);
+    return m && m[1].toLowerCase() === m[2] ? { id: m[3], archivalie: m[2] === 'archivalie' } : null;
   }
 
   // Popisky „Snímek N“ na stránce (nejvnitřnější prvky)
@@ -97,13 +98,13 @@
       if (idKnihy()) ukaz('✗ Snímkovač se odpojil a NEUKLÁDÁ – stiskni F5', CERVENA);
       return;
     }
-    const id = idKnihy();
-    if (!id) { if (odznak) odznak.remove(); return; }
+    const ja = idKnihy();
+    if (!ja) { if (odznak) odznak.remove(); return; }
     if (uklada) return;
     const s = precti();
     const vypnuto = '✗ Náhledy se NEUKLÁDAJÍ – Snímkovač je vypnutý';
     if (!s) return zapnuto ? ukaz('Náhledy: čekám na načtení…', MODRA) : ukaz(vypnuto, CERVENA);
-    const od = s.cisla[0], po = s.cisla[s.cisla.length - 1], klic = `${id}_${od}-${po}`, celkem = s.cisla.length;
+    const od = s.cisla[0], po = s.cisla[s.cisla.length - 1], klic = `${ja.archivalie ? 'a' : ''}${ja.id}_${od}-${po}`, celkem = s.cisla.length;
     // bez adres obrázků: stránka je načítá znovu s jiným antiCache a klid by nikdy nenastal
     const novy = `${klic}|${s.nahledy.map(x => x.n).join(',')}`;
     if (novy !== podpis) { podpis = novy; odKdy = Date.now(); chyba = ''; }
@@ -122,7 +123,7 @@
       const dataUrl = await slozPrehled(s.nahledy);
       const nadpis = document.querySelector('h1');
       const r = await chrome.runtime.sendMessage({ typ: 'uloz-nahledy', dataUrl, meta: {
-        adresa: location.origin + location.pathname, druh: 'nahled', matrikaId: id, kniha: ((nadpis && nadpis.innerText) || '').trim(),
+        adresa: location.origin + location.pathname, druh: 'nahled', druh_knihy: ja.archivalie ? 'a' : 'd', matrikaId: ja.id, kniha: ((nadpis && nadpis.innerText) || '').trim(),
         od, do: po, snimky: cisla, chybi: s.cisla.filter(n => !cisla.includes(n)), cas: new Date().toISOString(), uzivatel_zobrazil: true
       } });
       if (r && r.pocet) ulozeno[klic] = r;
