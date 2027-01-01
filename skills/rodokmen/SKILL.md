@@ -306,6 +306,7 @@ místo, jinak archiv zablokuje požadavky.
 | `zapis.py` | zápis do `data/*.json` a odkazů `r` v `osoby.py` beze změny formátu |
 | `mista.py` | místa pro mapu (OpenStreetMap) |
 | `brno_encyklopedie.py` | Encyklopedie dějin města Brna: adresy, povolání, hroby |
+| `vazby.py` | nejisté vazby podle toho, kolik předků na nich stojí: co potvrdit dřív, než budeš hledat dál za nimi |
 | `napady.py` | náměty na zajímavosti z dat |
 | `kontrola.py` | kontrola dat; hlásí i citlivé údaje na webu a kdy psát příběh |
 | `slusne.py` | brzda proti zablokování archivem (`stav`, `zastav`, `odblokuj`) |
