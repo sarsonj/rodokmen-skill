@@ -14,6 +14,9 @@ Matriky jsou online u osmi státních archivů – podle toho, **kde předci ži
 | ZA Opava | severní Morava a Slezsko, Olomoucko a Litovelsko | Digitální badatelna – digi.archives.cz/da/ | **jen v prohlížeči, Claude in Chrome** – snímek obrazovky přiblíženého zápisu, celý snímek z mezipaměti prohlížeče (postup níže; CAPTCHU řeší uživatel) |
 | Národní archiv | židovské matriky (HBMa), soupisy; pražské policejní přihlášky 1850–1914 | HBMa: VadeMeCum NA – vademecum.nacr.cz (Digitální badatelna → Matriky židovských náboženských obcí; stará adresa badatelna.eu už nepatří archivu); digi.nacr.cz/prihlasky2 | přihlášky **ano – `policie_prihlasky.py`**; židovské matriky **ano – `zayt.py`** (kopie na zayt.org) |
 
+**Ves u hranice krajů** může mít matriky jinde, než napovídá dnešní kraj – rozhoduje, kde leží fara. Když ji archiv nezná,
+zjisti faru (`tools/fary.py`, Chytilův adresář v oddílu Noviny a ročenky) a hledej v archivu sousedního kraje.
+
 Sčítání lidu (sčítací operáty 1857–1921) po archivech: `scitani.md`.
 Adresy u nevyzkoušených portálů ověř při prvním použití (portály se mění). Pro pohraničí a mimo ČR viz `metodika.md`
 (Matricula pro Rakousko/Německo, Geneteka pro Polsko, FamilySearch a Slovakiana pro Slovensko) a níže. Hroby na Slovensku
@@ -104,6 +107,11 @@ Adresy u nevyzkoušených portálů ověř při prvním použití (portály se m
   ```
   Souřadnice ber vždy z aktuálního snímku okna (po načtení stránky nebo `vp.reset()`), ne ze staršího. V Claude in
   Chrome má snímek obrazovky jiné měřítko než CSS px – souřadnice z něj vynásob `innerWidth / šířka snímku`.
+- **Číslo v trvalém odkazu nemusí být číslo snímku z nabídky:** v knihách s vloženými snímky se může o jedno lišit. Odkaz ber
+  z ikony odkazu nebo ze záhlaví exportu, neskládej ho z čísla snímku, a po otevření zkontroluj, že ukazuje správnou stranu.
+- **Soupisy poddaných** (fondy velkostatků, 17.–18. století; z některých panství jsou skoro z každého roku): rodinu jde
+  sledovat rok po roce i tam, kde matrika mlčí. Na začátku knihy bývá obsah vesnic s listy. Hledej na víc místech téže vsi:
+  sedláci (Bauern), chalupníci (Chalupner), sirotci po zemřelých (Waisen), podruzi (Inleute), výměnkáři (Ausnehmer).
 - Svazek do `svazky.json` přes `zapis.py` (Ostatní portály, krok 4, klíč `trebon_<kniha>`).
 - Některé fary mají knihy po vesnicích, které nejsou v seznamu knih místa (Vacov → Žár) – hledej podle titulků knih fary.
 - **Civilní matriky (1920–1945) lidí bez vyznání** jsou v knihách okresních úřadů (např. Tábor, kniha 12304) a mají
@@ -151,6 +159,12 @@ Adresy u nevyzkoušených portálů ověř při prvním použití (portály se m
   celý název (`.ui-menu-item`, „Obec - obec X - okres Y“), Vyhledat. Seznam knih jedním `browser_evaluate`:
   `[...document.querySelectorAll('table tr')].map(r => [...r.cells].map(c => c.innerText.trim()).join(' | ') + ' | ' + (r.querySelector('a')?.getAttribute('href') ?? ''))`
   (kniha | původce | okres | lokality | roky N, O, Z, indexy | snímků | `/pages/MatrikaPage/matrikaId/<id>`).
+  Začni vždy obcí, ne farou: starý adresář může uvádět jinou faru, než kde se ves opravdu zapisovala. První položka
+  našeptávače bývá jiná osada téže obce.
+- **Pomalé není odmítnuté:** výsledky i snímek se někdy načítají 40–90 s. Počkej (Playwright: delší `timeout`; když přechod
+  vyprší, nejdřív se podívej, jestli se stránka mezitím nenačetla) a neobnovuj ji dokola. Při 503 ale skonči (viz výše).
+- **Archiválie** (`/pages/SearchArchivaliePage`) mají i obecní a školní kroniky. Kronika malé obce může mít soupis obyvatel
+  dům po domu s daty narození – dobrý rozcestník k matrikám.
 - Popis knihy: `https://ebadatelna.soapraha.cz/pages/MatrikaPage/matrikaId/<id>` (archiválie
   `…/pages/ArchivaliePage/archivalieId/<id>`) – `document.body.innerText`. „Obecný popis matriky“ uvádí u knih psaných
   po vsích **rozvržení stran** („1–48 Ves A, 49–82 Ves B …“, každá ves může mít vlastní stránkování) – neodhaduj snímek
@@ -547,6 +561,16 @@ A když osoba „chybí“ v očekávaných matrikách (stěhovala se se službo
   ale celý text strany server nevydá, vrátí 403 (brzda ho za blokaci nepovažuje a web nezastaví). Uživatel takové dílo
   otevře v ndk.cz se čtenářským účtem nebo v knihovně. Jen veřejná díla: `--verejna`.
   Text (`streams/TEXT_OCR`) stahuj jen u výsledků s `public`.
+- **Jiné knihovny** mají díla, která v NK chybějí, a totéž dílo jde někdy najít jen v jedné z nich: ručně
+  `https://www.digitalniknihovna.cz/mzk` (Brno) nebo `/cbvk` (jižní Čechy). Ve skriptu (přes `slusne.py`) mají novější rozhraní:
+  `https://api.kramerius.mzk.cz/search/api/client/v7.0/search?q=…&wt=json`, pole `root.title`, `date.str`, `accessibility`;
+  `hl.fragsize` nejvýš 120, jinak HTTP 400. I u strany s `public` může text vrátit 403, pak ji otevři v prohlížeči.
+- **Chytilův úplný adresář** (Kramerius NK, volně; Čechy 1912–1915, Morava 1924): u obce fara, škola, pošta, starosta, obchodníci,
+  řemeslníci a větší rolníci. `python3 -I tools/kramerius.py 'root_title:"Chytilův úplný adresář" AND text_ocr:<ves>'`.
+  Fara je vodítko, ověř ji v archivu. Obdoba pro rok 1939: „Adressbuch des Protektorates Böhmen und Mähren“.
+- **Učitelé v 19. století** (Kramerius NK, volně): časopis *Školník* (1852–1857) a *Věstník: ročenka pro učitelstvo národních
+  škol v diécesi Kralohradecké* (1864–1870) mají tabulky škol: počet dětí, jméno učitele, ve Věstníku i místo a rok
+  narození a od kdy učí. Hledej `root_title:Školník AND text_ocr:<ves>`.
 - Vojenské schematismy: fulltext na archive.org (např. `militrschematis13kriegoog` = 1850).
 - **Vojáci 1. světové války – seznamy ztrát** (ANNO, plný text): `python3 -I tools/anno.py '"Příjmení Jméno"' 1914 1919 3 --snip --ztraty`
   (jen `vll` Verlustliste, `vlv` abecední rejstřík s číslem seznamu, `nvv` Nachrichten über Verwundete; jiné listy
@@ -556,6 +580,9 @@ A když osoba „chybí“ v očekávaných matrikách (stěhovala se se službo
   vzácným příjmením nebo domovskou obcí v německém tvaru. Krajské noviny otiskovaly seznamy padlých okresu.
   Padlí na frontě v domovské matrice zemřelých často nejsou. Kartotéka padlých VÚA je jen v Digitální badatelně MO
   po registraci (stará databáze VÚA už neexistuje).
+- **Seznamy ztrát jinde:** `https://velkavalka.info/seznamyztrat/` hledá podle příjmení, roku narození, obce a okresu, ale má
+  jen vybrané pluky (seznam je na stránce) – „nenalezeno“ nic nedokazuje. Kramerius NK má úřední seznamy s plným textem
+  (`root_title:Verlustliste AND text_ocr:<obec>`): hledej podle **obce** (i německy), příjmení tištěná tučně strojový přepis komolí.
 - **Rizika:** jména se opakují a fulltext šumí („Winter“ = i zima, „Novák“ = nový obyvatel). Ztotožni jen při shodě víc údajů (bydliště,
   funkce navazující na matriku, časová posloupnost). Zdroj je „J“ (jiný pramen) – vodítko a příběh, ne náhrada matriky.
 - Výstřižky jsou skvělé na web: ulož do `dokumenty/noviny/`, přes `vyrez.py` a do `dokumenty.json`.
@@ -597,6 +624,8 @@ Nástroje pro ně hotové nejsou. Postupuj takto a výsledek zapiš do `STAV.md`
   `python3 -I tools/slusne.py curl -s -H 'X-Requested-With: XMLHttpRequest' -d _do=filter-form-submit --data-urlencode
   'city=<Obec>' -d send=Filtrovat https://www.vodnimlyny.cz/mlyny/objekty/`; kartu stáhni stejně přes `slusne.py curl`.
   „Nenalezeno“ nic nedokazuje a údaj je jen stopa, ověř ho v matrice. Fotky jsou cizí – na web je bez svolení nedávej.
+- **Mlynáři ve 20. století: Seznam a mapa vodních děl republiky Československé, stav koncem roku 1930** (Kramerius NK, volně,
+  po okresech): obec, číslo domu, podnikatel, spád a výkon. `root_title:"Seznam a mapa vodních děl" AND text_ocr:<obec>`.
 - **Mapy stabilního katastru (1824–43)** – kde stál dům s číslem popisným: ags.cuzk.gov.cz/archiv (Archiv ČÚZK; stará adresa archivnimapy.cuzk.cz už nefunguje).
   Na **císařských otiscích** chybí u části listů barvy a čísla domů. Lepší jsou **indikační skici**: mají čísla domů
   a u pozemků jméno majitele („N. 13“ = patří k domu čp. 13). Dům bez pozemků mimo ves = domkář bez polí.
@@ -626,6 +655,12 @@ Nástroje pro ně hotové nejsou. Postupuj takto a výsledek zapiš do `STAV.md`
   stejná čp., ale předměstí a vesnice čísla přečíslovávaly. Hodí se na „procházku po stopách předků“.
   Stavbu podle obce a čísla popisného najde i nahlizenidokn.cuzk.gov.cz (ověření adresy z dokladu); vlastník je za
   CAPTCHou a je to údaj o žijícím člověku – nezjišťuj ho.
+  - **Poloha domu na mapě:** `https://ags.cuzk.gov.cz/arcgis/rest/services/RUIAN/MapServer` – vrstva 11 dá kód části obce
+    (`11/query?where=nazev='<ves>'&outFields=kod,nazev,obec&f=json`; stejnojmenných vsí bývá víc), vrstva 2 stavbu
+    (`2/query?where=castobce=<kod> AND cisladomovni='<čp>'&outFields=cisladomovni,typstavebnihoobjektukod&outSR=4326&f=json`).
+    Ber `typstavebnihoobjektukod` 1 (číslo popisné), ne 2 (evidenční, chaty). Jen přes `slusne.py` a s pauzou 8 s, po desítkách
+    rychlých dotazů server přestane odpovídat. Jestli se čísla nezměnila, ukáže porovnání s indikační skicou.
+  - Totéž místo na mapě 19. století: `https://mapy.com/cs/19stoleti?source=coor&id=<lon>,<lat>&x=<lon>&y=<lat>&z=15`.
 
 ## Oběti 2. světové války
 Jsou to vodítka k osudu a původu rodiny, ne náhrada matriky; shoda jména není ztotožnění. Údaje jsou citlivé, na web po
