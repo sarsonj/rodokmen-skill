@@ -234,6 +234,15 @@ def nastav(k, pole):
     print(f"data/osoby.py: osoba {k} ({stare.get('n')}) – " + ", ".join(f"{a}={b}" for a, b in zmeny.items()))
 
 
+def znama_id_svazku():
+    """Klíče v data/svazky.json; když soubor chybí nebo nejde přečíst, prázdné (chybu souboru hlásí kontrola.py)."""
+    try:
+        with open(os.path.join(ROOT, "data", "svazky.json"), encoding="utf-8-sig") as f:
+            return set(json.load(f))
+    except (OSError, ValueError, TypeError):
+        return set()
+
+
 def main():
     if sys.argv[1:2] == ["ged"]:
         if len(sys.argv) not in (4, 5) or not re.fullmatch(r"\d+", sys.argv[2]) \
@@ -258,6 +267,8 @@ def main():
         sys.exit(f"Vstup {vstup} není platný JSON: {e}")
     if not isinstance(obj, dict):
         sys.exit("Vstup musí být jeden objekt JSON ({…}).")
+    if list(obj) == [klic] and isinstance(obj[klic], dict):   # {"<klíč>": {…}}: založilo by vnořené pole se jménem klíče
+        sys.exit(f"Vstup je obalený klíčem „{klic}“ – do {vstup} patří jen vnitřní objekt {{…}}. Nic jsem nezměnil.")
     seznam = nazev in SEZNAMY
     if seznam and obj.setdefault(SEZNAMY[nazev], klic) != klic:
         sys.exit(f"Klíč „{klic}“ nesedí s „{SEZNAMY[nazev]}“ ve vstupu („{obj[SEZNAMY[nazev]]}“).")
@@ -298,6 +309,9 @@ def main():
         f.write(text)
     os.replace(tmp, path)   # celý soubor naráz – při chybě nezůstane rozepsaný
     print(f"data/{nazev}.json: {'přidáno' if idx is None else 'změněno'} „{klic}“")
+    if nazev == "zaznamy" and nove.get("svazek") and nove["svazek"] not in znama_id_svazku():
+        print(f"POZOR: svazek „{nove['svazek']}“ není v data/svazky.json – zapiš ho, nebo oprav jeho klíč "
+              "(pf_…, ebad_…, u ARONu prvních 8 znaků apu_id)")
 
 
 if __name__ == "__main__":

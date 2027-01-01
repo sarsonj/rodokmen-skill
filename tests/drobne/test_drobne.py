@@ -117,6 +117,10 @@ try:
     ok("kontrola: CITLIVÉ v hypotéze", "CITLIVÉ (hypotéza Rozvod 1975)" in out, out)
     ok("kontrola: CITLIVÉ v deníku u nedávného roku", "CITLIVÉ (deník ř. 2)" in out, out)
     ok("kontrola: deník – starý zápis citlivý není", "CITLIVÉ (deník ř. 1)" not in out, out)
+    citl = nacti("kontrola").CITLIVE
+    for text, cekam in (("žil v Dluhomilově 1930", False), ("* 1930 Dluhonice", False), ("měl dluhy 1930", True), ("Dluh 1930", True),
+                        ("pro dluhové břemeno 1930", True), ("zadlužený dluhopis 1930", True)):
+        ok(f"kontrola: citlivé slovo v „{text}“", bool(citl.search(text)) == cekam)
     ok("kontrola: ISSUES bez stavu", "ISSUES: „Kde se narodil Jan?“" in out and "„Otec Anny“" not in out, out)
     ok("kontrola: ISSUES se stavem a datem v závorce je v pořádku", "„Matka Anny“" not in out, out)
     # chybné záznamy nesmí kontrolu shodit; citlivé slovo v položce hypotézy a v těsně zapsaném řádku deníku se zachytí

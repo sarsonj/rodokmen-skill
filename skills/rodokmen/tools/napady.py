@@ -67,7 +67,7 @@ def line_of(k):
 def main():
     P, LINES, SAME = load()
     real = {k: p for k, p in P.items() if k not in SAME}
-    name = lambda k: f"{P[k]['n']} ({k})"
+    name = lambda k: f"{P[k]['n'] if k in P else 'neznámý předek'} ({k})"   # druhý z rodičů v P být nemusí
     ideas = defaultdict(list)
 
     for k, p in real.items():

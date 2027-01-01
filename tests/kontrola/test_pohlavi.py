@@ -22,6 +22,7 @@ PRIPADY = [
     ("Anna Nováková", True), ("Marie", True), ("Kateřina Dvořáková (?)", True), ("Elisabeth Weber", True), ("Mirka Nováková", True),
     ("Hedwig Weber", True), ("Theres Huber", True), ("Hildegard Maier", True), ("Judit Kovács", True), ("Ester Nová", True),
     ("Karin Berg", True), ("Nikola Nováková", True),
+    ("Maří Magdalena Nováková", True), ("Maří", True),
     ("Jan Novák", False), ("Jiří", False), ("Matěj Píček", False), ("Kuba Novák", False), ("Ota Novák", False),
     ("Franta Dvořák", False), ("Jarda Malý", False), ("Uwe Schmidt", False),
     ("Nikola Tesla", None), ("Andrea Rossi", None), ("Jan Nováková", None), ("Ota Nováková", None),

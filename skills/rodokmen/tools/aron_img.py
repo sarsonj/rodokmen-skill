@@ -41,6 +41,18 @@ def magick():
     return m
 
 
+def popis_velikosti(soubor, sken):
+    """Velikost uloženého souboru, u zmenšeného nebo výřezu i velikost celého skenu – souřadnice v pixelech spočítané
+    z velikosti skenu by v polovičním souboru mířily mimo obraz."""
+    r = subprocess.run([magick(), soubor + "[0]", "-format", "%w %h", "info:"], capture_output=True, text=True)
+    cely = "{} × {} px".format(*sken)
+    try:
+        ulozeno = "{} × {} px".format(*map(int, r.stdout.split()))
+    except (ValueError, IndexError):   # rozměr nejde přečíst: aspoň velikost skenu
+        return f"(celý sken {cely})"
+    return f"{cely} (plné rozlišení)" if ulozeno == cely else f"uloženo {ulozeno} (celý sken {cely})"
+
+
 def get(url, binary=False, tries=4):
     for attempt in range(tries):
         try:
@@ -334,4 +346,4 @@ if __name__ == "__main__":
         path, dims = vysledek or fetch_image(tiles[n], lo_dlazdice, out, crop)
     except SIT + (ET.ParseError,) as e:
         chyba_archivu(e)
-    print(path, "full size", dims)
+    print(path, popis_velikosti(path, dims))
