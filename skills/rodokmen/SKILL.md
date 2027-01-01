@@ -101,8 +101,9 @@ Základní smyčka pro každou osobu:
    jinak web (Wikipedie, stránky obce) a zjištění zapiš `fary.py zapis` (`data.md`). Když se zápis dvakrát nenajde, vrať se
    k otázce, kde jinde se ves mohla zapisovat, a nepouštěj další kolo listování.
    Katalogy: ARON `python3 -I tools/aron_search.py "Obec"`, SOA Plzeň `python3 -I tools/portafontium.py obec "Obec"`, Praha
-   `tools/ahmp_search.sh` (do 30. 11. 2026, pak prohlížeč); SOA Praha, MZA Brno a SOA Třeboň jen v prohlížeči, ostatní
-   v `reference/portaly.md`. Sňatek hledej nejdřív ve farnosti nevěsty. Je-li ke svazku rejstřík, začni jím.
+   `tools/ahmp_search.sh` (do 30. 11. 2026, pak prohlížeč); SOA Praha, MZA Brno a SOA Třeboň jen v prohlížeči
+   (uživateli se hodí rozšíření Snímkovač, `reference/snimkovac.md`: snímky, které si sám prohlédne, uloží i s údaji
+   a `tools/snimky_import.py` je převezme), ostatní v `reference/portaly.md`. Sňatek hledej nejdřív ve farnosti nevěsty. Je-li ke svazku rejstřík, začni jím.
 4. **Stáhni snímek** do `pracovni/<svazek>/` a nech ho tam – před dalším stažením se podívej, jestli ho už nemáš.
    Najdi zápis, **přečti ho sám ze snímku** (přiblíž si výřez v plném rozlišení).
    **Pomůcky ke knize:** před otevřením `python3 -I tools/knihy.py ukaz <klíč>` (např. `mza_6018`, nebo `hledej <fara>`)
