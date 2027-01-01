@@ -84,6 +84,8 @@ def years(y):
     ys = re.findall(r"\d{4}", y)
     if not ys:
         return ""
+    if "–" not in y:   # „* 1786, † 1837“: čárka místo pomlčky, úmrtí se nesmí ztratit
+        y = re.sub(r"(\d{4}.*?),\s*†", r"\1 – †", y)
     if y.startswith("*"):
         # „* 1826“, „* asi 1700“, „* asi 1652–1657“ (rozmezí narození) → jen narození, odhad se značkou ≈;
         # „* asi 1633 – † 1716“ (za pomlčkou úmrtí) → celý život jako „≈1633–1716“
@@ -98,7 +100,7 @@ def years(y):
         # neznámé narození: ukázat jen úmrtí („? – před 1743“ → „† před 1743“, „– po 1921“ → „žil 1921“)
         if re.search(r"\bpo\b", tail or y):
             return "žil " + ys[-1]
-        return "† " + ("před " if "před" in y else "") + ys[-1]
+        return "† " + ("před " if "před" in y else "≈" if re.search(r"(asi|≈)", y) else "") + ys[-1]
     if len(ys) == 1:
         return approx + ys[0]
     # „1889 – před 1936“ → „1889–před 1936“ (ne „1889–?“, horní odhad úmrtí se neztratí), „1849 (?)“ → „1849?“
@@ -107,12 +109,12 @@ def years(y):
     return f"{approx}{ys[0]}–{second}"
 
 
-# Na mapu jen obce, kde osoba sama žila. Údaje zmiňují i cizí obce: faru („fara Prčice“), okres, přívlastek
+# Na mapu jen obce, kde osoba sama žila. Údaje zmiňují i cizí obce: faru („fara Prčice“, „farnost Prčice“), okres, přívlastek
 # („Chlum u Hořic“), rodnou obec matky („roz. Nováková z Bašnic“, „a Juliany z Hovězí“, „a Rosiny, dcery sedláka
 # z Hovězí“) a u muže obec nevěsty („× 1758 Hořice Kateřina z Bašnic“). U ženy obec muže zůstává – po svatbě
 # obvykle žila u něj. Nejisté jméno „(?)“ vzor nepřeruší („a Marie Josífkové (?) z Humpolce“).
-MISTO_CIZI = re.compile(r"(?:\bu|\bfara|\bokres|\boddíl|\bsňatků|\brodu z)\s+$")
-FARA = re.compile(r"\bfara\s+$")
+MISTO_CIZI = re.compile(r"(?:\bu|\bfara|\bfarnost|\bokres|\boddíl|\bsňatků|\brodu z)\s+$")
+FARA = re.compile(r"\b(?:fara|farnost)\s+$")
 _Q = r"(?:\s*\(\?\))?"
 _JMENO = r"[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]\w+"
 # Rodná obec matky jen ve větě o rodičích („syn Jana a Marie roz. Nováková z Bašnic“, „matka Marie z Bašnic“); vlastní
@@ -137,7 +139,7 @@ def vlastni_text(fakty, muz):
 
 
 def zil_v(text, rx, fary=False):
-    """Obec `rx` je ve vlastním textu osoby jinde než za „fara“, „okres“, „u“ (Chlum u Hořic)…
+    """Obec `rx` je ve vlastním textu osoby jinde než za „fara“, „farnost“, „okres“, „u“ (Chlum u Hořic)…
     S `fary` (web.json: mapa_fary) se počítá i obec za „fara“ – místo křtu nebo sňatku."""
     return any(fary and FARA.search(text[:m.start()]) or not MISTO_CIZI.search(text[:m.start()]) for m in rx.finditer(text))
 

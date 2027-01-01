@@ -40,6 +40,7 @@ PRIPADY = [   # (název, údaje, muž?, obce na mapě)
      ["Střelná"]),
     ("přívlastek u …", ["oddán v Chlumu u Hořic"], True, ["Chlum"]),
     ("fara a okres", ["* 1790 Bašnice (fara Prčice, okres Benešov)"], True, ["Bašnice"]),
+    ("farnost jako fara", ["* 1790 Bašnice (farnost Prčice)"], True, ["Bašnice"]),
     ("muž: obec nevěsty ne", ["* 1730 Hořice", "× 1758 Hořice Kateřina z Bašnic"], True, ["Hořice"]),
     ("muž: sňatek uprostřed údaje", ["chalupník v Hořicích; × 1758 Hořice Kateřina z Bašnic"], True, ["Hořice"]),
     ("žena: obec muže zůstává", ["× 1758 Hořice Jan Novák z Bašnic"], False, ["Bašnice", "Hořice"]),
@@ -62,6 +63,9 @@ for nazev, fakty, muz, cekam in PRIPADY:
 
 t = ew.vlastni_text(["* 1790 Bašnice (fara Prčice, okres Benešov)"], True)
 ok("mapa_fary: fara se počítá, okres ne", [n for n, rx in MISTA.items() if ew.zil_v(t, re.compile(rx), True)] == ["Prčice", "Bašnice"])
+
+t = ew.vlastni_text(["* 1790 Bašnice (farnost Prčice)"], True)
+ok("mapa_fary: farnost se počítá jako fara", [n for n, rx in MISTA.items() if ew.zil_v(t, re.compile(rx), True)] == ["Prčice", "Bašnice"])
 
 # kontrola.py vypíše všechny předky bez vlastní obce (dřív jen 3) a obec matky se nepočítá
 d = tempfile.mkdtemp(prefix="mapa_kontrola_")

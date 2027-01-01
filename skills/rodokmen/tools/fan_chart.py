@@ -53,6 +53,8 @@ def years(y):
     ys = re.findall(r"\d{4}", y)
     if not ys:
         return ""
+    if "–" not in y:   # „* 1786, † 1837“: čárka místo pomlčky, úmrtí se nesmí ztratit
+        y = re.sub(r"(\d{4}.*?),\s*†", r"\1 – †", y)
     if y.startswith("*"):
         # „* 1826“, „* asi 1700“, „* asi 1652–1657“ (rozmezí narození) → jen narození, odhad se značkou ≈;
         # „* asi 1633 – † 1716“ (za pomlčkou úmrtí) → celý život jako „≈1633–1716“
@@ -67,7 +69,7 @@ def years(y):
         # neznámé narození: ukázat jen úmrtí („? – před 1743“ → „† před 1743“, „– po 1921“ → „žil 1921“)
         if re.search(r"\bpo\b", tail or y):
             return "žil " + ys[-1]
-        return "† " + ("před " if "před" in y else "") + ys[-1]
+        return "† " + ("před " if "před" in y else "≈" if re.search(r"(asi|≈)", y) else "") + ys[-1]
     if len(ys) == 1:
         return approx + ys[0] + ("–?" if dash else "")
     # „1889 – před 1936“ → „1889–před 1936“ (ne „1889–?“, horní odhad úmrtí se neztratí), „1849 (?)“ → „1849?“
