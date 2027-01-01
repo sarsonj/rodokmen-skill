@@ -48,7 +48,7 @@ JMENA_MUZ = {"Ilja", "Kuba", "Honza", "Jura", "Míla", "Jirka", "Sáva", "Toma",
 JMENA_ZENA = {"Elisabeth", "Elisabet", "Agnes", "Ruth", "Gertrud", "Edith", "Judith", "Judit", "Miriam", "Ingrid", "Dagmar",
               "Carmen", "Margareth", "Margit", "Hedwig", "Theres", "Hildegard", "Karin", "Ester", "Esther", "Adelheid",
               "Brigitt", "Lisbeth", "Elsbeth", "Irmgard", "Mechthild", "Walburg", "Notburg", "Kriemhild", "Beatrix",
-              "Lilith", "Sibyl"}
+              "Lilith", "Sibyl", "Maří"}
 JMENA_OBOJI = {"Nikola", "Andrea", "Saša", "Sasa", "Luca", "Mika", "Kim", "Jona", "Elia", "Noa"}   # rozhodne příjmení
 
 
@@ -69,6 +69,13 @@ def vypada_na_zenu(jmeno):
     else:
         tip = krestni[-1] in "aeáé"   # Anna, Marie, Kateřina × Jan, Jiří, Matěj
     return None if zensky_tvar and not tip else tip   # mužské jméno s příjmením na -ová: nelze rozhodnout
+
+
+# Citlivá slova v textech, které jdou na web. „příčina:“ („† 1990 Praha, příčina: …“) je zdravotní údaj; „dluh“ ne v názvu
+# obce (Dluhomilov, Dluhonice), ale „dluhové“ a „dluhopis“ ano.
+CITLIVE = re.compile(r"sebevra|vzal[a]? si život|oběsil|zastřelil[a]? se|utopil[a]? se|alkohol|vězen|kriminál|"
+                     r"rozvod|rozvedl|psychiatr|léčebn|duševn|rakovin|nemanželsk|cizoložst|dluh(?!o[^vp])|exekuc|interrupc|potrat|"
+                     r"příčina:", re.I)
 
 
 def dvojita_cisla(zdroj):
@@ -431,10 +438,6 @@ def main():
         warn.append("web.json: jsou v něm ještě ukázkové texty (Novákovi) – nastav název, příběh a kontakt")
 
     # Citlivé věci, které jdou na web: ISSUES („Co hledáme“), poznámky a fakta osob, boční příbuzní, texty.
-    citlive = re.compile(r"sebevra|vzal[a]? si život|oběsil|zastřelil[a]? se|utopil[a]? se|alkohol|vězen|kriminál|"
-                         r"rozvod|rozvedl|psychiatr|léčebn|duševn|rakovin|nemanželsk|cizoložst|dluh|exekuc|interrupc|potrat|"
-                         r"příčina:", re.I)   # „† 1990 Praha, příčina: …“ – zdravotní údaj
-
     hranice = datetime.date.today().year - 100   # posledních ~100 let; staré matriční údaje (nemanželské dítě v 18. stol.) nevadí
 
     def recent(text):   # datum v závorce („Dovětek (3. 11. 2026)“) je datum zápisu poznámky, ne události
@@ -491,7 +494,7 @@ def main():
         denik = kde.startswith("deník")   # řádek deníku míchá roky z různých století – rozhoduje jen okolí nálezu
         if not denik and not recent(text):
             continue
-        m = next((m for m in citlive.finditer(text) if not schvalene(text, m) and not popreno(text, m)
+        m = next((m for m in CITLIVE.finditer(text) if not schvalene(text, m) and not popreno(text, m)
                   and (not denik or recent(text[max(0, m.start() - 80):m.end() + 80]))), None)
         if m:
             warn.append(f"CITLIVÉ ({kde}): „…{text[max(0, m.start() - 40):m.end() + 40].strip()}…“ – jde na web; "
