@@ -116,7 +116,9 @@ přepisem** – nejdřív zjisti příčinu a zkus ji odstranit:
    téže ruky na stránce.
 4. **Kontext** – jména a obce se čtou mnohem líp, když víš, co čekat: vsi panství, rejstřík knihy, sousední zápisy,
    u gruntovní knihy předchozí a další zápis téhož gruntu.
-5. **Silnější model** – husté nebo staré písmo nedávej číst pomocníkovi na levnějším modelu. Když ani po krocích 1–4
+5. **Silnější model** – nejdřív se podívej, jestli zápis už nepřečetla dřívější kontrola (deník, `pracovni/kontrola_*/`);
+   její čtení ověř na snímku a novému čtenáři ho neukazuj.
+   Husté nebo staré písmo nedávej číst pomocníkovi na levnějším modelu. Když ani po krocích 1–4
    nepřečteš jména nebo smysl zápisu, pusť na čtení pomocníka na nejsilnějším modelu (Claude Code: Agent s `model: "fable"`;
    na zkušebním zápisu přečetl jména a smysl, která slabší model nepřečetl). Dej mu hotové pruhy a kontext: panství
    a jeho vsi, obec, jazyk. Jména mu neříkej, ať je čte nezávisle. Jedno přečtení nestačí: slova, kde se lišíte,
